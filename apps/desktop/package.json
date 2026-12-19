@@ -62,7 +62,8 @@
       "executableName": "habit-tracker",
       "syncDesktopName": true
     },
-    "executableName": "habit-tracker"
+    "executableName": "habit-tracker",
+    "publish": null
   },
   "desktopName": "habit-tracker.desktop"
 }

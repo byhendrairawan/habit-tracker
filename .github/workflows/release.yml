@@ -4,6 +4,10 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag rilis yang dibuat (mis. v1.0.0). Kosongkan untuk build tanpa rilis.'
+        required: false
 
 permissions:
   contents: write
@@ -50,8 +54,9 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          V="${GITHUB_REF_NAME#v}"; if [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          V="${INPUT_TAG:-$GITHUB_REF_NAME}"; V="${V#v}"; if [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             IFS=. read MA MI PA <<< "$V"; export VERSION_NAME=$V VERSION_CODE=$((MA*10000+MI*100+PA)); fi
           chmod +x gradlew
           ./gradlew assembleDebug
@@ -105,7 +110,7 @@ jobs:
           tags: ${{ steps.meta.outputs.image }}:latest,${{ steps.meta.outputs.image }}:${{ github.ref_name }}
 
   publish:
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') || inputs.tag != ''
     needs: [web, android, desktop, docker]
     runs-on: ubuntu-latest
     steps:
@@ -115,3 +120,5 @@ jobs:
         with:
           files: artifacts/*
           generate_release_notes: true
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          target_commitish: ${{ github.sha }}
