@@ -1,0 +1,30 @@
+{
+  "name": "habit-tracker",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Habit Tracker lintas platform (Android, Windows, Linux, Web) dengan sinkronisasi data",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @habit/client",
+    "dev:server": "npm run dev -w @habit/server",
+    "build": "npm run build -w @habit/core && npm run build -w @habit/client && npm run build -w @habit/server",
+    "test": "npm run test -w @habit/core && npm run test -w @habit/server && npm run test -w @habit/client",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "start": "npm run start -w @habit/server",
+    "e2e": "node e2e/sync.e2e.mjs",
+    "desktop:dev": "npm run build -w @habit/client && npm run start -w @habit/desktop",
+    "desktop:linux": "npm run build -w @habit/client && npm run dist:linux -w @habit/desktop",
+    "desktop:win": "npm run build -w @habit/client && npm run dist:win -w @habit/desktop",
+    "android:sync": "npm run build -w @habit/client && cd apps/client && npx cap sync android",
+    "android:apk": "npm run android:sync && cd apps/client/android && ./gradlew assembleDebug"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.3.0"
+  }
+}

@@ -1,0 +1,56 @@
+import { type DateKey, type Frequency, type Habit, type TimeOfDay, fromKey } from '@habit/core';
+
+export const DAY_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+export const DAY_LONG = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+export const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+/** Urutan tampilan hari dimulai Senin. */
+export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+export const TIME_LABEL: Record<TimeOfDay, string> = { morning: 'Pagi', afternoon: 'Siang', evening: 'Malam', anytime: 'Kapan saja' };
+export const TIME_ICON: Record<TimeOfDay, string> = { morning: '🌅', afternoon: '☀️', evening: '🌙', anytime: '🕒' };
+
+export function longDate(k: DateKey) {
+  const d = fromKey(k);
+  return `${DAY_LONG[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+export function shortDate(k: DateKey) {
+  const d = fromKey(k);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]!.slice(0, 3)}`;
+}
+
+export function greeting(hour = new Date().getHours()) {
+  if (hour < 11) return 'Selamat pagi';
+  if (hour < 15) return 'Selamat siang';
+  if (hour < 18) return 'Selamat sore';
+  return 'Selamat malam';
+}
+
+export function frequencyLabel(f: Frequency) {
+  switch (f.kind) {
+    case 'daily':
+      return 'Setiap hari';
+    case 'weekdays':
+      if (f.days.length === 7) return 'Setiap hari';
+      if ([1, 2, 3, 4, 5].every((d) => f.days.includes(d)) && f.days.length === 5) return 'Hari kerja';
+      return WEEK_ORDER.filter((d) => f.days.includes(d)).map((d) => DAY_SHORT[d]).join(', ');
+    case 'perWeek':
+      return `${f.times}× per minggu`;
+  }
+}
+
+export function progressLabel(h: Habit, value: number) {
+  if (h.target === 1 && (h.unit === 'kali' || h.unit === '')) return value >= 1 ? 'Selesai' : 'Belum';
+  return `${fmtNum(value)} / ${fmtNum(h.target)} ${h.unit}`;
+}
+
+export const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+export const pct = (r: number | null) => (r === null ? '–' : `${Math.round(r * 100)}%`);
+
+export function motivation(ratio: number, total: number) {
+  if (total === 0) return 'Tidak ada jadwal hari ini. Nikmati harimu!';
+  if (ratio >= 1) return 'Semua selesai. Kerja bagus! 🎉';
+  if (ratio >= 0.5) return 'Lebih dari separuh jalan, lanjutkan!';
+  if (ratio > 0) return 'Awal yang baik. Satu per satu saja.';
+  return 'Mulai dari yang paling mudah.';
+}

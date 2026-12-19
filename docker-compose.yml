@@ -1,0 +1,14 @@
+# Jalankan: JWT_SECRET=$(openssl rand -hex 32) docker compose up -d
+services:
+  habit:
+    build: .
+    image: ghcr.io/OWNER/habit-tracker:latest
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET minimal 32 karakter}
+    volumes:
+      - habit-data:/data
+volumes:
+  habit-data:

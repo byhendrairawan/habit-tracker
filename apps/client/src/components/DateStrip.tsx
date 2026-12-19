@@ -1,0 +1,33 @@
+import { type DateKey, addDays, fromKey, weekStart, weekday } from '@habit/core';
+import { DAY_SHORT } from '../lib/format';
+import { Icon } from './Icon';
+
+export function DateStrip({ selected, todayKey, ratioFor, onSelect }: {
+  selected: DateKey; todayKey: DateKey; ratioFor: (d: DateKey) => number | null; onSelect: (d: DateKey) => void;
+}) {
+  const start = weekStart(selected);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  return (
+    <div className="date-strip" role="group" aria-label="Pilih tanggal">
+      <button className="icon-btn" onClick={() => onSelect(addDays(selected, -7))} aria-label="Minggu sebelumnya">
+        <Icon name="left" />
+      </button>
+      <div className="days">
+        {days.map((d) => {
+          const r = d <= todayKey ? ratioFor(d) : null;
+          const cls = ['day', d === selected && 'sel', d === todayKey && 'today', d > todayKey && 'future'].filter(Boolean).join(' ');
+          return (
+            <button key={d} className={cls} onClick={() => onSelect(d)} aria-pressed={d === selected} aria-label={`${DAY_SHORT[weekday(d)]} ${fromKey(d).getDate()}${r !== null ? `, ${Math.round(r * 100)}%` : ''}`}>
+              <span className="dow">{DAY_SHORT[weekday(d)]}</span>
+              <span className="dnum">{fromKey(d).getDate()}</span>
+              <span className={`dot${r === null ? '' : r >= 1 ? ' full' : r > 0 ? ' part' : ' none'}`} />
+            </button>
+          );
+        })}
+      </div>
+      <button className="icon-btn" onClick={() => onSelect(addDays(selected, 7))} aria-label="Minggu berikutnya">
+        <Icon name="right" />
+      </button>
+    </div>
+  );
+}

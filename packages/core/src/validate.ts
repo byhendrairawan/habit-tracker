@@ -1,0 +1,50 @@
+import { isValidKey } from './dates';
+import type { CheckIn, Habit } from './types';
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const isStr = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** Validasi struktural record habit dari jaringan / impor. Mengembalikan pesan error atau null. */
+export function validateHabit(h: unknown): string | null {
+  if (!h || typeof h !== 'object') return 'bukan objek';
+  const o = h as Record<string, unknown>;
+  if (!isStr(o.id, 64) || o.id.length < 1) return 'id';
+  if (!isStr(o.name, 80) || o.name.trim().length < 1) return 'name';
+  if (!isStr(o.icon, 16)) return 'icon';
+  if (!isStr(o.color, 16)) return 'color';
+  if (!isNum(o.target) || o.target <= 0 || o.target > 100000) return 'target';
+  if (!isStr(o.unit, 24)) return 'unit';
+  if (!['morning', 'afternoon', 'evening', 'anytime'].includes(o.timeOfDay as string)) return 'timeOfDay';
+  if (o.reminder !== null && !(isStr(o.reminder, 5) && HHMM.test(o.reminder))) return 'reminder';
+  if (typeof o.archived !== 'boolean' || typeof o.deleted !== 'boolean') return 'flags';
+  if (!isNum(o.sortOrder) || !isNum(o.createdAt) || !isNum(o.updatedAt)) return 'numbers';
+  if (!isStr(o.startDate, 10) || !isValidKey(o.startDate)) return 'startDate';
+  const f = o.frequency as Record<string, unknown> | undefined;
+  if (!f || typeof f !== 'object') return 'frequency';
+  if (f.kind === 'daily') return null;
+  if (f.kind === 'weekdays') {
+    const d = f.days;
+    if (!Array.isArray(d) || d.length < 1 || d.length > 7 || !d.every((x) => Number.isInteger(x) && x >= 0 && x <= 6))
+      return 'frequency.days';
+    return null;
+  }
+  if (f.kind === 'perWeek') {
+    if (!Number.isInteger(f.times) || (f.times as number) < 1 || (f.times as number) > 7) return 'frequency.times';
+    return null;
+  }
+  return 'frequency.kind';
+}
+
+export function validateCheckIn(c: unknown): string | null {
+  if (!c || typeof c !== 'object') return 'bukan objek';
+  const o = c as Record<string, unknown>;
+  if (!isStr(o.habitId, 64) || o.habitId.length < 1) return 'habitId';
+  if (!isStr(o.date, 10) || !isValidKey(o.date)) return 'date';
+  if (o.id !== `${o.habitId}:${o.date}`) return 'id';
+  if (!isNum(o.value) || o.value < 0 || o.value > 1_000_000) return 'value';
+  if (!isNum(o.updatedAt) || typeof o.deleted !== 'boolean') return 'meta';
+  return null;
+}
+
+export type { CheckIn, Habit };

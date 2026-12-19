@@ -1,0 +1,23 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: E2E sinkron HP ↔ komputer
+        run: |
+          STATIC_DIR=apps/client/dist DB_PATH=/tmp/e2e.db JWT_SECRET=$(openssl rand -hex 32) NODE_ENV=production node apps/server/dist/index.js &
+          for i in $(seq 30); do curl -sf http://localhost:8787/api/health && break; sleep 1; done
+          CHROME_PATH=$(which google-chrome) node e2e/sync.e2e.mjs

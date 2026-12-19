@@ -1,0 +1,66 @@
+# Habit Tracker
+
+Aplikasi pelacak kebiasaan lintas platform: **Android**, **Windows**, **Linux (Mint/Ubuntu)**, dan **Web**, dengan satu basis kode dan sinkronisasi data antar perangkat.
+
+| Platform | Teknologi | Paket |
+|---|---|---|
+| Web / PWA | React + Vite | Disajikan oleh server (Docker) |
+| Android | Capacitor 9 | `.apk` / `.aab` |
+| Windows | Electron 45 | Installer NSIS `.exe` |
+| Linux Mint | Electron 45 | `.deb` dan `.AppImage` |
+| Server | Node 24 + Fastify + SQLite | Image Docker |
+
+## Struktur
+
+```
+packages/core   Logika domain murni: jadwal, streak, statistik, validasi, aturan sinkron (LWW)
+apps/client     Antarmuka React responsif (HP, tablet, desktop) + proyek Android (Capacitor)
+apps/server     REST API: autentikasi, sinkronisasi, ekspor, hapus akun; juga menyajikan web
+apps/desktop    Pembungkus Electron untuk Windows & Linux
+e2e             Uji end-to-end sinkron HP ↔ komputer (Chrome headless)
+docs            Dokumen SDLC
+```
+
+## Mulai cepat (pengembangan)
+
+```bash
+nvm use            # Node 24
+npm install
+npm run dev:server # API di http://localhost:8787
+npm run dev        # Web di http://localhost:5173 (proxy /api ke server)
+```
+
+## Pengujian
+
+```bash
+npm test           # unit + API + UI (vitest)
+npm run build
+STATIC_DIR=apps/client/dist JWT_SECRET=$(openssl rand -hex 32) node apps/server/dist/index.js &
+npm run e2e        # butuh Google Chrome (CHROME_PATH)
+```
+
+## Build rilis
+
+```bash
+npm run desktop:linux   # apps/desktop/release/*.AppImage, *.deb
+npm run desktop:win     # di Windows: apps/desktop/release/HabitTracker-Setup-*.exe
+npm run android:apk     # butuh Android SDK + JDK 21
+docker compose up -d    # server + web (set JWT_SECRET)
+```
+
+Atau dorong tag `vX.Y.Z` ke GitHub: workflow **Release** membangun semua paket dan melampirkannya ke GitHub Release.
+Atur variabel repo `DEFAULT_SERVER_URL` agar aplikasi Android/desktop langsung mengarah ke server Anda, dan secret
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` untuk APK/AAB bertanda tangan.
+
+## Konfigurasi server
+
+| Variabel | Keterangan |
+|---|---|
+| `JWT_SECRET` | Wajib di production, ≥ 32 karakter acak |
+| `PORT` | Default 8787 |
+| `DB_PATH` | Lokasi file SQLite, default `./data/habits.db` |
+| `STATIC_DIR` | Folder build web yang ikut disajikan |
+
+Aplikasi Android butuh server **HTTPS** (WebView Capacitor memblokir HTTP biasa). Pasang server di balik reverse proxy TLS (Caddy/Nginx).
+
+Dokumentasi lengkap: lihat folder `docs/`.

@@ -1,0 +1,100 @@
+import { mergeInto } from '@habit/core';
+import { ApiError, api } from './api';
+import { actions, getState, setChangeHandler, setState } from './store';
+
+let running: Promise<void> | null = null;
+let again = false;
+let debounce: ReturnType<typeof setTimeout> | null = null;
+
+/** Sinkronkan sekarang: kirim perubahan lokal, terima perubahan dari perangkat lain. */
+export function syncNow(): Promise<void> {
+  if (running) {
+    again = true;
+    return running;
+  }
+  running = run().finally(() => {
+    running = null;
+    if (again) {
+      again = false;
+      void syncNow();
+    }
+  });
+  return running;
+}
+
+async function run() {
+  const s = getState();
+  if (!s.auth) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    setState((st) => ({ sync: { ...st.sync, status: 'offline' } }), false);
+    return;
+  }
+  const habits = s.dirtyHabits.map((id) => s.habits[id]).filter((h) => h !== undefined);
+  const checkins = s.dirtyCheckins.map((id) => s.checkins[id]).filter((c) => c !== undefined);
+  const sent = new Map<string, number>([...habits, ...checkins].map((r) => [r.id, r.updatedAt]));
+  setState((st) => ({ sync: { ...st.sync, status: 'syncing' } }), false);
+  try {
+    const res = await api.sync(s.auth.server, s.auth.token, { cursor: s.cursor, habits, checkins });
+    setState((st) => {
+      const hs = { ...st.habits };
+      const cs = { ...st.checkins };
+      const replaced = new Set([...mergeInto(hs, res.habits), ...mergeInto(cs, res.checkins)]);
+      const stillDirty = (id: string, rec: { updatedAt: number } | undefined) =>
+        !replaced.has(id) && (!sent.has(id) || rec?.updatedAt !== sent.get(id));
+      return {
+        habits: hs,
+        checkins: cs,
+        cursor: res.cursor,
+        dirtyHabits: st.dirtyHabits.filter((id) => stillDirty(id, hs[id])),
+        dirtyCheckins: st.dirtyCheckins.filter((id) => stillDirty(id, cs[id])),
+        sync: { status: 'ok', lastSyncAt: Date.now(), error: null },
+      };
+    });
+  } catch (e) {
+    const err = e instanceof ApiError ? e : new ApiError(0, String(e));
+    if (err.status === 401) {
+      setState((st) => ({ auth: null, sync: { ...st.sync, status: 'error', error: 'Sesi berakhir, silakan masuk lagi' } }));
+      return;
+    }
+    setState((st) => ({ sync: { ...st.sync, status: err.status === 0 ? 'offline' : 'error', error: err.message } }), false);
+  }
+}
+
+export function syncSoon(ms = 1500) {
+  if (!getState().auth) return;
+  if (debounce) clearTimeout(debounce);
+  debounce = setTimeout(() => void syncNow(), ms);
+}
+
+/** Setelah login/daftar: tandai semua data lokal agar ikut terunggah, lalu sinkron. */
+export async function signedIn(server: string, token: string, email: string) {
+  setState((s) => ({
+    auth: { server, token, email },
+    cursor: 0,
+    dirtyHabits: Object.keys(s.habits),
+    dirtyCheckins: Object.keys(s.checkins),
+  }));
+  await syncNow();
+}
+
+export function signOut(clearData: boolean) {
+  setState({ auth: null, cursor: 0, sync: { status: 'idle', lastSyncAt: null, error: null } });
+  if (clearData) actions.clearLocal();
+}
+
+/** Mulai sinkron otomatis: setelah perubahan, berkala, saat online / jendela aktif. */
+export function startAutoSync(intervalMs = 60_000) {
+  setChangeHandler(() => syncSoon());
+  const tick = () => void syncNow();
+  const onVis = () => document.visibilityState === 'visible' && tick();
+  window.addEventListener('online', tick);
+  document.addEventListener('visibilitychange', onVis);
+  const timer = setInterval(tick, intervalMs);
+  tick();
+  return () => {
+    setChangeHandler(null);
+    window.removeEventListener('online', tick);
+    document.removeEventListener('visibilitychange', onVis);
+    clearInterval(timer);
+  };
+}

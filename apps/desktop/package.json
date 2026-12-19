@@ -1,0 +1,68 @@
+{
+  "name": "@habit/desktop",
+  "productName": "Habit Tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Habit Tracker untuk Windows dan Linux",
+  "author": {
+    "name": "Habit Tracker",
+    "email": "dev@habittracker.local"
+  },
+  "homepage": "https://github.com/",
+  "main": "main.cjs",
+  "scripts": {
+    "prepare-web": "node scripts/copy-web.cjs",
+    "start": "npm run prepare-web && electron .",
+    "dist:linux": "npm run prepare-web && electron-builder --linux AppImage deb --publish never",
+    "dist:win": "npm run prepare-web && electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "id.habittracker.desktop",
+    "productName": "Habit Tracker",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "web/**/*",
+      "!web/**/*.map"
+    ],
+    "icon": "build/icon.png",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "HabitTracker-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Habit Tracker"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utility",
+      "maintainer": "Habit Tracker <dev@habittracker.local>",
+      "synopsis": "Pelacak kebiasaan harian dengan sinkronisasi",
+      "artifactName": "HabitTracker-${version}-${arch}.${ext}",
+      "executableName": "habit-tracker",
+      "syncDesktopName": true
+    },
+    "executableName": "habit-tracker"
+  },
+  "desktopName": "habit-tracker.desktop"
+}

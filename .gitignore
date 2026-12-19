@@ -1,0 +1,13 @@
+node_modules/
+dist/
+release/
+apps/desktop/web/
+*.db
+*.db-*
+data/
+.env
+coverage/
+*.keystore
+*.jks
+apps/client/android/app/src/main/assets/public/
+dist-standalone/
