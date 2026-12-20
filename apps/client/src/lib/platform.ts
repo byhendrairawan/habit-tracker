@@ -1,15 +1,22 @@
-import { type Habit, checkInId, isDueOn, indexCheckIns, today } from '@habit/core';
+import { type Habit, addDays, checkInId, dayScore, habitStreak, indexCheckIns, isDueOn, today } from '@habit/core';
 import { Capacitor } from '@capacitor/core';
-import { getState } from './store';
+import type { LocalNotificationSchema } from '@capacitor/local-notifications';
+import { HABIT_GLYPHS, habitGlyphKey } from '../components/Glyph';
+import { type State, getState } from './store';
+import { toast } from './toast';
 
 export const isNative = () => Capacitor.isNativePlatform();
 export const isElectron = () => typeof navigator !== 'undefined' && /Electron/i.test(navigator.userAgent);
 export const isTouch = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 
+export type PlatformId = 'android' | 'windows' | 'linux' | 'web';
+export function platformId(): PlatformId {
+  if (isNative()) return 'android';
+  if (isElectron()) return /Windows/i.test(navigator.userAgent) ? 'windows' : 'linux';
+  return 'web';
+}
 export function platformName() {
-  if (isNative()) return Capacitor.getPlatform() === 'android' ? 'Android' : Capacitor.getPlatform();
-  if (isElectron()) return /Windows/i.test(navigator.userAgent) ? 'Windows' : 'Linux';
-  return 'Web';
+  return { android: 'Android', windows: 'Windows', linux: 'Linux', web: 'Web' }[platformId()];
 }
 
 /** Hash stabil id habit -> id notifikasi integer. */
@@ -17,6 +24,18 @@ function notifId(habitId: string, weekday = 0) {
   let h = 0;
   for (const ch of habitId) h = (h * 31 + ch.charCodeAt(0)) | 0;
   return (Math.abs(h) % 1_000_000) * 10 + weekday;
+}
+const SUMMARY_ID = 99_000_000;
+const TEST_ID = 99_100_000;
+
+export async function notificationPermission(): Promise<'granted' | 'denied' | 'default' | 'unsupported'> {
+  if (isNative()) {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    const r = await LocalNotifications.checkPermissions();
+    return r.display === 'granted' ? 'granted' : r.display === 'denied' ? 'denied' : 'default';
+  }
+  if (typeof Notification === 'undefined') return 'unsupported';
+  return Notification.permission;
 }
 
 export async function requestNotificationPermission(): Promise<boolean> {
@@ -30,51 +49,141 @@ export async function requestNotificationPermission(): Promise<boolean> {
   return (await Notification.requestPermission()) === 'granted';
 }
 
+const label = (h: Habit) => HABIT_GLYPHS[habitGlyphKey(h.icon) ?? '']?.label ?? '';
+const reminderBody = (h: Habit) => (h.target > 1 ? `Target hari ini: ${h.target} ${h.unit}.` : 'Waktunya menjalankan kebiasaanmu.');
+const hm = (s: string) => s.split(':').map(Number) as [number, number];
+
+function summaryText(state: Pick<State, 'habits' | 'checkins'>, date: string) {
+  const habits = Object.values(state.habits).filter((h) => !h.deleted && !h.archived);
+  const idx = indexCheckIns(Object.values(state.checkins));
+  const s = dayScore(habits, idx, date);
+  const left = s.due - s.done;
+  return { left, due: s.due, body: left > 0 ? `Masih ada ${left} dari ${s.due} kebiasaan yang belum dicentang hari ini.` : '' };
+}
+
+/** Kirim notifikasi sistem sekarang (desktop/web) atau beberapa detik lagi (Android). */
+export async function notifyNow(title: string, body: string) {
+  if (isNative()) {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    await LocalNotifications.schedule({ notifications: [{ id: TEST_ID, title, body, schedule: { at: new Date(Date.now() + 1500), allowWhileIdle: true } }] });
+    return;
+  }
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification(title, { body, icon: './icon-192.png' });
+}
+
 let webTimer: ReturnType<typeof setTimeout> | null = null;
 
-/** Jadwalkan ulang semua pengingat. Android: notifikasi terjadwal OS; desktop/web: timer selama aplikasi terbuka. */
-export async function scheduleReminders(habits: Habit[], enabled: boolean) {
-  const withReminder = enabled ? habits.filter((h) => !h.deleted && !h.archived && h.reminder) : [];
+/**
+ * Jadwalkan ulang semua notifikasi.
+ * Android: dijadwalkan sistem (tetap muncul saat aplikasi tertutup).
+ * Desktop/web: timer selama aplikasi terbuka; isi dihitung saat waktunya tiba.
+ */
+export async function scheduleNotifications(state: Pick<State, 'habits' | 'checkins' | 'settings'>) {
+  const { reminders, dailySummary, summaryTime } = state.settings;
+  const active = Object.values(state.habits).filter((h) => !h.deleted && !h.archived);
+  const withReminder = reminders ? active.filter((h) => h.reminder) : [];
+  const T = today();
+
   if (isNative()) {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
     const pending = await LocalNotifications.getPending();
-    if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
-    const notifications = withReminder.flatMap((h) => {
-      const [hour, minute] = h.reminder!.split(':').map(Number) as [number, number];
+    const ours = pending.notifications.filter((n) => n.id !== TEST_ID);
+    if (ours.length) await LocalNotifications.cancel({ notifications: ours.map((n) => ({ id: n.id })) });
+    const notifications: LocalNotificationSchema[] = withReminder.flatMap((h) => {
+      const [hour, minute] = hm(h.reminder!);
       const days = h.frequency.kind === 'weekdays' ? h.frequency.days : [-1];
       return days.map((d) => ({
         id: notifId(h.id, d + 1),
-        title: `${h.icon} ${h.name}`,
-        body: 'Waktunya menjalankan kebiasaanmu.',
+        title: h.name,
+        body: reminderBody(h),
+        ...(label(h) ? { summaryText: label(h) } : {}),
         // Capacitor: weekday 1 = Minggu
         schedule: { on: d >= 0 ? { weekday: d + 1, hour, minute } : { hour, minute }, allowWhileIdle: true },
       }));
     });
+    if (dailySummary) {
+      // Satu notifikasi per hari untuk 7 hari ke depan, dengan jumlah yang dihitung dari jadwal.
+      const [hour, minute] = hm(summaryTime);
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(T, i);
+        const at = new Date(`${d}T00:00:00`);
+        at.setHours(hour, minute, 0, 0);
+        if (at.getTime() <= Date.now()) continue;
+        const s = summaryText(state, d);
+        if (s.due === 0 || (i === 0 && s.left === 0)) continue;
+        notifications.push({
+          id: SUMMARY_ID + i, title: 'Ringkasan hari ini',
+          body: i === 0 ? s.body : `${s.due} kebiasaan terjadwal hari ini. Sudah dicentang semua?`,
+          schedule: { at, allowWhileIdle: true },
+        });
+      }
+    }
     if (notifications.length) await LocalNotifications.schedule({ notifications });
     return;
   }
+
   if (webTimer) clearTimeout(webTimer);
-  if (!withReminder.length || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   const nowD = new Date();
   const mins = nowD.getHours() * 60 + nowD.getMinutes();
-  const upcoming = withReminder
-    .map((h) => {
-      const [hh, mm] = h.reminder!.split(':').map(Number) as [number, number];
-      return { h, at: hh * 60 + mm };
-    })
-    .filter((x) => x.at > mins)
-    .sort((a, b) => a.at - b.at)[0];
-  if (!upcoming) return;
-  const delay = (upcoming.at - mins) * 60_000 - nowD.getSeconds() * 1000;
+  type Ev = { at: number; fire: () => void };
+  const events: Ev[] = withReminder.map((h) => {
+    const [hh, mm] = hm(h.reminder!);
+    return {
+      at: hh * 60 + mm,
+      fire: () => {
+        const s = getState();
+        const cur = s.habits[h.id];
+        const k = today();
+        const idx = indexCheckIns(Object.values(s.checkins));
+        const c = s.checkins[checkInId(h.id, k)];
+        const done = !!cur && !!c && !c.deleted && c.value >= cur.target;
+        if (cur && !cur.deleted && isDueOn(cur, idx, k) && !done) void notifyNow(cur.name, reminderBody(cur));
+      },
+    };
+  });
+  if (dailySummary) {
+    const [hh, mm] = hm(summaryTime);
+    events.push({
+      at: hh * 60 + mm,
+      fire: () => {
+        const s = summaryText(getState(), today());
+        if (s.left > 0) void notifyNow('Ringkasan hari ini', s.body);
+      },
+    });
+  }
+  const next = events.filter((e) => e.at > mins).sort((a, b) => a.at - b.at);
+  if (!next.length) return;
+  const at = next[0]!.at;
+  const delay = (at - mins) * 60_000 - nowD.getSeconds() * 1000;
   webTimer = setTimeout(() => {
-    const s = getState();
-    const h = s.habits[upcoming.h.id];
-    const idx = indexCheckIns(Object.values(s.checkins));
-    const k = today();
-    const c = s.checkins[checkInId(h?.id ?? '', k)];
-    const done = !!h && !!c && !c.deleted && c.value >= h.target;
-    if (h && isDueOn(h, idx, k) && !done)
-      new Notification(`${h.icon} ${h.name}`, { body: 'Waktunya menjalankan kebiasaanmu.', icon: './icon.svg' });
-    void scheduleReminders(Object.values(getState().habits), getState().settings.reminders);
+    next.filter((e) => e.at === at).forEach((e) => e.fire());
+    void scheduleNotifications(getState());
   }, delay);
+}
+
+const MILESTONES = [3, 7, 14, 21, 30, 50, 100, 200, 365];
+const celebrated = new Set<string>();
+
+/** Panggil setelah kebiasaan dicentang: rayakan streak penting dan hari sempurna. */
+export function celebrate(habitId: string, date: string) {
+  const s = getState();
+  if (!s.settings.milestones || date !== today()) return;
+  const h = s.habits[habitId];
+  if (!h) return;
+  const idx = indexCheckIns(Object.values(s.checkins));
+  const st = habitStreak(h, idx, date);
+  const key = `${habitId}:${date}:${st.current}`;
+  if (MILESTONES.includes(st.current) && !celebrated.has(key)) {
+    celebrated.add(key);
+    const unit = st.unit === 'days' ? 'hari' : 'minggu';
+    toast({ title: `${st.current} ${unit} beruntun!`, body: `"${h.name}" terus terjaga. Luar biasa.`, icon: 'flame', tone: 'gold' });
+    return;
+  }
+  const active = Object.values(s.habits).filter((x) => !x.deleted && !x.archived);
+  const sc = dayScore(active, idx, date);
+  if (sc.due > 0 && sc.done === sc.due && !celebrated.has(`perfect:${date}`)) {
+    celebrated.add(`perfect:${date}`);
+    toast({ title: 'Hari sempurna', body: `Semua ${sc.due} kebiasaan hari ini selesai.`, icon: 'trophy', tone: 'gold' });
+  }
 }

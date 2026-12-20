@@ -7,7 +7,7 @@ export const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', '
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 export const TIME_LABEL: Record<TimeOfDay, string> = { morning: 'Pagi', afternoon: 'Siang', evening: 'Malam', anytime: 'Kapan saja' };
-export const TIME_ICON: Record<TimeOfDay, string> = { morning: '🌅', afternoon: '☀️', evening: '🌙', anytime: '🕒' };
+export const TIME_ICON: Record<TimeOfDay, string> = { morning: 'morning', afternoon: 'afternoon', evening: 'evening', anytime: 'anytime' };
 
 export function longDate(k: DateKey) {
   const d = fromKey(k);

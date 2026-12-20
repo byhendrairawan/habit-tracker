@@ -1,6 +1,8 @@
 import type { Habit } from '@habit/core';
 import { frequencyLabel, progressLabel } from '../lib/format';
+import { celebrate } from '../lib/platform';
 import { actions } from '../lib/store';
+import { HabitTile } from './Glyph';
 import { Icon } from './Icon';
 import { ProgressRing } from './ProgressRing';
 
@@ -15,6 +17,7 @@ export function HabitRow({ habit, value, done, date, locked, onEdit }: {
     if (locked) return;
     if (!multi || done) actions.toggle(habit.id, date);
     else actions.setValue(habit.id, date, Math.min(habit.target, value + step));
+    if (!done && (!multi || value + step >= habit.target)) celebrate(habit.id, date);
   };
   const mainLabel = done
     ? `Batalkan ${habit.name}`
@@ -24,12 +27,13 @@ export function HabitRow({ habit, value, done, date, locked, onEdit }: {
   return (
     <li className={`habit-row${done ? ' is-done' : ''}`} style={{ ['--habit' as string]: habit.color }}>
       <button className="habit-main" onClick={() => onEdit(habit)} aria-label={`Ubah ${habit.name}`}>
-        <span className="habit-icon" aria-hidden="true">{habit.icon}</span>
+        <HabitTile icon={habit.icon} color={habit.color} done={done} />
         <span className="habit-text">
           <span className="habit-name">{habit.name}</span>
           <span className="habit-sub">
+            {multi && <span className="mini-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (value / habit.target) * 100)}%` }} /></span>}
             {multi ? progressLabel(habit, value) : frequencyLabel(habit.frequency)}
-            {habit.reminder && <> · <Icon name="bell" size={12} /> {habit.reminder}</>}
+            {habit.reminder && <><i className="sep" aria-hidden="true" /><span className="rem"><Icon name="bell" size={12} /> {habit.reminder}</span></>}
           </span>
         </span>
       </button>
@@ -41,11 +45,11 @@ export function HabitRow({ habit, value, done, date, locked, onEdit }: {
         )}
         <button className={`check-btn${done ? ' on' : ''}`} onClick={onMain} disabled={locked} aria-pressed={done} aria-label={mainLabel} title={locked ? 'Tidak bisa mengisi tanggal mendatang' : mainLabel}>
           {multi && !done ? (
-            <ProgressRing value={value / habit.target} size={40} stroke={4} color="var(--habit)" track="var(--ring-track)" label={progressLabel(habit, value)}>
+            <ProgressRing value={value / habit.target} size={42} stroke={3.5} color="var(--habit)" track="var(--ring-track)" label={progressLabel(habit, value)}>
               <Icon name="plus" size={16} />
             </ProgressRing>
           ) : (
-            <Icon name="check" size={20} strokeWidth={2.6} />
+            <Icon name="check" size={20} strokeWidth={2.4} />
           )}
         </button>
       </div>

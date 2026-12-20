@@ -1,6 +1,7 @@
 import { type Habit, addDays, completionRate, habitStreak, series } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { Heatmap } from '../components/Charts';
+import { Glyph, HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { TIME_LABEL, frequencyLabel, pct } from '../lib/format';
@@ -38,14 +39,14 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
             return (
               <li key={h.id} className="card manage-row" style={{ ['--habit' as string]: h.color }}>
                 <button className="habit-main" onClick={() => setDetail(h)} aria-label={`Detail ${h.name}`}>
-                  <span className="habit-icon" aria-hidden="true">{h.icon}</span>
+                  <HabitTile icon={h.icon} color={h.color} />
                   <span className="habit-text">
                     <span className="habit-name">{h.name}</span>
-                    <span className="habit-sub">{frequencyLabel(h.frequency)} · {TIME_LABEL[h.timeOfDay]} · target {h.target} {h.unit}</span>
+                    <span className="habit-sub">{frequencyLabel(h.frequency)}<i className="sep" aria-hidden="true" />{TIME_LABEL[h.timeOfDay]}<i className="sep" aria-hidden="true" />{h.target} {h.unit}</span>
                   </span>
                 </button>
                 <span className="manage-stats" aria-label={`Streak ${st.current}, 30 hari ${pct(rate)}`}>
-                  <span><Icon name="flame" size={14} /> {st.current}</span>
+                  <span><Glyph name="flame" size={16} /> {st.current}</span>
                   <span className="muted">{pct(rate)}</span>
                 </span>
                 <span className="manage-actions">
@@ -79,14 +80,18 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
   }), [habit, idx, t]);
   const unit = d.st.unit === 'days' ? 'hari' : 'minggu';
   return (
-    <Modal title={`${habit.icon} ${habit.name}`} onClose={onClose} wide footer={<><span className="spacer" /><button className="btn primary" onClick={onEdit}><Icon name="edit" size={16} /> Ubah</button></>}>
-      <div className="stats-grid four">
-        <div className="card stat"><strong className="stat-value">{d.st.current}</strong><span className="muted small">Streak ({unit})</span></div>
-        <div className="card stat"><strong className="stat-value">{d.st.best}</strong><span className="muted small">Terbaik ({unit})</span></div>
-        <div className="card stat"><strong className="stat-value">{pct(d.r30)}</strong><span className="muted small">30 hari</span></div>
-        <div className="card stat"><strong className="stat-value">{pct(d.r90)}</strong><span className="muted small">90 hari</span></div>
+    <Modal title={habit.name} onClose={onClose} wide footer={<><span className="spacer" /><button className="btn primary" onClick={onEdit}><Icon name="edit" size={16} /> Ubah</button></>}>
+      <div className="form-preview" style={{ marginBottom: 16 }}>
+        <HabitTile icon={habit.icon} color={habit.color} size="lg" />
+        <div><strong>{habit.name}</strong><p className="muted small">{frequencyLabel(habit.frequency)} · target {habit.target} {habit.unit}</p></div>
       </div>
-      <h3 className="card-title">Kalender</h3>
+      <div className="stats-grid four">
+        <div className="card stat"><strong className="stat-value num">{d.st.current}</strong><span className="muted small">Streak ({unit})</span></div>
+        <div className="card stat"><strong className="stat-value num">{d.st.best}</strong><span className="muted small">Terbaik ({unit})</span></div>
+        <div className="card stat"><strong className="stat-value num">{pct(d.r30)}</strong><span className="muted small">30 hari</span></div>
+        <div className="card stat"><strong className="stat-value num">{pct(d.r90)}</strong><span className="muted small">90 hari</span></div>
+      </div>
+      <h3 className="card-title"><Glyph name="today" size={18} /> Kalender 17 minggu</h3>
       <Heatmap data={d.heat} />
       <p className="muted small">{frequencyLabel(habit.frequency)} · target {habit.target} {habit.unit} · mulai {habit.startDate}</p>
     </Modal>

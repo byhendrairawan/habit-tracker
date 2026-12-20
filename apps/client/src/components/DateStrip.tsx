@@ -19,8 +19,16 @@ export function DateStrip({ selected, todayKey, ratioFor, onSelect }: {
           return (
             <button key={d} className={cls} onClick={() => onSelect(d)} aria-pressed={d === selected} aria-label={`${DAY_SHORT[weekday(d)]} ${fromKey(d).getDate()}${r !== null ? `, ${Math.round(r * 100)}%` : ''}`}>
               <span className="dow">{DAY_SHORT[weekday(d)]}</span>
-              <span className="dnum">{fromKey(d).getDate()}</span>
-              <span className={`dot${r === null ? '' : r >= 1 ? ' full' : r > 0 ? ' part' : ' none'}`} />
+              <span className="day-ring">
+                <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true">
+                  <circle cx="19" cy="19" r="17" fill="none" stroke="var(--ring-track)" strokeWidth="2.5" />
+                  {r !== null && r > 0 && (
+                    <circle cx="19" cy="19" r="17" fill="none" stroke={r >= 1 ? 'var(--primary)' : 'var(--accent)'} strokeWidth="2.5" strokeLinecap="round"
+                      strokeDasharray={106.8} strokeDashoffset={106.8 * (1 - Math.min(1, r))} transform="rotate(-90 19 19)" />
+                  )}
+                </svg>
+                <span className="dnum">{fromKey(d).getDate()}</span>
+              </span>
             </button>
           );
         })}

@@ -13,8 +13,16 @@ export interface Auth {
 export interface Settings {
   name: string;
   theme: Theme;
+  /** Pengingat per kebiasaan pada jam yang diatur di kebiasaan. */
   reminders: boolean;
   server: string;
+  /** Ringkasan harian: sisa kebiasaan hari ini pada jam tertentu. */
+  dailySummary: boolean;
+  summaryTime: string;
+  /** Rayakan capaian streak dan hari sempurna. */
+  milestones: boolean;
+  /** Periksa versi baru otomatis. */
+  updateCheck: boolean;
 }
 
 export interface State {
@@ -43,7 +51,7 @@ function initial(): State {
     dirtyCheckins: [],
     cursor: 0,
     auth: null,
-    settings: { name: '', theme: 'system', reminders: false, server: DEFAULT_SERVER },
+    settings: { name: '', theme: 'system', reminders: false, server: DEFAULT_SERVER, dailySummary: false, summaryTime: '20:00', milestones: true, updateCheck: true },
     sync: { status: 'idle', lastSyncAt: null, error: null },
     selectedDate: today(),
   };

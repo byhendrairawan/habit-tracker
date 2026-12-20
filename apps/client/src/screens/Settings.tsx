@@ -1,31 +1,66 @@
 import { type CheckIn, type Habit, validateCheckIn, validateHabit } from '@habit/core';
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { Logo } from '../components/Art';
+import { Glyph } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { ApiError, api } from '../lib/api';
-import { platformName, requestNotificationPermission } from '../lib/platform';
-import { type Theme, actions, getState, useStore } from '../lib/store';
+import { notificationPermission, notifyNow, platformName, requestNotificationPermission } from '../lib/platform';
+import { type Settings as SettingsT, type Theme, actions, getState, useStore } from '../lib/store';
 import { signOut, signedIn, syncNow } from '../lib/sync';
 import { DEMO } from '../lib/demo';
+import { APP_VERSION, applyUpdate, checkForUpdate, useUpdate } from '../lib/update';
 
-export const APP_VERSION = '1.0.0';
+export { APP_VERSION };
+
+function CardHead({ icon, title, sub }: { icon: string; title: string; sub?: string }) {
+  return (
+    <div className="card-head">
+      <span className="ic"><Glyph name={icon} size={20} /></span>
+      <div><h2>{title}</h2>{sub && <p>{sub}</p>}</div>
+    </div>
+  );
+}
+
+function Row({ title, sub, children }: { title: string; sub?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="setting-row">
+      <div><strong>{title}</strong>{sub && <span>{sub}</span>}</div>
+      {children}
+    </div>
+  );
+}
 
 export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   const settings = useStore((s) => s.settings);
   const auth = useStore((s) => s.auth);
   const sync = useStore((s) => s.sync);
   const pending = useStore((s) => s.dirtyHabits.length + s.dirtyCheckins.length);
+  const update = useUpdate();
   const [msg, setMsg] = useState<string | null>(null);
+  const [perm, setPerm] = useState<string>('default');
   const [showDelete, setShowDelete] = useState(false);
   const [showLogout, setShowLogout] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const toggleReminders = async (on: boolean) => {
-    if (on && !(await requestNotificationPermission())) {
-      setMsg('Izin notifikasi ditolak. Aktifkan di pengaturan sistem.');
-      return;
+  useEffect(() => { void notificationPermission().then(setPerm).catch(() => setPerm('unsupported')); }, []);
+
+  /** Nyalakan setelan notifikasi; minta izin dulu bila perlu. */
+  const setNotif = async (patch: Partial<SettingsT>, on: boolean) => {
+    if (on) {
+      const ok = await requestNotificationPermission();
+      setPerm(await notificationPermission().catch(() => 'unsupported'));
+      if (!ok) {
+        setMsg('Izin notifikasi ditolak. Aktifkan lewat pengaturan sistem atau browser, lalu coba lagi.');
+        return;
+      }
     }
-    actions.setSettings({ reminders: on });
+    actions.setSettings(patch);
+  };
+
+  const testNotif = async () => {
+    if (!(await requestNotificationPermission())) return setMsg('Izin notifikasi belum diberikan.');
+    await notifyNow('Notifikasi aktif', 'Pengingat kebiasaan akan muncul seperti ini.');
   };
 
   const exportData = () => {
@@ -51,6 +86,14 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
     }
   };
 
+  const updateLine =
+    update.status === 'checking' ? 'Memeriksa…'
+    : update.status === 'available' ? `Versi ${update.info.version} tersedia`
+    : update.status === 'current' ? `Sudah versi terbaru · dicek ${new Date(update.checkedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`
+    : update.status === 'error' ? `Gagal memeriksa: ${update.message}`
+    : update.status === 'unavailable' ? (DEMO ? 'Tidak tersedia di prototipe' : 'Atur alamat server di bagian Akun untuk memeriksa pembaruan')
+    : 'Belum diperiksa';
+
   return (
     <section className="screen settings">
       <header className="screen-head">
@@ -59,11 +102,11 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           <h1 className="title">Pengaturan</h1>
         </div>
       </header>
-      {msg && <p className="notice" role="status">{msg} <button className="link" onClick={() => setMsg(null)}>Tutup</button></p>}
+      {msg && <p className="notice" role="status"><Glyph name="bell" size={18} /> <span className="grow">{msg}</span> <button className="link" onClick={() => setMsg(null)}>Tutup</button></p>}
 
       <div className="settings-grid">
         <div className="card">
-          <h3 className="card-title"><Icon name="user" size={16} /> Profil & tampilan</h3>
+          <CardHead icon="palette" title="Profil & tampilan" sub="Nama sapaan dan tema warna" />
           <label className="field">
             <span>Nama panggilan</span>
             <input value={settings.name} maxLength={40} onChange={(e) => actions.setSettings({ name: e.target.value })} placeholder="mis. Hendra" />
@@ -76,16 +119,27 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
               ))}
             </div>
           </fieldset>
-          <label className="switch">
-            <input type="checkbox" checked={settings.reminders} onChange={(e) => void toggleReminders(e.target.checked)} />
-            <span>Pengingat notifikasi</span>
-          </label>
-          <p className="muted small">Di Android pengingat dijadwalkan oleh sistem. Di komputer dan web, pengingat muncul selama aplikasi terbuka.</p>
-          <button className="btn ghost" onClick={onShortcuts}><Icon name="keyboard" size={16} /> Pintasan keyboard</button>
+          <button className="btn ghost desktop-only" onClick={onShortcuts}><Icon name="keyboard" size={16} /> Pintasan keyboard</button>
         </div>
 
         <div className="card">
-          <h3 className="card-title"><Icon name="cloud" size={16} /> Akun & sinkronisasi</h3>
+          <CardHead icon="bell" title="Notifikasi" sub={perm === 'denied' ? 'Izin ditolak di sistem' : perm === 'unsupported' ? 'Tidak didukung di perangkat ini' : 'Pengingat, ringkasan, dan capaian'} />
+          <Row title="Pengingat kebiasaan" sub="Pada jam yang diatur di setiap kebiasaan">
+            <input type="checkbox" className="toggle" aria-label="Pengingat kebiasaan" checked={settings.reminders} onChange={(e) => void setNotif({ reminders: e.target.checked }, e.target.checked)} />
+          </Row>
+          <Row title="Ringkasan harian" sub="Sisa kebiasaan yang belum dicentang">
+            <input type="time" aria-label="Jam ringkasan" value={settings.summaryTime} disabled={!settings.dailySummary} onChange={(e) => e.target.value && actions.setSettings({ summaryTime: e.target.value })} />
+            <input type="checkbox" className="toggle" aria-label="Ringkasan harian" checked={settings.dailySummary} onChange={(e) => void setNotif({ dailySummary: e.target.checked }, e.target.checked)} />
+          </Row>
+          <Row title="Rayakan capaian" sub="Streak 3, 7, 30, 100 hari dan hari sempurna">
+            <input type="checkbox" className="toggle" aria-label="Rayakan capaian" checked={settings.milestones} onChange={(e) => actions.setSettings({ milestones: e.target.checked })} />
+          </Row>
+          <p className="muted small">Di Android notifikasi dijadwalkan sistem, jadi tetap muncul saat aplikasi ditutup. Di komputer dan web, notifikasi muncul selama aplikasi terbuka.</p>
+          <button className="btn ghost" onClick={() => void testNotif()} disabled={perm === 'unsupported'}><Glyph name="bell" size={18} /> Kirim notifikasi uji</button>
+        </div>
+
+        <div className="card">
+          <CardHead icon="cloud" title="Akun & sinkronisasi" sub="Satu akun untuk HP, tablet, dan komputer" />
           {DEMO ? (
             <p className="notice">Ini prototipe interaktif: data hanya tersimpan di browser ini. Sinkronisasi antar perangkat tersedia di aplikasi Android, Windows, Linux, dan web yang terhubung ke server.</p>
           ) : auth ? (
@@ -112,13 +166,34 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
         </div>
 
         <div className="card">
-          <h3 className="card-title"><Icon name="download" size={16} /> Data</h3>
-          <p className="muted small">Data selalu tersimpan di perangkat ini (bisa dipakai tanpa internet). Cadangkan atau pindahkan lewat file JSON.</p>
+          <CardHead icon="database" title="Data" sub="Tersimpan di perangkat, bisa dipakai tanpa internet" />
+          <p className="muted small">Cadangkan atau pindahkan data lewat file JSON.</p>
           <div className="btn-row">
             <button className="btn ghost" onClick={exportData}><Icon name="download" size={16} /> Ekspor JSON</button>
             <button className="btn ghost" onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} /> Impor JSON</button>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importData(f); e.target.value = ''; }} />
           </div>
+        </div>
+
+        <div className="card span-2">
+          <div className="about">
+            <Logo size={52} />
+            <div className="grow">
+              <strong>Habit Tracker</strong>
+              <p className="muted small">Versi {APP_VERSION} untuk {platformName()}</p>
+            </div>
+          </div>
+          <Row title="Pembaruan" sub={<span role="status">{updateLine}</span>}>
+            {update.status === 'available' ? (
+              <button className="btn primary" onClick={() => void applyUpdate(update.info)}><Glyph name="update" size={18} /> {platformName() === 'Web' ? 'Muat ulang' : 'Unduh'}</button>
+            ) : (
+              <button className="btn ghost" onClick={() => void checkForUpdate()} disabled={update.status === 'checking'}><Icon name="sync" size={16} /> Periksa pembaruan</button>
+            )}
+          </Row>
+          <Row title="Periksa otomatis" sub="Saat aplikasi dibuka dan setiap 12 jam">
+            <input type="checkbox" className="toggle" aria-label="Periksa pembaruan otomatis" checked={settings.updateCheck} onChange={(e) => actions.setSettings({ updateCheck: e.target.checked })} />
+          </Row>
+          {update.status === 'available' && update.info.notes && <p className="notice small"><Glyph name="star" size={18} /> {update.info.notes}</p>}
         </div>
       </div>
 

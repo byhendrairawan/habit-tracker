@@ -60,6 +60,21 @@ Atur variabel repo `DEFAULT_SERVER_URL` agar aplikasi Android/desktop langsung m
 | `PORT` | Default 8787 |
 | `DB_PATH` | Lokasi file SQLite, default `./data/habits.db` |
 | `STATIC_DIR` | Folder build web yang ikut disajikan |
+| `RELEASE_NOTES` | Catatan singkat yang tampil saat aplikasi menemukan versi baru (opsional) |
+| `RELEASE_URL` | Halaman rilis (https) bila tidak ada tautan per platform (opsional) |
+| `DOWNLOAD_ANDROID_URL`, `DOWNLOAD_WINDOWS_URL`, `DOWNLOAD_LINUX_URL` | Tautan unduhan (https) per platform untuk tombol "Unduh" (opsional) |
+
+### Pembaruan di aplikasi
+
+Aplikasi memeriksa `GET /api/app/latest` saat dibuka dan setiap 12 jam. Server melaporkan versinya sendiri, jadi cukup deploy server versi baru bersama rilis. Versi web langsung memuat ulang ke versi terbaru; aplikasi Android, Windows, dan Linux membuka tautan unduhan di atas.
+
+### Notifikasi
+
+- **Pengingat kebiasaan** pada jam yang diatur di tiap kebiasaan.
+- **Ringkasan harian** pada jam pilihan, berisi jumlah kebiasaan yang belum dicentang.
+- **Perayaan capaian** untuk streak 3, 7, 14, 21, 30, 50, 100, 200, 365 dan hari sempurna.
+
+Di Android notifikasi dijadwalkan sistem (tetap muncul saat aplikasi ditutup). Di Windows, Linux, dan web notifikasi muncul selama aplikasi terbuka.
 
 Aplikasi Android butuh server **HTTPS** (WebView Capacitor memblokir HTTP biasa). Pasang server di balik reverse proxy TLS (Caddy/Nginx).
 

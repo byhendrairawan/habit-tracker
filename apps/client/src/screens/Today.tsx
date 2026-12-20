@@ -3,6 +3,8 @@ import { useMemo } from 'react';
 import { DateStrip } from '../components/DateStrip';
 import { HabitRow } from '../components/HabitRow';
 import { TEMPLATES } from '../components/HabitForm';
+import { SproutArt } from '../components/Art';
+import { Glyph, HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { ProgressRing } from '../components/ProgressRing';
 import { TIME_ICON, TIME_LABEL, greeting, longDate, motivation } from '../lib/format';
@@ -30,14 +32,14 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
   if (habits.length === 0) {
     return (
       <section className="screen today">
-        <Header name={name} selected={selected} todayKey={todayKey} onAdd={onAdd} streak={0} total={0} />
+        <Header name={name} selected={selected} todayKey={todayKey} onAdd={onAdd} />
         <div className="empty card">
-          <div className="empty-art" aria-hidden="true">🌱</div>
+          <SproutArt />
           <h2>Mulai dari satu kebiasaan kecil</h2>
           <p>Pilih templat di bawah atau buat sendiri. Datamu tersimpan di perangkat ini dan bisa disinkronkan ke HP serta komputer.</p>
           <div className="templates center">
             {TEMPLATES.map((t) => (
-              <button key={t.name} className="chip big" onClick={() => actions.addHabit({ ...t, startDate: todayKey })}>{t.icon} {t.name}</button>
+              <button key={t.name} className="chip big" onClick={() => actions.addHabit({ ...t, startDate: todayKey })}><HabitTile icon={t.icon} color={t.color} size="sm" /> {t.name}</button>
             ))}
           </div>
           <div className="btn-row center-row">
@@ -51,7 +53,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
 
   return (
     <section className="screen today">
-      <Header name={name} selected={selected} todayKey={todayKey} onAdd={onAdd} streak={streak} total={total} />
+      <Header name={name} selected={selected} todayKey={todayKey} onAdd={onAdd} />
       <div className="today-grid">
         <div className="today-main">
           <DateStrip selected={selected} todayKey={todayKey} ratioFor={ratioFor} onSelect={select} />
@@ -60,15 +62,20 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
               <Icon name="today" size={16} /> Kembali ke hari ini
             </button>
           )}
-          <div className="card progress-card">
-            <ProgressRing value={ratio} size={96} stroke={10}>
-              <strong>{Math.round(ratio * 100)}%</strong>
+          <section className="hero" aria-label="Ringkasan hari ini">
+            <ProgressRing value={ratio} size={104} stroke={9} track="rgb(255 255 255 / 0.12)" gradient={['#f0c987', '#7fd8a8']}>
+              <span><strong className="num">{Math.round(ratio * 100)}%</strong><small>selesai</small></span>
             </ProgressRing>
             <div>
-              <h2 className="progress-title">{day.done} dari {day.total} selesai</h2>
-              <p className="muted">{future ? 'Tanggal mendatang: hanya pratinjau.' : motivation(ratio, day.total)}</p>
+              <h2 className="hero-title">{day.done} dari {day.total} kebiasaan</h2>
+              <p className="hero-sub">{future ? 'Tanggal mendatang: hanya pratinjau.' : motivation(ratio, day.total)}</p>
             </div>
-          </div>
+            <div className="hero-stats">
+              <div title="Hari sempurna berturut-turut"><b><Glyph name="flame" size={18} /> {streak}</b><span>hari beruntun</span></div>
+              <div><b>{Math.max(0, day.total - day.done)}</b><span>tersisa</span></div>
+              <div title="Total check-in"><b>{total}</b><span>total check-in</span></div>
+            </div>
+          </section>
           {day.total === 0 && <p className="muted center pad">Tidak ada kebiasaan terjadwal pada tanggal ini.</p>}
           {TIME_OF_DAY_ORDER.map((t) => {
             const items = day.items.filter((i) => i.habit.timeOfDay === t);
@@ -76,7 +83,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
             return (
               <div className="group" key={t}>
                 <h3 className="group-title">
-                  <span aria-hidden="true">{TIME_ICON[t]}</span> {TIME_LABEL[t]}
+                  <Glyph name={TIME_ICON[t]} size={16} /> {TIME_LABEL[t]}
                   <span className="group-count">{items.filter((i) => i.done).length}/{items.length}</span>
                 </h3>
                 <ul className="habit-list">
@@ -90,7 +97,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
         </div>
         <aside className="today-side">
           <div className="card">
-            <h3 className="card-title"><Icon name="spark" size={16} /> Insight</h3>
+            <h3 className="card-title"><Glyph name="star" size={18} /> Insight minggu ini</h3>
             <InsightList compact />
           </div>
           <div className="card kbd-hint desktop-only">
@@ -103,16 +110,12 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
   );
 }
 
-function Header({ name, selected, todayKey, onAdd, streak, total }: { name: string; selected: string; todayKey: string; onAdd: () => void; streak: number; total: number }) {
+function Header({ name, selected, todayKey, onAdd }: { name: string; selected: string; todayKey: string; onAdd: () => void }) {
   return (
     <header className="screen-head">
       <div>
         <p className="eyebrow">{longDate(selected === todayKey ? todayKey : selected)}</p>
-        <h1 className="title">{greeting()}{name ? `, ${name}` : ''}</h1>
-        <div className="pills">
-          <span className="pill" title="Hari sempurna berturut-turut"><Icon name="flame" size={14} /> {streak} hari</span>
-          <span className="pill" title="Total check-in"><Icon name="check" size={14} /> {total}</span>
-        </div>
+        <h1 className="title">{greeting()}{name ? <>, <em>{name}</em></> : ''}</h1>
       </div>
       <button className="fab-inline" onClick={onAdd} aria-label="Tambah kebiasaan (N)" title="Tambah kebiasaan (N)">
         <Icon name="plus" size={22} />

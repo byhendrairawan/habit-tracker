@@ -1,24 +1,24 @@
 import { type Insight, addDays, completionRate, habitStreak, insights, perfectDayStreak, series, totalCheckIns } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { Heatmap, TrendLine, WeekBars } from '../components/Charts';
-import { Icon } from '../components/Icon';
+import { Glyph, HabitTile } from '../components/Glyph';
 import { DAY_LONG, pct } from '../lib/format';
 import { useData, useToday } from '../lib/hooks';
 
-function insightText(i: Insight): { icon: string; title: string; body: string } {
+function insightText(i: Insight): { icon: string; tone: string; title: string; body: string } {
   switch (i.kind) {
     case 'trend': {
       const d = Math.round((i.thisWeek - i.lastWeek) * 100);
       return d >= 0
-        ? { icon: '📈', title: d === 0 ? 'Stabil' : `Naik ${d} poin`, body: `Penyelesaian 7 hari terakhir ${pct(i.thisWeek)} dibanding ${pct(i.lastWeek)} minggu sebelumnya.` }
-        : { icon: '📉', title: `Turun ${-d} poin`, body: `Minggu ini ${pct(i.thisWeek)} dari sebelumnya ${pct(i.lastWeek)}. Coba kecilkan targetnya dulu.` };
+        ? { icon: 'trendUp', tone: 'var(--primary)', title: d === 0 ? 'Stabil' : `Naik ${d} poin`, body: `Penyelesaian 7 hari terakhir ${pct(i.thisWeek)} dibanding ${pct(i.lastWeek)} minggu sebelumnya.` }
+        : { icon: 'trendDown', tone: 'var(--danger)', title: `Turun ${-d} poin`, body: `Minggu ini ${pct(i.thisWeek)} dari sebelumnya ${pct(i.lastWeek)}. Coba kecilkan targetnya dulu.` };
     }
     case 'bestWeekday':
-      return { icon: '⭐', title: `Hari paling produktif: ${DAY_LONG[i.weekday]}`, body: `Rata-rata ${pct(i.rate)} kebiasaan selesai pada hari ${DAY_LONG[i.weekday]}.` };
+      return { icon: 'star', tone: 'var(--accent)', title: `Hari paling produktif: ${DAY_LONG[i.weekday]}`, body: `Rata-rata ${pct(i.rate)} kebiasaan selesai pada hari ${DAY_LONG[i.weekday]}.` };
     case 'topStreak':
-      return { icon: '🔥', title: `Pertahankan "${i.name}"`, body: `Streak ${i.streak.current} ${i.streak.unit === 'days' ? 'hari' : 'minggu'} berturut-turut. Jangan putus!` };
+      return { icon: 'flame', tone: '#d0662b', title: `Pertahankan "${i.name}"`, body: `Streak ${i.streak.current} ${i.streak.unit === 'days' ? 'hari' : 'minggu'} berturut-turut. Jangan putus!` };
     case 'needsAttention':
-      return { icon: '🎯', title: `"${i.name}" perlu perhatian`, body: `Baru ${pct(i.rate)} dalam 30 hari. Pertimbangkan jadwal atau target yang lebih ringan.` };
+      return { icon: 'target', tone: 'var(--muted)', title: `"${i.name}" perlu perhatian`, body: `Baru ${pct(i.rate)} dalam 30 hari. Pertimbangkan jadwal atau target yang lebih ringan.` };
   }
 }
 
@@ -33,7 +33,7 @@ export function InsightList({ compact }: { compact?: boolean }) {
         const x = insightText(i);
         return (
           <li key={n}>
-            <span className="ins-icon" aria-hidden="true">{x.icon}</span>
+            <span className="ins-icon" style={{ ['--tone' as string]: x.tone }} aria-hidden="true"><Glyph name={x.icon} size={18} /></span>
             <div><strong>{x.title}</strong><p className="muted small">{x.body}</p></div>
           </li>
         );
@@ -80,26 +80,26 @@ export function Progress() {
       </div>
       <div className="charts-grid">
         <div className="card">
-          <h3 className="card-title">7 hari terakhir</h3>
+          <h3 className="card-title"><Glyph name="progress" size={18} /> 7 hari terakhir</h3>
           <WeekBars data={s.week} />
         </div>
         <div className="card">
-          <h3 className="card-title">Tren {range} hari</h3>
+          <h3 className="card-title"><Glyph name="trendUp" size={18} /> Tren {range} hari</h3>
           <TrendLine data={s.trend} />
         </div>
         <div className="card span-2">
-          <h3 className="card-title">Kalender aktivitas</h3>
+          <h3 className="card-title"><Glyph name="today" size={18} /> Kalender aktivitas · 26 minggu</h3>
           <Heatmap data={s.heat} />
         </div>
         <div className="card">
-          <h3 className="card-title">Streak per kebiasaan</h3>
+          <h3 className="card-title"><Glyph name="flame" size={18} /> Streak per kebiasaan</h3>
           {s.streaks.length === 0 ? <p className="muted small">Belum ada kebiasaan aktif.</p> : (
             <ul className="streak-list">
               {s.streaks.map(({ h, s: st }) => (
                 <li key={h.id}>
-                  <span className="habit-icon sm" style={{ ['--habit' as string]: h.color }} aria-hidden="true">{h.icon}</span>
+                  <HabitTile icon={h.icon} color={h.color} size="sm" />
                   <span className="grow">{h.name}</span>
-                  <span className="streak-num"><Icon name="flame" size={14} /> {st.current}</span>
+                  <span className="streak-num"><Glyph name="flame" size={16} /> {st.current}</span>
                   <span className="muted small">terbaik {st.best} {st.unit === 'days' ? 'hr' : 'mg'}</span>
                 </li>
               ))}
@@ -107,7 +107,7 @@ export function Progress() {
           )}
         </div>
         <div className="card">
-          <h3 className="card-title"><Icon name="spark" size={16} /> Insight</h3>
+          <h3 className="card-title"><Glyph name="star" size={18} /> Insight</h3>
           <InsightList />
         </div>
       </div>
@@ -118,8 +118,8 @@ export function Progress() {
 function Stat({ icon, value, label }: { icon: string; value: string; label: string }) {
   return (
     <div className="card stat">
-      <span className="stat-icon"><Icon name={icon} size={18} /></span>
-      <strong className="stat-value">{value}</strong>
+      <span className={`stat-icon${icon === 'flame' || icon === 'trophy' ? ' gold' : ''}`}><Glyph name={icon} size={20} /></span>
+      <strong className="stat-value num">{value}</strong>
       <span className="muted small">{label}</span>
     </div>
   );
