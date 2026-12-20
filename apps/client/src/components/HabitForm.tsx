@@ -2,24 +2,27 @@ import { type Frequency, type Habit, type TimeOfDay, today, validateHabit } from
 import { type FormEvent, useState } from 'react';
 import { DAY_SHORT, TIME_LABEL, WEEK_ORDER } from '../lib/format';
 import { type HabitInput, actions } from '../lib/store';
+import { Glyph, HABIT_GLYPHS, HABIT_GLYPH_KEYS, HabitTile, habitGlyphKey } from './Glyph';
 import { Modal } from './Modal';
 
-export const ICONS = ['✅', '🧘', '🏃', '💧', '📚', '🏋️', '🚶', '🥗', '😴', '✍️', '🎸', '🧹', '💊', '🙏', '🌱', '📵', '🧠', '💰', '🦷', '☀️'];
-export const COLORS = ['#2f7a4f', '#3b82f6', '#8b5cf6', '#e11d48', '#ea580c', '#ca8a04', '#0d9488', '#64748b'];
+export const ICONS = HABIT_GLYPH_KEYS;
+/** Palet permata: zamrud, safir, kecubung, garnet, tembaga, emas, toska, batu tulis. */
+export const COLORS = ['#1e6b47', '#2f6fb0', '#6d55c7', '#c2415d', '#cf6a2c', '#b7802f', '#14857a', '#56657a'];
+const COLOR_NAME: Record<string, string> = { '#1e6b47': 'zamrud', '#2f6fb0': 'safir', '#6d55c7': 'kecubung', '#c2415d': 'garnet', '#cf6a2c': 'tembaga', '#b7802f': 'emas', '#14857a': 'toska', '#56657a': 'batu tulis' };
 
 export const TEMPLATES: HabitInput[] = [
-  { name: 'Minum air', icon: '💧', color: '#3b82f6', frequency: { kind: 'daily' }, target: 8, unit: 'gelas', timeOfDay: 'anytime', reminder: null, startDate: '' },
-  { name: 'Meditasi', icon: '🧘', color: '#2f7a4f', frequency: { kind: 'daily' }, target: 10, unit: 'menit', timeOfDay: 'morning', reminder: '06:30', startDate: '' },
-  { name: 'Olahraga', icon: '🏋️', color: '#ea580c', frequency: { kind: 'weekdays', days: [1, 3, 5] }, target: 1, unit: 'kali', timeOfDay: 'morning', reminder: '07:00', startDate: '' },
-  { name: 'Membaca', icon: '📚', color: '#8b5cf6', frequency: { kind: 'daily' }, target: 10, unit: 'halaman', timeOfDay: 'evening', reminder: '20:00', startDate: '' },
-  { name: 'Jalan kaki', icon: '🚶', color: '#0d9488', frequency: { kind: 'perWeek', times: 3 }, target: 20, unit: 'menit', timeOfDay: 'afternoon', reminder: null, startDate: '' },
+  { name: 'Minum air', icon: 'water', color: '#2f6fb0', frequency: { kind: 'daily' }, target: 8, unit: 'gelas', timeOfDay: 'anytime', reminder: null, startDate: '' },
+  { name: 'Meditasi', icon: 'meditate', color: '#1e6b47', frequency: { kind: 'daily' }, target: 10, unit: 'menit', timeOfDay: 'morning', reminder: '06:30', startDate: '' },
+  { name: 'Olahraga', icon: 'strength', color: '#cf6a2c', frequency: { kind: 'weekdays', days: [1, 3, 5] }, target: 1, unit: 'kali', timeOfDay: 'morning', reminder: '07:00', startDate: '' },
+  { name: 'Membaca', icon: 'read', color: '#6d55c7', frequency: { kind: 'daily' }, target: 10, unit: 'halaman', timeOfDay: 'evening', reminder: '20:00', startDate: '' },
+  { name: 'Jalan kaki', icon: 'walk', color: '#14857a', frequency: { kind: 'perWeek', times: 3 }, target: 20, unit: 'menit', timeOfDay: 'afternoon', reminder: null, startDate: '' },
 ];
 
 type FreqKind = Frequency['kind'];
 
 export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
   const [name, setName] = useState(habit?.name ?? '');
-  const [icon, setIcon] = useState(habit?.icon ?? ICONS[0]!);
+  const [icon, setIcon] = useState(habit ? habitGlyphKey(habit.icon) ?? habit.icon : 'check');
   const [color, setColor] = useState(habit?.color ?? COLORS[0]!);
   const [kind, setKind] = useState<FreqKind>(habit?.frequency.kind ?? 'daily');
   const [days, setDays] = useState<number[]>(habit?.frequency.kind === 'weekdays' ? habit.frequency.days : [1, 2, 3, 4, 5]);
@@ -84,19 +87,25 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
         {!habit && (
           <div className="templates" aria-label="Templat cepat">
             {TEMPLATES.map((t) => (
-              <button type="button" key={t.name} className="chip" onClick={() => applyTemplate(t)}>{t.icon} {t.name}</button>
+              <button type="button" key={t.name} className="chip" onClick={() => applyTemplate(t)}><HabitTile icon={t.icon} color={t.color} size="sm" /> {t.name}</button>
             ))}
           </div>
         )}
+        <div className="form-preview" aria-hidden="true">
+          <HabitTile icon={icon} color={color} size="lg" />
+          <div><strong>{name.trim() || 'Kebiasaan baru'}</strong><p className="muted small">{HABIT_GLYPHS[icon]?.label ?? 'Ikon khusus'} · {COLOR_NAME[color] ?? 'warna khusus'}</p></div>
+        </div>
         <label className="field">
           <span>Nama</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="mis. Minum air" required />
         </label>
         <fieldset className="field">
           <legend>Ikon</legend>
-          <div className="icon-grid">
+          <div className="icon-grid" style={{ ['--pick' as string]: color }}>
             {ICONS.map((i) => (
-              <button type="button" key={i} className={`icon-pick${i === icon ? ' on' : ''}`} onClick={() => setIcon(i)} aria-pressed={i === icon} aria-label={`Ikon ${i}`}>{i}</button>
+              <button type="button" key={i} className={`icon-pick${i === icon ? ' on' : ''}`} onClick={() => setIcon(i)} aria-pressed={i === icon} aria-label={`Ikon ${HABIT_GLYPHS[i]!.label}`} title={HABIT_GLYPHS[i]!.label}>
+                <Glyph name={i} size={22} />
+              </button>
             ))}
           </div>
         </fieldset>
@@ -104,7 +113,7 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
           <legend>Warna</legend>
           <div className="swatches">
             {COLORS.map((c) => (
-              <button type="button" key={c} className={`swatch${c === color ? ' on' : ''}`} style={{ background: c }} onClick={() => setColor(c)} aria-pressed={c === color} aria-label={`Warna ${c}`} />
+              <button type="button" key={c} className={`swatch${c === color ? ' on' : ''}`} style={{ background: c }} onClick={() => setColor(c)} aria-pressed={c === color} aria-label={`Warna ${COLOR_NAME[c]}`} />
             ))}
           </div>
         </fieldset>

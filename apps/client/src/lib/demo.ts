@@ -12,12 +12,12 @@ export function loadDemo() {
   const T = today();
   const start = addDays(T, -70);
   const defs: [string, string, string, string, Habit['frequency'], number, string, Habit['timeOfDay'], string | null, number][] = [
-    ['d-med', 'Meditasi', '🧘', '#2f7a4f', { kind: 'daily' }, 10, 'menit', 'morning', '06:30', 0.85],
-    ['d-gym', 'Olahraga', '🏋️', '#ea580c', { kind: 'weekdays', days: [1, 3, 5] }, 1, 'kali', 'morning', '07:00', 0.75],
-    ['d-walk', 'Jalan kaki', '🚶', '#0d9488', { kind: 'perWeek', times: 3 }, 20, 'menit', 'afternoon', null, 0.5],
-    ['d-water', 'Minum air', '💧', '#3b82f6', { kind: 'daily' }, 8, 'gelas', 'anytime', null, 0.8],
-    ['d-read', 'Membaca', '📚', '#8b5cf6', { kind: 'daily' }, 10, 'halaman', 'evening', '20:00', 0.65],
-    ['d-journal', 'Menulis jurnal', '✍️', '#ca8a04', { kind: 'daily' }, 1, 'kali', 'evening', '21:30', 0.55],
+    ['d-med', 'Meditasi', 'meditate', '#1e6b47', { kind: 'daily' }, 10, 'menit', 'morning', '06:30', 0.85],
+    ['d-gym', 'Olahraga', 'strength', '#cf6a2c', { kind: 'weekdays', days: [1, 3, 5] }, 1, 'kali', 'morning', '07:00', 0.75],
+    ['d-walk', 'Jalan kaki', 'walk', '#14857a', { kind: 'perWeek', times: 3 }, 20, 'menit', 'afternoon', null, 0.5],
+    ['d-water', 'Minum air', 'water', '#2f6fb0', { kind: 'daily' }, 8, 'gelas', 'anytime', null, 0.8],
+    ['d-read', 'Membaca', 'read', '#6d55c7', { kind: 'daily' }, 10, 'halaman', 'evening', '20:00', 0.65],
+    ['d-journal', 'Menulis jurnal', 'journal', '#b7802f', { kind: 'daily' }, 1, 'kali', 'evening', '21:30', 0.55],
   ];
   const habits: Record<string, Habit> = {};
   const checkins: Record<string, CheckIn> = {};

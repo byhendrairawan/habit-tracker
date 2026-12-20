@@ -163,3 +163,27 @@ describe('performa', () => {
     expect(over.statusCode).toBe(400);
   });
 });
+
+describe('pembaruan aplikasi', () => {
+  it('versi server sama dengan package.json', async () => {
+    const { VERSION } = await import('../src/app');
+    const pkg = JSON.parse(await import('node:fs').then((fs) => fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'))) as { version: string };
+    expect(VERSION).toBe(pkg.version);
+  });
+
+  it('/api/app/latest mengembalikan versi dan hanya tautan https', async () => {
+    await app.close();
+    app = await buildApp({
+      dbPath: ':memory:', jwtSecret: 'x'.repeat(32),
+      release: { notes: 'Desain baru', url: 'javascript:alert(1)', downloads: { android: 'https://contoh.id/app.apk', windows: 'http://tidak-aman/app.exe' } },
+    });
+    const r = await app.inject({ method: 'GET', url: '/api/app/latest' });
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['cache-control']).toBe('no-store');
+    const body = r.json();
+    expect(body.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(body.notes).toBe('Desain baru');
+    expect(body.url).toBeNull();
+    expect(body.downloads).toEqual({ android: 'https://contoh.id/app.apk' });
+  });
+});

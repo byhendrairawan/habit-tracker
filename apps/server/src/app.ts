@@ -16,9 +16,18 @@ export interface AppOptions {
   logger?: boolean;
   /** Batas percobaan login/daftar per IP per menit. */
   authRateLimit?: number;
+  /** Info rilis untuk pemeriksa pembaruan di aplikasi. */
+  release?: ReleaseInfo;
 }
 
-export const VERSION = '1.0.0';
+export interface ReleaseInfo {
+  notes?: string;
+  url?: string;
+  downloads?: Partial<Record<'android' | 'windows' | 'linux' | 'web', string>>;
+}
+
+/** Harus sama dengan versi di package.json (dicek oleh tes). */
+export const VERSION = '1.1.0';
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}$/;
 
 declare module 'fastify' {
@@ -62,6 +71,14 @@ export async function buildApp(opts: AppOptions) {
   const authLimit = { config: { rateLimit: { max: opts.authRateLimit ?? 10, timeWindow: '1 minute' } } };
 
   app.get('/api/health', async () => ({ ok: true, version: VERSION, time: Date.now() }));
+
+  // Versi terbaru untuk aplikasi: server di-deploy bersama setiap rilis, jadi versinya = rilis terbaru.
+  app.get('/api/app/latest', async (_req, reply) => {
+    reply.header('cache-control', 'no-store');
+    const r = opts.release ?? {};
+    const downloads = Object.fromEntries(Object.entries(r.downloads ?? {}).filter(([, v]) => typeof v === 'string' && /^https:\/\//.test(v)));
+    return { version: VERSION, notes: r.notes ?? null, url: r.url && /^https:\/\//.test(r.url) ? r.url : null, downloads };
+  });
 
   app.post('/api/auth/register', authLimit, async (req, reply) => {
     const { email, password } = (req.body ?? {}) as { email?: unknown; password?: unknown };

@@ -1,13 +1,17 @@
 import type { Habit } from '@habit/core';
 import { addDays } from '@habit/core';
 import { useCallback, useEffect, useState } from 'react';
+import { Logo } from './components/Art';
+import { Glyph } from './components/Glyph';
 import { HabitForm } from './components/HabitForm';
 import { Icon } from './components/Icon';
 import { Modal } from './components/Modal';
 import { useMedia, useToday } from './lib/hooks';
-import { scheduleReminders } from './lib/platform';
+import { scheduleNotifications } from './lib/platform';
 import { getState, setState, useStore } from './lib/store';
 import { startAutoSync } from './lib/sync';
+import { dismiss, useToasts } from './lib/toast';
+import { applyUpdate, startUpdateChecks, useUpdate } from './lib/update';
 import { Habits } from './screens/Habits';
 import { Progress } from './screens/Progress';
 import { Settings } from './screens/Settings';
@@ -16,8 +20,8 @@ import { Today } from './screens/Today';
 export type Route = 'today' | 'habits' | 'progress' | 'settings';
 const ROUTES: { id: Route; hash: string; label: string; icon: string }[] = [
   { id: 'today', hash: 'hari-ini', label: 'Hari Ini', icon: 'today' },
-  { id: 'habits', hash: 'kebiasaan', label: 'Kebiasaan', icon: 'list' },
-  { id: 'progress', hash: 'progres', label: 'Progres', icon: 'chart' },
+  { id: 'habits', hash: 'kebiasaan', label: 'Kebiasaan', icon: 'habits' },
+  { id: 'progress', hash: 'progres', label: 'Progres', icon: 'progress' },
   { id: 'settings', hash: 'pengaturan', label: 'Pengaturan', icon: 'settings' },
 ];
 
@@ -33,7 +37,9 @@ export function App() {
   const [help, setHelp] = useState(false);
   const theme = useStore((s) => s.settings.theme);
   const habits = useStore((s) => s.habits);
-  const reminders = useStore((s) => s.settings.reminders);
+  const checkins = useStore((s) => s.checkins);
+  const settings = useStore((s) => s.settings);
+  const update = useUpdate();
   const auth = useStore((s) => s.auth);
   const sync = useStore((s) => s.sync);
   const prefersDark = useMedia('(prefers-color-scheme: dark)');
@@ -66,7 +72,12 @@ export function App() {
   }, [theme, prefersDark]);
 
   useEffect(() => startAutoSync(), []);
-  useEffect(() => { void scheduleReminders(Object.values(habits), reminders).catch(() => undefined); }, [habits, reminders]);
+  useEffect(() => startUpdateChecks(), []);
+  // Jadwal notifikasi dihitung ulang (ditunda sebentar) saat kebiasaan, check-in, atau setelan berubah.
+  useEffect(() => {
+    const t = setTimeout(() => void scheduleNotifications({ habits, checkins, settings }).catch(() => undefined), 800);
+    return () => clearTimeout(t);
+  }, [habits, checkins, settings.reminders, settings.dailySummary, settings.summaryTime]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setState({ selectedDate: todayKey }, false), [todayKey]);
 
   // Pintasan keyboard untuk desktop.
@@ -99,18 +110,22 @@ export function App() {
       <a href="#main" className="skip">Lewati ke konten</a>
       <aside className="sidebar" aria-label="Navigasi utama">
         <div className="brand">
-          <img src="./icon.svg" alt="" width={36} height={36} />
-          <div><strong>Habit Tracker</strong><span className="muted small">Kebiasaan kecil, perubahan besar</span></div>
+          <Logo size={40} />
+          <div><strong>Habit Tracker</strong><span className="muted">Kebiasaan kecil, perubahan besar</span></div>
         </div>
         <button className="btn primary block" onClick={openAdd}><Icon name="plus" size={18} /> Kebiasaan baru <kbd>N</kbd></button>
+        <p className="side-label">Menu</p>
         <nav className="side-nav">
           {ROUTES.map((r, i) => (
             <button key={r.id} className={route === r.id ? 'on' : ''} aria-current={route === r.id ? 'page' : undefined} onClick={() => go(r.id)}>
-              <Icon name={r.icon} /> <span>{r.label}</span> <kbd>{i + 1}</kbd>
+              <Glyph name={r.icon} size={20} solid={route === r.id} /> <span>{r.label}</span> <kbd>{i + 1}</kbd>
             </button>
           ))}
         </nav>
         <div className="side-foot">
+          {update.status === 'available' && (
+            <button className="update-badge" onClick={() => void applyUpdate(update.info)}><Glyph name="update" size={18} /> Versi {update.info.version} tersedia</button>
+          )}
           <SyncBadge signedIn={!!auth} status={sync.status} onClick={() => go('settings')} />
         </div>
       </aside>
@@ -129,6 +144,7 @@ export function App() {
       </nav>
 
       {form && <HabitForm habit={form.habit} onClose={() => setForm(null)} />}
+      <Toasts />
       {help && (
         <Modal title="Pintasan keyboard" onClose={() => setHelp(false)}>
           <dl className="shortcuts">
@@ -145,7 +161,7 @@ export function App() {
 function Tab({ r, on, go }: { r: { id: Route; label: string; icon: string }; on: boolean; go: (r: Route) => void }) {
   return (
     <button className={`tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => go(r.id)}>
-      <Icon name={r.icon} size={22} />
+      <Glyph name={r.icon} size={23} solid={on} />
       <span>{r.label}</span>
     </button>
   );
@@ -155,7 +171,23 @@ function SyncBadge({ signedIn, status, onClick }: { signedIn: boolean; status: s
   const label = !signedIn ? 'Lokal saja · masuk untuk sinkron' : status === 'syncing' ? 'Menyinkronkan…' : status === 'offline' ? 'Offline' : status === 'error' ? 'Sinkron gagal' : 'Tersinkron';
   return (
     <button className={`sync-badge ${signedIn ? status : 'local'}`} onClick={onClick}>
-      <Icon name={!signedIn || status === 'offline' ? 'cloudOff' : 'cloud'} size={16} /> {label}
+      <i aria-hidden="true" /> {label}
     </button>
+  );
+}
+
+function Toasts() {
+  const list = useToasts();
+  return (
+    <div className="toasts" role="status" aria-live="polite">
+      {list.map((t) => (
+        <div key={t.id} className={`toast ${t.tone ?? 'green'}`}>
+          <span className="ic"><Glyph name={t.icon ?? 'check'} size={20} /></span>
+          <div><strong>{t.title}</strong>{t.body && <span>{t.body}</span>}</div>
+          {t.action && <button className="btn primary" onClick={() => { t.action!.run(); dismiss(t.id); }}>{t.action.label}</button>}
+          <button className="icon-btn small" onClick={() => dismiss(t.id)} aria-label="Tutup notifikasi"><Icon name="close" size={16} /></button>
+        </div>
+      ))}
+    </div>
   );
 }
