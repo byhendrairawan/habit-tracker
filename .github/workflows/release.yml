@@ -114,8 +114,14 @@ jobs:
     needs: [web, android, desktop, docker]
     runs-on: ubuntu-latest
     steps:
+      # Hanya artefak paket (bukan catatan build Docker *.dockerbuild yang tidak bisa diekstrak).
       - uses: actions/download-artifact@v4
-        with: { path: artifacts, merge-multiple: true }
+        with: { name: web, path: artifacts }
+      - uses: actions/download-artifact@v4
+        with: { name: android, path: artifacts }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'desktop-*', path: artifacts, merge-multiple: true }
+      - run: ls -la artifacts
       - uses: softprops/action-gh-release@v2
         with:
           files: artifacts/*
