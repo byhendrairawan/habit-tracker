@@ -1,0 +1,51 @@
+import { type DateKey, dayItems, isAvoid } from '@habit/core';
+import { useMemo } from 'react';
+import { longDate, progressLabel } from '../lib/format';
+import { useData, useToday } from '../lib/hooks';
+import { setState, useStore } from '../lib/store';
+import { HabitTile, Glyph } from './Glyph';
+import { Icon } from './Icon';
+import { Modal } from './Modal';
+import { MOODS } from './NoteDialog';
+
+/** Rincian satu tanggal dari kalender aktivitas: kebiasaan terjadwal, status, catatan. */
+export function DayDetail({ date, onClose }: { date: DateKey; onClose: () => void }) {
+  const { habits, idx } = useData();
+  const t = useToday();
+  const checkins = useStore((s) => s.checkins);
+  const day = useMemo(() => dayItems(habits.filter((h) => !h.archived), idx, date, t), [habits, idx, date, t]);
+  const open = () => {
+    setState({ selectedDate: date }, false);
+    location.hash = '#hari-ini';
+    onClose();
+  };
+  return (
+    <Modal
+      title={longDate(date)}
+      onClose={onClose}
+      footer={<><span className="muted small">{day.total ? `${day.done} dari ${day.total} selesai` : 'Tidak ada jadwal'}</span><span className="spacer" /><button className="btn primary" onClick={open}><Icon name="today" size={16} /> Buka di Hari Ini</button></>}
+    >
+      {day.items.length === 0 ? <p className="muted">Tidak ada kebiasaan terjadwal pada tanggal ini.</p> : (
+        <ul className="day-detail">
+          {day.items.map(({ habit: h, value, done, skipped }) => {
+            const c = checkins[`${h.id}:${date}`];
+            const note = c && !c.deleted ? c : undefined;
+            const avoid = isAvoid(h);
+            const state = skipped ? 'Dilewati' : avoid ? (value > 0 ? `Terjadi ${value}×` : 'Bersih') : done ? 'Selesai' : value > 0 ? progressLabel(h, value) : 'Belum';
+            return (
+              <li key={h.id} className={done && !avoid ? 'ok' : skipped ? 'skip' : avoid && value > 0 ? 'bad' : ''}>
+                <HabitTile icon={h.icon} color={h.color} size="sm" done={done && !avoid} />
+                <span className="grow">
+                  <strong>{h.name}</strong>
+                  {note?.note && <span className="muted small dd-note">{note.note}</span>}
+                </span>
+                {note?.mood ? <span className="mood-face" title={MOODS[note.mood - 1]!.label}>{MOODS[note.mood - 1]!.face}</span> : null}
+                <span className="dd-state">{done && !avoid && <Glyph name="check" size={14} />} {state}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Modal>
+  );
+}

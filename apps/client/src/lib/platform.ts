@@ -1,4 +1,4 @@
-import { type Habit, addDays, checkInId, dayScore, habitStreak, indexCheckIns, isAvoid, isDoneOn, isDueOn, periodMet, periodProgressUntil, remindersOf, today, valueOn } from '@habit/core';
+import { type Habit, addDays, checkInId, dayScore, habitStreak, indexCheckIns, isAvoid, isDoneOn, isDueOn, periodMet, periodOf, plantOf, stageOf, periodProgressUntil, remindersOf, today, valueOn } from '@habit/core';
 import { Capacitor } from '@capacitor/core';
 import type { LocalNotificationSchema } from '@capacitor/local-notifications';
 import { HABIT_GLYPHS, habitGlyphKey } from '../components/Glyph';
@@ -297,6 +297,7 @@ export function celebrate(habitId: string, date: string) {
   if (MILESTONES.includes(st.current) && !celebrated.has(key)) {
     celebrated.add(key);
     const unit = st.unit === 'days' ? 'hari' : 'minggu';
+    chime();
     toast({ title: `${st.current} ${unit} beruntun!`, body: `"${h.name}" terus terjaga. Luar biasa.`, icon: 'flame', tone: 'gold' });
     return;
   }
@@ -304,11 +305,48 @@ export function celebrate(habitId: string, date: string) {
   const sc = dayScore(active, idx, date);
   if (sc.due > 0 && sc.done === sc.due && !celebrated.has(`perfect:${date}`)) {
     celebrated.add(`perfect:${date}`);
+    chime();
     toast({ title: 'Hari sempurna', body: `Semua ${sc.due} kebiasaan hari ini selesai.`, icon: 'trophy', tone: 'gold' });
+    return;
+  }
+  // Tanaman di Kebun naik tahap karena centang ini.
+  const pl = plantOf(h, idx, date);
+  const p = periodOf(h);
+  const gain = p ? (p.unit === 'weeks' ? 7 : 30) : 1;
+  if (pl.level >= 2 && pl.level > stageOf(pl.points - gain) && !celebrated.has(`grow:${habitId}:${pl.level}:${date}`)) {
+    celebrated.add(`grow:${habitId}:${pl.level}:${date}`);
+    chime();
+    toast({ title: `${h.name} tumbuh jadi ${pl.name.toLowerCase()}`, body: 'Lihat kebunmu di layar Hari Ini.', icon: 'grow', tone: 'green' });
+    return;
   }
 }
 
 let audio: AudioContext | null = null;
+
+/** Akor naik tiga nada untuk momen istimewa (hari sempurna, capaian, tanaman tumbuh). */
+export function chime() {
+  try {
+    if (!getState().settings.sound) return;
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    audio ??= new Ctx();
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      const t = audio!.currentTime + 0.12 + i * 0.09;
+      const o = audio!.createOscillator();
+      const g = audio!.createGain();
+      o.type = 'triangle';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.08, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+      o.connect(g).connect(audio!.destination);
+      o.start(t);
+      o.stop(t + 0.62);
+    });
+  } catch {
+    /* audio tidak tersedia: abaikan */
+  }
+}
 /** Bunyi "tik" lembut (dua nada pendek untuk selesai) lewat Web Audio; tanpa file suara. */
 export function tick(kind: 'light' | 'success' = 'light') {
   try {

@@ -68,9 +68,19 @@ export function App() {
     };
   }, []);
 
+  const accent = useStore((s) => s.settings.accent);
+  const amoled = useStore((s) => s.settings.amoled);
   useEffect(() => {
-    document.documentElement.dataset.theme = theme === 'system' ? (prefersDark ? 'dark' : 'light') : theme;
-  }, [theme, prefersDark]);
+    const el = document.documentElement;
+    el.dataset.theme = theme === 'system' ? (prefersDark ? 'dark' : 'light') : theme;
+    if (accent && accent !== 'evergreen') el.dataset.accent = accent;
+    else delete el.dataset.accent;
+    if (amoled) el.dataset.amoled = '1';
+    else delete el.dataset.amoled;
+    // Warna bilah status/judul (Android, PWA) mengikuti latar aktif.
+    const bg = getComputedStyle(el).getPropertyValue('--bg').trim();
+    if (bg) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', bg));
+  }, [theme, prefersDark, accent, amoled]);
 
   useEffect(() => startAutoSync(), []);
   useEffect(() => startUpdateChecks(), []);
@@ -101,6 +111,8 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target;
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || form || help) return;
+      // Dialog lain (detail, timer, rekap) sedang terbuka: pintasan global tidak berlaku.
+      if (document.querySelector('[aria-modal="true"]')) return;
       if (t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"]')) return;
       const k = e.key.toLowerCase();
       const idx = ['1', '2', '3', '4'].indexOf(k);

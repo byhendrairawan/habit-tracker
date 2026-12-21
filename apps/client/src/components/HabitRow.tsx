@@ -142,10 +142,12 @@ export function HabitRow({ habit, value, done: dayDone, skipped, date, locked, o
   const canSkip = !avoid && !['perWeek', 'perMonth', 'weeklyTotal'].includes(habit.frequency.kind) && !locked;
   const timed = isTimed(habit) && !locked && !done && !skipped;
   const slips = avoid ? value : 0;
+  // Isian latar baris seperti air dalam gelas: progres untuk target bertingkat, penuh saat selesai.
+  const fill = avoid || skipped ? 0 : done ? 100 : multi ? Math.round(Math.min(1, Math.max(0, shownValue / habit.target)) * 100) : 0;
   const skipsLeft = canSkip && !skipped ? MAX_SKIPS_PER_WEEK - skipsThisWeek(habit.id, date) : 0;
 
   return (
-    <li className={`habit-row${done && !avoid ? ' is-done' : ''}${avoid ? ' is-avoid' : ''}${slips ? ' slipped' : ''}${flash ? ' flash' : ''}${skipped ? ' is-skipped' : ''}`} style={{ ['--habit' as string]: habit.color }}>
+    <li className={`habit-row${done && !avoid ? ' is-done' : ''}${avoid ? ' is-avoid' : ''}${slips ? ' slipped' : ''}${flash ? ' flash' : ''}${skipped ? ' is-skipped' : ''}`} style={{ ['--habit' as string]: habit.color, ['--fill' as string]: `${fill}%` }}>
       <button
         className="habit-main"
         onClick={onMain}

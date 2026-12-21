@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { ApiError, api } from '../lib/api';
 import { desktopBridge, notificationPermission, notifyNow, platformName, requestNotificationPermission } from '../lib/platform';
-import { type Settings as SettingsT, type Theme, actions, getState, useStore } from '../lib/store';
+import { type Accent, type Settings as SettingsT, type Theme, actions, getState, useStore } from '../lib/store';
 import { signOut, signedIn, syncNow } from '../lib/sync';
 import { DEMO } from '../lib/demo';
 import { APP_VERSION, applyUpdate, checkForUpdate, useUpdate } from '../lib/update';
@@ -31,6 +31,8 @@ function Row({ title, sub, children }: { title: string; sub?: ReactNode; childre
     </div>
   );
 }
+
+const ACCENTS: [Accent, string][] = [['evergreen', 'Evergreen'], ['terracotta', 'Terakota'], ['ocean', 'Samudra'], ['lavender', 'Lavender'], ['mono', 'Monokrom']];
 
 export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   const settings = useStore((s) => s.settings);
@@ -144,6 +146,19 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
               ))}
             </div>
           </fieldset>
+          <fieldset className="field">
+            <legend>Warna aksen</legend>
+            <div className="accent-pick">
+              {ACCENTS.map(([k, l]) => (
+                <button key={k} className={`accent-opt${settings.accent === k ? ' on' : ''}`} data-accent-swatch={k} aria-pressed={settings.accent === k} onClick={() => actions.setSettings({ accent: k })}>
+                  <i aria-hidden="true" /> {l}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <Row title="Hitam pekat (AMOLED)" sub="Latar hitam murni saat tema gelap, lebih hemat baterai di layar OLED">
+            <input type="checkbox" className="toggle" aria-label="Hitam pekat (AMOLED)" checked={settings.amoled} onChange={(e) => actions.setSettings({ amoled: e.target.checked })} />
+          </Row>
           <button className="btn ghost desktop-only" onClick={onShortcuts}><Icon name="keyboard" size={16} /> Pintasan keyboard</button>
         </div>
 

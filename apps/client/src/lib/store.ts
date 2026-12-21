@@ -2,6 +2,7 @@ import { type CheckIn, type Habit, SKIP_VALUE, checkInId, mergeInto, shouldRepla
 import { useSyncExternalStore } from 'react';
 
 export type Theme = 'system' | 'light' | 'dark';
+export type Accent = 'evergreen' | 'terracotta' | 'ocean' | 'lavender' | 'mono';
 export type SyncStatus = 'idle' | 'syncing' | 'ok' | 'error' | 'offline';
 
 export interface Auth {
@@ -25,6 +26,10 @@ export interface Settings {
   updateCheck: boolean;
   /** Bunyi "tik" lembut saat mencentang. */
   sound: boolean;
+  /** Palet warna aksen. */
+  accent: Accent;
+  /** Hitam pekat untuk layar AMOLED (hanya di tema gelap). */
+  amoled: boolean;
 }
 
 export interface State {
@@ -53,7 +58,7 @@ function initial(): State {
     dirtyCheckins: [],
     cursor: 0,
     auth: null,
-    settings: { name: '', theme: 'system', reminders: false, server: DEFAULT_SERVER, dailySummary: false, summaryTime: '20:00', milestones: true, updateCheck: true, sound: false },
+    settings: { name: '', theme: 'system', reminders: false, server: DEFAULT_SERVER, dailySummary: false, summaryTime: '20:00', milestones: true, updateCheck: true, sound: false, accent: 'evergreen', amoled: false },
     sync: { status: 'idle', lastSyncAt: null, error: null },
     selectedDate: today(),
   };
