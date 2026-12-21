@@ -1,4 +1,4 @@
-import { type CheckIn, type Habit, checkInId, mergeInto, shouldReplace, today } from '@habit/core';
+import { type CheckIn, type Habit, SKIP_VALUE, checkInId, mergeInto, shouldReplace, today } from '@habit/core';
 import { useSyncExternalStore } from 'react';
 
 export type Theme = 'system' | 'light' | 'dark';
@@ -187,9 +187,11 @@ export const actions = {
     actions.updateHabit(b.id, { sortOrder: a.sortOrder });
   },
 
+  /** Atur nilai progres (0 = hapus). SKIP_VALUE (-1) hanya lewat actions.skip. */
   setValue(habitId: string, date: string, value: number) {
     const id = checkInId(habitId, date);
-    const c: CheckIn = { id, habitId, date, value: Math.max(0, value), updatedAt: now(), deleted: value <= 0 };
+    const v = value === SKIP_VALUE ? SKIP_VALUE : Math.max(0, value);
+    const c: CheckIn = { id, habitId, date, value: v, updatedAt: now(), deleted: v === 0 };
     setState((s) => ({ checkins: { ...s.checkins, [id]: c }, dirtyCheckins: addUnique(s.dirtyCheckins, id) }));
     onChange?.();
   },
@@ -198,15 +200,36 @@ export const actions = {
   toggle(habitId: string, date: string) {
     const h = state.habits[habitId];
     if (!h) return;
-    const c = state.checkins[checkInId(habitId, date)];
-    const v = c && !c.deleted ? c.value : 0;
+    const v = actions.valueOf(habitId, date);
     actions.setValue(habitId, date, v >= h.target ? 0 : h.target);
   },
 
   increment(habitId: string, date: string, delta: number) {
+    actions.setValue(habitId, date, Math.max(0, actions.valueOf(habitId, date)) + delta);
+  },
+
+  /** Nilai mentah check-in (0 bila tidak ada; -1 bila dilewati). */
+  valueOf(habitId: string, date: string): number {
     const c = state.checkins[checkInId(habitId, date)];
-    const v = c && !c.deleted ? c.value : 0;
-    actions.setValue(habitId, date, v + delta);
+    return c && !c.deleted ? c.value : 0;
+  },
+
+  /** Tandai/lepas "dilewati" untuk satu hari. */
+  skip(habitId: string, date: string, on: boolean) {
+    actions.setValue(habitId, date, on ? SKIP_VALUE : 0);
+  },
+
+  /** Terapkan urutan baru (id kebiasaan dari atas ke bawah); hanya yang berubah ditandai dirty. */
+  reorder(ids: string[]) {
+    const changed: Record<string, Habit> = {};
+    const base = Math.min(...ids.map((id) => state.habits[id]?.sortOrder ?? 0));
+    ids.forEach((id, i) => {
+      const h = state.habits[id];
+      if (h && h.sortOrder !== base + i) changed[id] = { ...h, sortOrder: base + i, updatedAt: now() };
+    });
+    if (!Object.keys(changed).length) return;
+    setState((s) => ({ habits: { ...s.habits, ...changed }, dirtyHabits: [...new Set([...s.dirtyHabits, ...Object.keys(changed)])] }));
+    onChange?.();
   },
 
   setSettings(patch: Partial<Settings>) {

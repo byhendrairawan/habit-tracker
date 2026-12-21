@@ -1,4 +1,4 @@
-import { type Habit, TIME_OF_DAY_ORDER, dayItems, dayScore, perfectDayStreak, totalCheckIns } from '@habit/core';
+import { type Habit, TIME_OF_DAY_ORDER, activeDayStreak, dayItems, dayScore, totalCheckIns } from '@habit/core';
 import { useMemo } from 'react';
 import { DateStrip } from '../components/DateStrip';
 import { HabitRow } from '../components/HabitRow';
@@ -19,7 +19,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
   const selected = useStore((s) => s.selectedDate);
   const name = useStore((s) => s.settings.name);
   const day = useMemo(() => dayItems(habits, idx, selected), [habits, idx, selected]);
-  const streak = useMemo(() => perfectDayStreak(habits, idx, todayKey), [habits, idx, todayKey]);
+  const streak = useMemo(() => activeDayStreak(habits, idx, todayKey), [habits, idx, todayKey]);
   const total = useMemo(() => totalCheckIns(habits, idx), [habits, idx]);
   const ratio = day.total ? day.done / day.total : 0;
   const future = selected > todayKey;
@@ -32,7 +32,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
   if (habits.length === 0) {
     return (
       <section className="screen today">
-        <Header name={name} selected={selected} todayKey={todayKey} onAdd={onAdd} />
+        <Header name={name} selected={selected} todayKey={todayKey} />
         <div className="empty card">
           <SproutArt />
           <h2>Mulai dari satu kebiasaan kecil</h2>
@@ -53,7 +53,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
 
   return (
     <section className="screen today">
-      <Header name={name} selected={selected} todayKey={todayKey} onAdd={onAdd} />
+      <Header name={name} selected={selected} todayKey={todayKey} />
       <div className="today-grid">
         <div className="today-main">
           <DateStrip selected={selected} todayKey={todayKey} ratioFor={ratioFor} onSelect={select} />
@@ -67,11 +67,11 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
               <span><strong className="num">{Math.round(ratio * 100)}%</strong><small>selesai</small></span>
             </ProgressRing>
             <div>
-              <h2 className="hero-title">{day.done} dari {day.total} kebiasaan</h2>
+              <h2 className="hero-title"><span className="hero-num">{day.done}</span> dari <span className="hero-num">{day.total}</span> kebiasaan</h2>
               <p className="hero-sub">{future ? 'Tanggal mendatang: hanya pratinjau.' : motivation(ratio, day.total)}</p>
             </div>
             <div className="hero-stats">
-              <div title="Hari sempurna berturut-turut"><b><Glyph name="flame" size={18} /> {streak}</b><span>hari beruntun</span></div>
+              <div title="Hari berturut-turut dengan minimal 75% kebiasaan selesai"><b><Glyph name="flame" size={18} /> {streak}</b><span>hari aktif beruntun</span></div>
               <div><b>{Math.max(0, day.total - day.done)}</b><span>tersisa</span></div>
               <div title="Total check-in"><b>{total}</b><span>total check-in</span></div>
             </div>
@@ -84,11 +84,11 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
               <div className="group" key={t}>
                 <h3 className="group-title">
                   <Glyph name={TIME_ICON[t]} size={16} /> {TIME_LABEL[t]}
-                  <span className="group-count">{items.filter((i) => i.done).length}/{items.length}</span>
+                  <span className="group-count">{items.filter((i) => i.done).length}/{items.filter((i) => !i.skipped).length}</span>
                 </h3>
                 <ul className="habit-list">
                   {items.map((i) => (
-                    <HabitRow key={i.habit.id} habit={i.habit} value={i.value} done={i.done} date={selected} locked={future} onEdit={onEdit} />
+                    <HabitRow key={i.habit.id} habit={i.habit} value={i.value} done={i.done} skipped={i.skipped} date={selected} locked={future} onEdit={onEdit} />
                   ))}
                 </ul>
               </div>
@@ -102,7 +102,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
           </div>
           <div className="card kbd-hint desktop-only">
             <h3 className="card-title"><Icon name="keyboard" size={16} /> Pintasan</h3>
-            <p className="muted small"><kbd>N</kbd> baru · <kbd>←</kbd><kbd>→</kbd> ganti hari · <kbd>T</kbd> hari ini · <kbd>1</kbd>–<kbd>4</kbd> menu · <kbd>?</kbd> bantuan</p>
+            <p className="muted small"><kbd>N</kbd> baru · klik kebiasaan untuk mencentang · <kbd>←</kbd><kbd>→</kbd> ganti hari · <kbd>T</kbd> hari ini · <kbd>1</kbd>–<kbd>4</kbd> menu · <kbd>?</kbd> bantuan</p>
           </div>
         </aside>
       </div>
@@ -110,16 +110,13 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
   );
 }
 
-function Header({ name, selected, todayKey, onAdd }: { name: string; selected: string; todayKey: string; onAdd: () => void }) {
+function Header({ name, selected, todayKey }: { name: string; selected: string; todayKey: string }) {
   return (
     <header className="screen-head">
       <div>
         <p className="eyebrow">{longDate(selected === todayKey ? todayKey : selected)}</p>
         <h1 className="title">{greeting()}{name ? <>, <em>{name}</em></> : ''}</h1>
       </div>
-      <button className="fab-inline" onClick={onAdd} aria-label="Tambah kebiasaan (N)" title="Tambah kebiasaan (N)">
-        <Icon name="plus" size={22} />
-      </button>
     </header>
   );
 }

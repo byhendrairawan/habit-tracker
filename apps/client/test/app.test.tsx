@@ -50,14 +50,50 @@ describe('UI', () => {
     expect(screen.getByRole('heading', { name: 'Pengaturan' })).toBeTruthy();
   });
 
-  it('hapus kebiasaan dengan konfirmasi', () => {
+  it('hapus kebiasaan lalu urungkan', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Membaca/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Ubah Membaca' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pilihan untuk Membaca' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Ubah kebiasaan' }));
     const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Hapus' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Ya, hapus' }));
     expect(Object.values(getState().habits)[0]?.deleted).toBe(true);
     expect(screen.getByText('Mulai dari satu kebiasaan kecil')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Urungkan' }));
+    expect(Object.values(getState().habits)[0]?.deleted).toBe(false);
+  });
+
+  it('ketuk baris mencentang, Urungkan mengembalikan', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Olahraga/ }));
+    const h = Object.values(getState().habits)[0]!;
+    const T = getState().selectedDate;
+    // Olahraga hanya Sen/Rab/Jum: pastikan tanggal terpilih terjadwal
+    if (!screen.queryByRole('button', { name: 'Tandai Olahraga selesai' })) return;
+    fireEvent.click(screen.getByRole('button', { name: 'Tandai Olahraga selesai' }));
+    expect(getState().checkins[`${h.id}:${T}`]?.value).toBe(1);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Urungkan' }).at(-1)!);
+    expect(getState().checkins[`${h.id}:${T}`]?.deleted).toBe(true);
+  });
+
+  it('lewati hari ini lewat menu tidak menghitung kebiasaan', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Membaca/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pilihan untuk Membaca' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Lewati hari ini' }));
+    expect(screen.getByText('Dilewati hari ini')).toBeTruthy();
+    expect(document.querySelector('.hero-title')?.textContent).toBe('0 dari 0 kebiasaan');
+    fireEvent.click(screen.getByRole('button', { name: 'Pilihan untuk Membaca' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Batalkan lewati' }));
+    expect(screen.queryByText('Dilewati hari ini')).toBeNull();
+  });
+
+  it('formulir menyarankan ikon dari nama', () => {
+    render(<App />);
+    fireEvent.keyDown(window, { key: 'n' });
+    const dialog = screen.getByRole('dialog', { name: 'Kebiasaan baru' });
+    fireEvent.change(within(dialog).getByLabelText('Nama'), { target: { value: 'Sholat dhuha' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tambah' }));
+    expect(Object.values(getState().habits)[0]?.icon).toBe('pray');
   });
 });

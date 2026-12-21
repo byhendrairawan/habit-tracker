@@ -29,6 +29,8 @@ describe('validasi', () => {
   it('check-in: id harus habitId:date', () => {
     expect(validateCheckIn(ci('a', '2026-12-19'))).toBeNull();
     expect(validateCheckIn({ ...ci('a', '2026-12-19'), id: 'lain' })).toBe('id');
-    expect(validateCheckIn({ ...ci('a', '2026-12-19'), value: -1 })).toBe('value');
+    expect(validateCheckIn({ ...ci('a', '2026-12-19'), value: -2 })).toBe('value');
+    // -1 = dilewati
+    expect(validateCheckIn({ ...ci('a', '2026-12-19'), value: -1 })).toBeNull();
   });
 });

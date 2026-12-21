@@ -1,5 +1,5 @@
 import { addDays, diffDays, rangeKeys, weekStart, weekday } from './dates';
-import { type CheckInIndex, doneInWeekUntil, isDoneOn, isDueOn, isScheduled } from './schedule';
+import { type CheckInIndex, countsOn, doneInWeekUntil, isDoneOn, isDueOn, isSkippedOn } from './schedule';
 import type { DateKey, Habit } from './types';
 
 const MAX_LOOKBACK_DAYS = 3650;
@@ -43,15 +43,15 @@ export function habitStreak(h: Habit, idx: CheckInIndex, todayKey: DateKey): Str
   let best = 0;
   let run = 0;
   for (let k = from; k <= todayKey; k = addDays(k, 1)) {
-    if (!isScheduled(h, k)) continue;
+    if (!countsOn(h, idx, k)) continue;
     if (isDoneOn(h, idx, k)) best = Math.max(best, ++run);
     else if (k !== todayKey) run = 0;
   }
   let current = 0;
   let k = todayKey;
-  if (isScheduled(h, k) && !isDoneOn(h, idx, k)) k = addDays(k, -1);
+  if (countsOn(h, idx, k) && !isDoneOn(h, idx, k)) k = addDays(k, -1);
   for (; k >= from; k = addDays(k, -1)) {
-    if (!isScheduled(h, k)) continue;
+    if (!countsOn(h, idx, k)) continue;
     if (isDoneOn(h, idx, k)) current++;
     else break;
   }
@@ -72,7 +72,7 @@ export function dayScore(habits: Habit[], idx: CheckInIndex, date: DateKey): Day
   let due = 0;
   let done = 0;
   for (const h of habits) {
-    if (h.deleted || h.archived || !isScheduled(h, date)) continue;
+    if (h.deleted || h.archived || !countsOn(h, idx, date)) continue;
     const ok = isDoneOn(h, idx, date);
     if (h.frequency.kind === 'perWeek') {
       if (ok) {
@@ -87,13 +87,17 @@ export function dayScore(habits: Habit[], idx: CheckInIndex, date: DateKey): Day
   return { date, due, done };
 }
 
-/** Daftar habit untuk layar Hari Ini beserta status selesai. */
+/** Daftar habit untuk layar Hari Ini beserta status selesai. Yang dilewati tetap tampil, tapi tidak dihitung. */
 export function dayItems(habits: Habit[], idx: CheckInIndex, date: DateKey) {
   const items = habits
     .filter((h) => !h.deleted && isDueOn(h, idx, date))
     .sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt - b.createdAt)
-    .map((h) => ({ habit: h, value: idx.get(h.id)?.get(date)?.value ?? 0, done: isDoneOn(h, idx, date) }));
-  return { items, done: items.filter((i) => i.done).length, total: items.length };
+    .map((h) => {
+      const skipped = isSkippedOn(idx, h.id, date);
+      return { habit: h, value: skipped ? 0 : (idx.get(h.id)?.get(date)?.value ?? 0), done: isDoneOn(h, idx, date), skipped };
+    });
+  const counted = items.filter((i) => !i.skipped);
+  return { items, done: counted.filter((i) => i.done).length, total: counted.length };
 }
 
 /** Persentase penyelesaian (0..1) pada rentang tanggal inklusif; null bila tidak ada jadwal. */
@@ -120,7 +124,7 @@ export function completionRate(habits: Habit[], idx: CheckInIndex, from: DateKey
       continue;
     }
     for (let k = start; k <= to; k = addDays(k, 1)) {
-      if (!isScheduled(h, k)) continue;
+      if (!countsOn(h, idx, k)) continue;
       due++;
       if (isDoneOn(h, idx, k)) done++;
     }
@@ -144,6 +148,45 @@ export function perfectDayStreak(habits: Habit[], idx: CheckInIndex, todayKey: D
     n++;
   }
   return n;
+}
+
+/**
+ * Hari aktif berturut-turut: hari dengan penyelesaian minimal `threshold` (default 75%).
+ * Lebih ramah daripada hari sempurna; hari ini yang belum mencapai ambang tidak memutus streak.
+ */
+export function activeDayStreak(habits: Habit[], idx: CheckInIndex, todayKey: DateKey, threshold = 0.75): number {
+  const ok = (s: DayScore) => s.done / s.due >= threshold - 1e-9;
+  let k = todayKey;
+  const t = dayScore(habits, idx, k);
+  if (t.due > 0 && !ok(t)) k = addDays(k, -1);
+  let n = 0;
+  for (let i = 0; i < MAX_LOOKBACK_DAYS; i++, k = addDays(k, -1)) {
+    const s = dayScore(habits, idx, k);
+    if (s.due === 0) {
+      if (habits.every((h) => h.startDate > k)) break;
+      continue;
+    }
+    if (!ok(s)) break;
+    n++;
+  }
+  return n;
+}
+
+/** Streak hari aktif terpanjang sepanjang riwayat. */
+export function bestActiveDayStreak(habits: Habit[], idx: CheckInIndex, todayKey: DateKey, threshold = 0.75): number {
+  const live = habits.filter((h) => !h.deleted && !h.archived);
+  if (!live.length) return 0;
+  let from = live.reduce((m, h) => (h.startDate < m ? h.startDate : m), todayKey);
+  if (from < addDays(todayKey, -MAX_LOOKBACK_DAYS)) from = addDays(todayKey, -MAX_LOOKBACK_DAYS);
+  let best = 0;
+  let run = 0;
+  for (let k = from; k <= todayKey; k = addDays(k, 1)) {
+    const s = dayScore(habits, idx, k);
+    if (s.due === 0) continue;
+    if (s.done / s.due >= threshold - 1e-9) best = Math.max(best, ++run);
+    else if (k !== todayKey) run = 0;
+  }
+  return best;
 }
 
 export function series(habits: Habit[], idx: CheckInIndex, from: DateKey, to: DateKey): DayScore[] {

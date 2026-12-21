@@ -93,7 +93,8 @@ try {
   // 6. Konflik: edit nama di dua perangkat, yang terakhir menang
   for (const [dev, name] of [[phone, 'Meditasi pagi'], [desktop, 'Meditasi subuh']]) {
     await dev.page.goto(BASE + '#hari-ini', { waitUntil: 'networkidle0' });
-    await dev.page.click('button[aria-label^="Ubah Meditasi"]');
+    await dev.page.click('button[aria-label^="Pilihan untuk Meditasi"]');
+    await clickText(dev.page, '*[@role="menuitem"]', 'Ubah kebiasaan');
     const input = await dev.page.waitForSelector('#habit-form input');
     await input.click({ clickCount: 3 });
     await input.type(name);

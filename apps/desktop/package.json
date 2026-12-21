@@ -1,7 +1,7 @@
 {
   "name": "@habit/desktop",
   "productName": "Habit Tracker",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Habit Tracker untuk Windows dan Linux",
   "author": {
