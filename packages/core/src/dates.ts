@@ -47,3 +47,16 @@ export function rangeKeys(from: DateKey, to: DateKey): DateKey[] {
 export function today(): DateKey {
   return toKey(new Date());
 }
+
+/** Tanggal 1 dari bulan yang memuat tanggal ini. */
+export function monthStart(key: DateKey): DateKey {
+  return `${key.slice(0, 8)}01`;
+}
+
+/** Tanggal terakhir dari bulan yang memuat tanggal ini. */
+export function monthEnd(key: DateKey): DateKey {
+  const d = fromKey(monthStart(key));
+  d.setMonth(d.getMonth() + 1);
+  d.setDate(0);
+  return toKey(d);
+}

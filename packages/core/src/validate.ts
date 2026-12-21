@@ -20,9 +20,22 @@ export function validateHabit(h: unknown): string | null {
   if (typeof o.archived !== 'boolean' || typeof o.deleted !== 'boolean') return 'flags';
   if (!isNum(o.sortOrder) || !isNum(o.createdAt) || !isNum(o.updatedAt)) return 'numbers';
   if (!isStr(o.startDate, 10) || !isValidKey(o.startDate)) return 'startDate';
+  if (o.reminders !== undefined && !(Array.isArray(o.reminders) && o.reminders.length <= 5 && o.reminders.every((r) => isStr(r, 5) && HHMM.test(r))))
+    return 'reminders';
+  if (o.kind !== undefined && o.kind !== 'build' && o.kind !== 'avoid') return 'kind';
+  if (o.category !== undefined && !isStr(o.category, 24)) return 'category';
+  if (o.goalDays !== undefined && !(Number.isInteger(o.goalDays) && (o.goalDays as number) >= 1 && (o.goalDays as number) <= 366)) return 'goalDays';
   const f = o.frequency as Record<string, unknown> | undefined;
   if (!f || typeof f !== 'object') return 'frequency';
-  if (f.kind === 'daily') return null;
+  if (f.kind === 'daily' || f.kind === 'weeklyTotal') return null;
+  if (f.kind === 'everyN') {
+    if (!Number.isInteger(f.every) || (f.every as number) < 2 || (f.every as number) > 60) return 'frequency.every';
+    return null;
+  }
+  if (f.kind === 'perMonth') {
+    if (!Number.isInteger(f.times) || (f.times as number) < 1 || (f.times as number) > 31) return 'frequency.times';
+    return null;
+  }
   if (f.kind === 'weekdays') {
     const d = f.days;
     if (!Array.isArray(d) || d.length < 1 || d.length > 7 || !d.every((x) => Number.isInteger(x) && x >= 0 && x <= 6))
@@ -44,6 +57,8 @@ export function validateCheckIn(c: unknown): string | null {
   if (o.id !== `${o.habitId}:${o.date}`) return 'id';
   if (!isNum(o.value) || (o.value < 0 && o.value !== -1) || o.value > 1_000_000) return 'value';
   if (!isNum(o.updatedAt) || typeof o.deleted !== 'boolean') return 'meta';
+  if (o.note !== undefined && !isStr(o.note, 280)) return 'note';
+  if (o.mood !== undefined && !(Number.isInteger(o.mood) && (o.mood as number) >= 1 && (o.mood as number) <= 5)) return 'mood';
   return null;
 }
 

@@ -124,6 +124,38 @@ describe('sinkronisasi', () => {
   });
 });
 
+describe('v1.3.0', () => {
+  it('field baru habit dan catatan/mood check-in tersinkron', async () => {
+    const t = await register();
+    const h = habit({ kind: 'avoid', category: 'Kesehatan', goalDays: 30, reminders: ['06:30', '20:00'], frequency: { kind: 'everyN', every: 2 } });
+    const r = await sync(t, { cursor: 0, habits: [h], checkins: [ci({ note: 'Segar', mood: 4 })] });
+    expect(r.statusCode).toBe(200);
+    const pull = await sync(t, { cursor: 0, habits: [], checkins: [] });
+    expect(pull.json().habits[0]).toMatchObject({ kind: 'avoid', category: 'Kesehatan', goalDays: 30, reminders: ['06:30', '20:00'], frequency: { kind: 'everyN', every: 2 } });
+    expect(pull.json().checkins[0]).toMatchObject({ note: 'Segar', mood: 4 });
+    await sync(t, { cursor: 0, checkins: [ci({ updatedAt: 2000 })] });
+    const pull2 = await sync(t, { cursor: 0, habits: [], checkins: [] });
+    expect(pull2.json().checkins[0].note).toBeUndefined();
+  });
+  it('migrasi database lama menambah kolom catatan', async () => {
+    const { DatabaseSync } = await import('node:sqlite');
+    const { mkdtempSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { tmpdir } = await import('node:os');
+    const file = join(mkdtempSync(join(tmpdir(), 'ht-')), 'old.db');
+    const old = new DatabaseSync(file);
+    old.exec(`CREATE TABLE schema_version (v INTEGER NOT NULL); INSERT INTO schema_version VALUES (1);
+      CREATE TABLE checkins (user_id TEXT, id TEXT, habit_id TEXT, date TEXT, value REAL, updated_at INTEGER, deleted INTEGER, seq INTEGER, PRIMARY KEY (user_id, id));`);
+    old.close();
+    const { openDb } = await import('../src/db');
+    const db = openDb(file);
+    const cols = (db.prepare('PRAGMA table_info(checkins)').all() as { name: string }[]).map((c) => c.name);
+    expect(cols).toContain('note');
+    expect(cols).toContain('mood');
+    db.close();
+  });
+});
+
 describe('akun', () => {
   it('ekspor & hapus akun', async () => {
     const t = await register();

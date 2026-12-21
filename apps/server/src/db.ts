@@ -33,6 +33,9 @@ const MIGRATIONS: string[] = [
    CREATE INDEX checkins_seq ON checkins(user_id, seq);
    CREATE TABLE counter (name TEXT PRIMARY KEY, value INTEGER NOT NULL);
    INSERT INTO counter VALUES ('seq', 0);`,
+  // v1.3.0: catatan dan suasana hati per check-in.
+  `ALTER TABLE checkins ADD COLUMN note TEXT;
+   ALTER TABLE checkins ADD COLUMN mood INTEGER;`,
 ];
 
 export function openDb(path: string): DB {

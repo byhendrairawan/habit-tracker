@@ -1,5 +1,5 @@
-import { addDays, diffDays, rangeKeys, weekStart, weekday } from './dates';
-import { type CheckInIndex, countsOn, doneInWeekUntil, isDoneOn, isDueOn, isSkippedOn } from './schedule';
+import { addDays, diffDays, rangeKeys, weekday } from './dates';
+import { type CheckInIndex, countsOn, isAvoid, isDoneOn, isDueOn, isSkippedOn, periodOf, periodProgressUntil, valueOn } from './schedule';
 import type { DateKey, Habit } from './types';
 
 const MAX_LOOKBACK_DAYS = 3650;
@@ -7,36 +7,33 @@ const MAX_LOOKBACK_DAYS = 3650;
 export interface Streak {
   current: number;
   best: number;
-  unit: 'days' | 'weeks';
+  unit: 'days' | 'weeks' | 'months';
 }
 
-function weekCount(h: Habit, idx: CheckInIndex, ws: DateKey): number {
-  return doneInWeekUntil(h, idx, addDays(ws, 6));
-}
+const nextPeriod = (unit: 'weeks' | 'months', start: DateKey, end: (d: DateKey) => DateKey) => (unit === 'weeks' ? addDays(start, 7) : addDays(end(start), 1));
+const prevPeriod = (unit: 'weeks' | 'months', start: DateKey, startOf: (d: DateKey) => DateKey) => (unit === 'weeks' ? addDays(start, -7) : startOf(addDays(start, -1)));
 
 /** Streak per habit. Hari ini yang belum selesai tidak memutus streak. */
 export function habitStreak(h: Habit, idx: CheckInIndex, todayKey: DateKey): Streak {
-  if (h.frequency.kind === 'perWeek') {
-    const times = h.frequency.times;
-    const firstWeek = weekStart(h.startDate);
-    const thisWeek = weekStart(todayKey);
-    // best: maju dari minggu pertama
+  const p = periodOf(h);
+  if (p) {
+    const met = (ps: DateKey) => periodProgressUntil(h, idx, p.end(ps)) >= p.quota - 1e-9;
+    const first = p.start(h.startDate);
+    const cur = p.start(todayKey);
     let best = 0;
     let run = 0;
-    for (let w = firstWeek; w <= thisWeek; w = addDays(w, 7)) {
-      const ok = weekCount(h, idx, w) >= times;
-      if (ok) best = Math.max(best, ++run);
-      else if (w !== thisWeek) run = 0;
+    for (let w = first; w <= cur; w = nextPeriod(p.unit, w, p.end)) {
+      if (met(w)) best = Math.max(best, ++run);
+      else if (w !== cur) run = 0;
     }
-    // current: mundur dari minggu ini
     let current = 0;
-    let w = thisWeek;
-    if (weekCount(h, idx, w) < times) w = addDays(w, -7);
-    for (; w >= firstWeek; w = addDays(w, -7)) {
-      if (weekCount(h, idx, w) >= times) current++;
+    let w = cur;
+    if (!met(w)) w = prevPeriod(p.unit, w, p.start);
+    for (; w >= first; w = prevPeriod(p.unit, w, p.start)) {
+      if (met(w)) current++;
       else break;
     }
-    return { current, best: Math.max(best, current), unit: 'weeks' };
+    return { current, best: Math.max(best, current), unit: p.unit };
   }
 
   const from = h.startDate > addDays(todayKey, -MAX_LOOKBACK_DAYS) ? h.startDate : addDays(todayKey, -MAX_LOOKBACK_DAYS);
@@ -74,7 +71,7 @@ export function dayScore(habits: Habit[], idx: CheckInIndex, date: DateKey): Day
   for (const h of habits) {
     if (h.deleted || h.archived || !countsOn(h, idx, date)) continue;
     const ok = isDoneOn(h, idx, date);
-    if (h.frequency.kind === 'perWeek') {
+    if (periodOf(h)) {
       if (ok) {
         due++;
         done++;
@@ -108,18 +105,25 @@ export function completionRate(habits: Habit[], idx: CheckInIndex, from: DateKey
     if (h.deleted || h.archived) continue;
     const start = h.startDate > from ? h.startDate : from;
     if (start > to) continue;
-    if (h.frequency.kind === 'perWeek') {
-      const times = h.frequency.times;
-      for (let ws = weekStart(start); ws <= to; ws = addDays(ws, 7)) {
-        const a = ws < start ? start : ws;
-        const we = addDays(ws, 6);
-        const b = we > to ? to : we;
+    const p = periodOf(h);
+    if (p) {
+      for (let ps = p.start(start); ps <= to; ps = nextPeriod(p.unit, ps, p.end)) {
+        const pe = p.end(ps);
+        const a = ps < start ? start : ps;
+        const b = pe > to ? to : pe;
+        const len = diffDays(pe, ps) + 1;
         const span = diffDays(b, a) + 1;
-        const weekDue = (times * span) / 7;
         let n = 0;
-        for (let k = a; k <= b; k = addDays(k, 1)) if (isDoneOn(h, idx, k)) n++;
-        due += weekDue;
-        done += Math.min(n, weekDue);
+        for (let k = a; k <= b; k = addDays(k, 1)) n += p.sum ? valueOn(idx, h.id, k) : isDoneOn(h, idx, k) ? 1 : 0;
+        if (p.sum) {
+          const pDue = span / len;
+          due += pDue;
+          done += Math.min(n / p.quota, pDue);
+        } else {
+          const pDue = (p.quota * span) / len;
+          due += pDue;
+          done += Math.min(n, pDue);
+        }
       }
       continue;
     }
@@ -196,8 +200,8 @@ export function series(habits: Habit[], idx: CheckInIndex, from: DateKey, to: Da
 export function totalCheckIns(habits: Habit[], idx: CheckInIndex): number {
   let n = 0;
   for (const h of habits) {
-    if (h.deleted) continue;
-    for (const c of idx.get(h.id)?.values() ?? []) if (c.value >= h.target) n++;
+    if (h.deleted || isAvoid(h)) continue;
+    for (const c of idx.get(h.id)?.values() ?? []) if (isDoneOn(h, idx, c.date)) n++;
   }
   return n;
 }
@@ -251,4 +255,69 @@ export function insights(habits: Habit[], idx: CheckInIndex, todayKey: DateKey):
   }
   if (worst) out.push(worst);
   return out;
+}
+
+/** Lencana pencapaian, dihitung dari data (tidak disimpan). */
+export interface Badge {
+  id: string;
+  title: string;
+  desc: string;
+  icon: string;
+  earned: boolean;
+  /** Progres menuju lencana (0..1). */
+  progress: number;
+}
+
+export function badges(habits: Habit[], idx: CheckInIndex, todayKey: DateKey): Badge[] {
+  const live = habits.filter((h) => !h.deleted);
+  const active = live.filter((h) => !h.archived);
+  const total = totalCheckIns(live, idx);
+  let bestDays = 0;
+  let bestWeeks = 0;
+  let cleanBest = 0;
+  for (const h of live) {
+    const s = habitStreak(h, idx, todayKey);
+    if (isAvoid(h)) cleanBest = Math.max(cleanBest, s.best);
+    else if (s.unit === 'days') bestDays = Math.max(bestDays, s.best);
+    else if (s.unit === 'weeks') bestWeeks = Math.max(bestWeeks, s.best);
+  }
+  const activeBest = bestActiveDayStreak(active, idx, todayKey);
+  let perfect = 0;
+  const from = active.reduce((m, h) => (h.startDate < m ? h.startDate : m), todayKey);
+  const lookFrom = from < addDays(todayKey, -MAX_LOOKBACK_DAYS) ? addDays(todayKey, -MAX_LOOKBACK_DAYS) : from;
+  for (let k = lookFrom; k <= todayKey; k = addDays(k, 1)) {
+    const s = dayScore(active, idx, k);
+    if (s.due > 0 && s.done >= s.due) perfect++;
+  }
+  let challenges = 0;
+  for (const h of live) {
+    if (!h.goalDays) continue;
+    const end = addDays(h.startDate, h.goalDays - 1);
+    let due = 0;
+    let done = 0;
+    for (let k = h.startDate; k <= end && k <= todayKey; k = addDays(k, 1)) {
+      if (!countsOn(h, idx, k)) continue;
+      due++;
+      if (isDoneOn(h, idx, k)) done++;
+    }
+    let all = 0;
+    for (let k = h.startDate; k <= end; k = addDays(k, 1)) if (countsOn(h, idx, k)) all++;
+    if (all > 0 && done >= all && due === all) challenges++;
+  }
+  const b = (id: string, title: string, desc: string, icon: string, have: number, need: number): Badge => ({
+    id, title, desc, icon, earned: have >= need, progress: Math.min(1, have / need),
+  });
+  return [
+    b('first', 'Langkah pertama', 'Selesaikan kebiasaan pertama', 'check', total, 1),
+    b('streak7', 'Seminggu penuh', 'Streak 7 hari pada satu kebiasaan', 'flame', bestDays, 7),
+    b('streak30', 'Sebulan konsisten', 'Streak 30 hari pada satu kebiasaan', 'flame', bestDays, 30),
+    b('streak100', 'Seratus hari', 'Streak 100 hari pada satu kebiasaan', 'trophy', bestDays, 100),
+    b('weeks8', 'Ritme mingguan', 'Target mingguan tercapai 8 minggu berturut-turut', 'today', bestWeeks, 8),
+    b('active14', 'Dua minggu aktif', '14 hari aktif berturut-turut', 'spark', activeBest, 14),
+    b('perfect10', 'Sepuluh hari sempurna', '10 hari dengan semua kebiasaan selesai', 'star', perfect, 10),
+    b('total100', 'Seratus centang', '100 kebiasaan diselesaikan', 'target', total, 100),
+    b('total500', 'Lima ratus centang', '500 kebiasaan diselesaikan', 'target', total, 500),
+    b('clean30', 'Bebas 30 hari', '30 hari bersih pada kebiasaan yang dihindari', 'shield', cleanBest, 30),
+    b('challenge', 'Penakluk tantangan', 'Selesaikan satu tantangan', 'trophy', challenges, 1),
+  ];
 }
