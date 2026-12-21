@@ -1,10 +1,11 @@
-import { type Habit, addDays, challengeOf, completionRate, habitStreak, isAvoid, series } from '@habit/core';
+import { type DotState, type Habit, addDays, challengeOf, completionRate, dayDots, habitStreak, isAvoid, series, weekday } from '@habit/core';
 import { useMemo, useRef, useState } from 'react';
-import { Heatmap } from '../components/Charts';
+import { ActivityCalendar } from '../components/Charts';
+import { Flame } from '../components/Flame';
 import { Glyph, HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
-import { TIME_LABEL, habitScheduleLabel, longDate, pct } from '../lib/format';
+import { DAY_SHORT, TIME_ICON, TIME_LABEL, habitScheduleLabel, longDate, pct, shortDate } from '../lib/format';
 import { MOODS } from '../components/NoteDialog';
 import { useData, useToday } from '../lib/hooks';
 import { haptic } from '../lib/platform';
@@ -121,11 +122,19 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
                   <HabitTile icon={h.icon} color={h.color} />
                   <span className="habit-text">
                     <span className="habit-name">{h.name}</span>
-                    <span className="habit-sub"><span className="lbl">{habitScheduleLabel(h)} · {TIME_LABEL[h.timeOfDay]}{isAvoid(h) || h.frequency.kind === 'weeklyTotal' ? '' : ` · ${h.target} ${h.unit}`}</span>{h.category && <span className="cat-tag">{h.category}</span>}</span>
+                    <span className="habit-chips">
+                      <span className="hchip"><Glyph name="today" size={13} /> {habitScheduleLabel(h)}</span>
+                      <span className="hchip"><Glyph name={TIME_ICON[h.timeOfDay]} size={13} /> {TIME_LABEL[h.timeOfDay]}</span>
+                      {isAvoid(h) ? <span className="hchip avoid"><Icon name="shield" size={12} /> Dihindari</span>
+                        : h.frequency.kind === 'weeklyTotal' || h.target <= 1 ? null
+                        : <span className="hchip"><Glyph name="target" size={13} /> {h.target} {h.unit}</span>}
+                      {h.category && <span className="hchip cat">{h.category}</span>}
+                    </span>
+                    {!h.archived && <WeekDots habit={h} today={t} />}
                   </span>
                 </button>
                 <span className="manage-stats" aria-label={`Streak ${st.current}, 30 hari ${pct(rate)}`}>
-                  <span><Glyph name="flame" size={16} /> {st.current}</span>
+                  <span><Flame n={st.current * (st.unit === 'days' ? 1 : st.unit === 'weeks' ? 7 : 30)} size={17} /> {st.current}</span>
                   <span className="muted">{pct(rate)}</span>
                 </span>
                 <Menu
@@ -147,6 +156,26 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
 }
 
 const UNIT: Record<string, string> = { days: 'hari', weeks: 'minggu', months: 'bulan' };
+
+const DOT_LABEL: Record<DotState, string> = { done: 'selesai', partial: 'sebagian', missed: 'terlewat', skip: 'dilewati', off: 'tidak terjadwal', pending: 'belum', future: '' };
+
+/** Tujuh titik untuk 7 hari terakhir: pola terlihat tanpa membuka detail. */
+function WeekDots({ habit, today }: { habit: Habit; today: string }) {
+  const { idx } = useData();
+  const dots = useMemo(() => dayDots(habit, idx, addDays(today, -6), today, today), [habit, idx, today]);
+  const avoid = isAvoid(habit);
+  const label = `7 hari terakhir: ${dots.map((d) => `${shortDate(d.date)} ${avoid && d.state === 'done' ? 'bersih' : avoid && d.state === 'missed' ? 'terjadi' : DOT_LABEL[d.state]}`).join(', ')}`;
+  return (
+    <span className="week-dots" role="img" aria-label={label}>
+      {dots.map((d) => (
+        <span key={d.date} className={`wd ${d.state}${d.date === today ? ' is-today' : ''}`}>
+          <i />
+          <small>{DAY_SHORT[weekday(d.date)]!.slice(0, 1)}</small>
+        </span>
+      ))}
+    </span>
+  );
+}
 
 function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => void; onEdit: () => void }) {
   const { idx } = useData();
@@ -188,7 +217,7 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
         <div className="card stat"><strong className="stat-value num">{pct(d.r90)}</strong><span className="muted small">{avoid ? 'Bersih 90 hari' : '90 hari'}</span></div>
       </div>
       <h3 className="card-title"><Glyph name="today" size={18} /> Kalender</h3>
-      <Heatmap data={d.heat} />
+      <ActivityCalendar data={d.heat} todayKey={t} />
       <h3 className="card-title" style={{ marginTop: 16 }}><Glyph name="note" size={18} /> Catatan</h3>
       {notes.length === 0 ? <p className="muted small">Belum ada catatan. Tambahkan lewat menu ⋯ di layar Hari Ini.</p> : (
         <ul className="notes-list">

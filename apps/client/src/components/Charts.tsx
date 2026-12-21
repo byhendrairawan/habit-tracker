@@ -1,6 +1,7 @@
 import { type DayScore, fromKey, weekday } from '@habit/core';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { DAY_LONG, DAY_SHORT, MONTHS, shortDate } from '../lib/format';
+import { Icon } from './Icon';
 
 /** Batang 7 hari: tinggi = jadwal, isi = selesai. */
 export function WeekBars({ data }: { data: DayScore[] }) {
@@ -103,7 +104,7 @@ const heatLevel = (d: DayScore) => (!d.due ? 0 : d.done === 0 ? 1 : d.done / d.d
  * Heatmap kalender: kolom = minggu (Senin di atas). Menampilkan sebanyak mungkin minggu
  * yang muat (minimal 26, sisanya digeser), dan memperbesar kotak agar memenuhi lebar kartu.
  */
-export function Heatmap({ data }: { data: DayScore[] }) {
+export function Heatmap({ data, onPick }: { data: DayScore[]; onPick?: (date: string) => void }) {
   const [box, width] = useWidth<HTMLDivElement>();
   const scroller = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<DayScore | null>(null);
@@ -138,7 +139,7 @@ export function Heatmap({ data }: { data: DayScore[] }) {
             <div className="heat-col" key={i}>
               <span className="heat-month">{monthLabel(w, i)}</span>
               {w.map((d, j) =>
-                d ? <span key={j} className={`heat l${heatLevel(d)}${hover === d ? ' hl' : ''}`} title={tip(d)} onMouseEnter={() => setHover(d)} onClick={() => setHover(d)} /> : <span key={j} className="heat empty" />,
+                d ? <span key={j} className={`heat l${heatLevel(d)}${hover === d ? ' hl' : ''}`} title={tip(d)} onMouseEnter={() => setHover(d)} onClick={() => { setHover(d); onPick?.(d.date); }} /> : <span key={j} className="heat empty" />,
               )}
             </div>
           ))}
@@ -149,6 +150,97 @@ export function Heatmap({ data }: { data: DayScore[] }) {
         <span className="spacer" />
         <span aria-hidden="true" className="heat-scale">Sedikit <span className="heat l1" /><span className="heat l2" /><span className="heat l3" /><span className="heat l4" /> Penuh</span>
       </div>
+    </div>
+  );
+}
+
+const MONTH_KEY = (k: string) => k.slice(0, 7);
+
+/**
+ * Kalender bulanan: kotak bertanggal yang diwarnai sesuai penyelesaian, cocok untuk HP
+ * dan untuk data yang baru beberapa minggu. Ketuk tanggal untuk melihat detail hari itu.
+ */
+export function MonthCalendar({ data, todayKey, onPick }: { data: DayScore[]; todayKey: string; onPick?: (date: string) => void }) {
+  const months = useMemo(() => [...new Set(data.map((d) => MONTH_KEY(d.date)))], [data]);
+  const [m, setM] = useState<string | null>(null);
+  const month = m && months.includes(m) ? m : months[months.length - 1];
+  const [sel, setSel] = useState<string | null>(null);
+  if (!month) return null;
+  const days = data.filter((d) => MONTH_KEY(d.date) === month);
+  const first = fromKey(`${month}-01`);
+  const lead = (first.getDay() + 6) % 7;
+  const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const byDate = new Map(days.map((d) => [d.date, d]));
+  const cells: (string | null)[] = [...Array(lead).fill(null)];
+  for (let i = 1; i <= daysInMonth; i++) cells.push(`${month}-${String(i).padStart(2, '0')}`);
+  const i = months.indexOf(month);
+  const rate = (() => {
+    const due = days.reduce((a, d) => a + d.due, 0);
+    return due ? Math.round((days.reduce((a, d) => a + d.done, 0) / due) * 100) : null;
+  })();
+  const tip = (d: DayScore) => `${DAY_LONG[weekday(d.date)]}, ${shortDate(d.date)} · ${d.due ? `${d.done} dari ${d.due} selesai` : 'tidak ada jadwal'}`;
+  const picked = sel ? byDate.get(sel) : undefined;
+  return (
+    <div className="month-cal">
+      <div className="month-cal-head">
+        <button className="icon-btn small" onClick={() => setM(months[i - 1]!)} disabled={i <= 0} aria-label="Bulan sebelumnya"><Icon name="left" size={18} /></button>
+        <strong>{MONTHS[first.getMonth()]} {first.getFullYear()}</strong>
+        {rate !== null && <span className="pill small">{rate}%</span>}
+        <button className="icon-btn small" onClick={() => setM(months[i + 1]!)} disabled={i >= months.length - 1} aria-label="Bulan berikutnya"><Icon name="right" size={18} /></button>
+      </div>
+      <div className="month-grid" role="grid" aria-label={`Kalender ${MONTHS[first.getMonth()]} ${first.getFullYear()}`}>
+        {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((l) => <span key={l} className="mg-head" aria-hidden="true">{l}</span>)}
+        {cells.map((k, j) => {
+          if (!k) return <span key={j} />;
+          const d = byDate.get(k);
+          const lv = d ? heatLevel(d) : 0;
+          const future = k > todayKey;
+          return (
+            <button
+              key={k}
+              className={`mg-day l${lv}${k === todayKey ? ' today' : ''}${sel === k ? ' sel' : ''}${future ? ' future' : ''}`}
+              disabled={future || !d}
+              onClick={() => { setSel(k); onPick?.(k); }}
+              aria-label={d ? tip(d) : `${shortDate(k)}`}
+              title={d ? tip(d) : undefined}
+            >
+              {Number(k.slice(8))}
+            </button>
+          );
+        })}
+      </div>
+      <div className="heat-legend">
+        <span className="heat-tip" aria-live="polite">{picked ? tip(picked) : onPick ? 'Ketuk tanggal untuk detail' : ''}</span>
+        <span className="spacer" />
+        <span aria-hidden="true" className="heat-scale">Sedikit <span className="heat l1" /><span className="heat l2" /><span className="heat l3" /><span className="heat l4" /> Penuh</span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Kalender aktivitas dengan dua tampilan: Bulan (default di layar sempit atau data
+ * yang masih sedikit) dan Tahun (heatmap per minggu).
+ */
+export function ActivityCalendar({ data, todayKey, onPick }: { data: DayScore[]; todayKey: string; onPick?: (date: string) => void }) {
+  const [box, width] = useWidth<HTMLDivElement>();
+  const firstUsed = data.findIndex((d) => d.due > 0);
+  const weeksUsed = firstUsed < 0 ? 0 : Math.ceil((data.length - firstUsed) / 7);
+  const auto: 'month' | 'year' = (width && width < 520) || weeksUsed < 16 ? 'month' : 'year';
+  const [mode, setMode] = useState<'month' | 'year' | null>(null);
+  const view = mode ?? auto;
+  // Tampilan tahun dimulai dari minggu pertama yang punya jadwal (minimal 12 minggu), bukan kotak kosong setahun.
+  const yearData = useMemo(() => {
+    if (firstUsed < 0) return data.slice(-7 * 12);
+    return data.slice(Math.max(0, Math.min(firstUsed, data.length - 7 * 12)));
+  }, [data, firstUsed]);
+  return (
+    <div ref={box} className="activity-cal">
+      <div className="segmented small cal-mode" role="group" aria-label="Tampilan kalender">
+        <button className={view === 'month' ? 'on' : ''} aria-pressed={view === 'month'} onClick={() => setMode('month')}>Bulan</button>
+        <button className={view === 'year' ? 'on' : ''} aria-pressed={view === 'year'} onClick={() => setMode('year')}>Tahun</button>
+      </div>
+      {view === 'month' ? <MonthCalendar data={data} todayKey={todayKey} onPick={onPick} /> : <Heatmap data={yearData} onPick={onPick} />}
     </div>
   );
 }

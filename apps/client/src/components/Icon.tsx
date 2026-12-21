@@ -39,6 +39,9 @@ const P: Record<string, string> = {
   tag: 'M3 12V4h8l10 10-8 8zM7.5 7.5h.01',
   shield: 'M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6zM9 12l2 2 4-4',
   alert: 'M12 4l9 16H3zM12 10v4M12 17.5h.01',
+  volume: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11',
+  volumeOff: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5',
+  book: 'M4 5.5C6.5 4.5 9.5 4.6 12 6.5c2.5-1.9 5.5-2 8-1v13c-2.5-1-5.5-.9-8 1-2.5-1.9-5.5-2-8-1zM12 6.5v13',
 };
 
 export type IconName = keyof typeof P;
