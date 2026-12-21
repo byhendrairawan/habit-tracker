@@ -36,12 +36,27 @@ export function frequencyLabel(f: Frequency) {
       return WEEK_ORDER.filter((d) => f.days.includes(d)).map((d) => DAY_SHORT[d]).join(', ');
     case 'perWeek':
       return `${f.times}× per minggu`;
+    case 'perMonth':
+      return `${f.times}× per bulan`;
+    case 'everyN':
+      return `Setiap ${f.every} hari`;
+    case 'weeklyTotal':
+      return 'Total mingguan';
+    default:
+      return '';
   }
 }
 
+export function habitScheduleLabel(h: Habit) {
+  if (h.kind === 'avoid') return 'Dihindari';
+  if (h.frequency.kind === 'weeklyTotal') return `${fmtNum(h.target)} ${h.unit} per minggu`;
+  return frequencyLabel(h.frequency);
+}
+
 export function progressLabel(h: Habit, value: number) {
+  if (h.frequency.kind === 'weeklyTotal') return `${fmtNum(value)}/${fmtNum(h.target)} ${h.unit} minggu ini`;
   if (h.target === 1 && (h.unit === 'kali' || h.unit === '')) return value >= 1 ? 'Selesai' : 'Belum';
-  return `${fmtNum(value)} / ${fmtNum(h.target)} ${h.unit}`;
+  return `${fmtNum(value)}/${fmtNum(h.target)} ${h.unit}`;
 }
 
 export const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -49,7 +64,7 @@ export const pct = (r: number | null) => (r === null ? '–' : `${Math.round(r *
 
 export function motivation(ratio: number, total: number) {
   if (total === 0) return 'Tidak ada jadwal hari ini. Nikmati harimu!';
-  if (ratio >= 1) return 'Semua selesai. Kerja bagus! 🎉';
+  if (ratio >= 1) return 'Semua kebiasaan hari ini selesai. Nikmati sisa harimu.';
   if (ratio >= 0.5) return 'Lebih dari separuh jalan, lanjutkan!';
   if (ratio > 0) return 'Awal yang baik. Satu per satu saja.';
   return 'Mulai dari yang paling mudah.';

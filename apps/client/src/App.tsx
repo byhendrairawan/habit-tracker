@@ -1,5 +1,5 @@
 import type { Habit } from '@habit/core';
-import { addDays } from '@habit/core';
+import { addDays, dayItems, indexCheckIns } from '@habit/core';
 import { useCallback, useEffect, useState } from 'react';
 import { Logo } from './components/Art';
 import { Glyph } from './components/Glyph';
@@ -7,8 +7,9 @@ import { HabitForm } from './components/HabitForm';
 import { Icon } from './components/Icon';
 import { Modal } from './components/Modal';
 import { useMedia, useToday } from './lib/hooks';
-import { scheduleNotifications } from './lib/platform';
-import { getState, setState, useStore } from './lib/store';
+import { desktopBridge, initReminderActions, scheduleNotifications } from './lib/platform';
+import { startWidgetBridge, syncWidget } from './lib/widget';
+import { actions, getState, setState, useStore } from './lib/store';
 import { startAutoSync } from './lib/sync';
 import { dismiss, useToasts } from './lib/toast';
 import { applyUpdate, startUpdateChecks, useUpdate } from './lib/update';
@@ -79,6 +80,21 @@ export function App() {
     return () => clearTimeout(t);
   }, [habits, checkins, settings.reminders, settings.dailySummary, settings.summaryTime]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setState({ selectedDate: todayKey }, false), [todayKey]);
+  useEffect(() => {
+    initReminderActions(actions);
+    startWidgetBridge();
+  }, []);
+  // Menu tray (desktop) dan widget layar beranda (Android) menampilkan kebiasaan hari ini.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const list = Object.values(habits).filter((h) => !h.deleted && !h.archived);
+      const day = dayItems(list, indexCheckIns(Object.values(checkins)), todayKey);
+      const items = day.items.filter((i) => !i.skipped && i.habit.kind !== 'avoid').map((i) => ({ id: i.habit.id, label: i.habit.name, done: i.done }));
+      desktopBridge()?.setTray?.({ title: `Hari ini: ${day.done} dari ${day.total} selesai`, items });
+      void syncWidget({ done: day.done, total: day.total, items }).catch(() => undefined);
+    }, 400);
+    return () => clearTimeout(t);
+  }, [habits, checkins, todayKey]);
 
   // Pintasan keyboard untuk desktop.
   useEffect(() => {

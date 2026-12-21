@@ -37,6 +37,10 @@ const pickHabit = (h: Habit): Habit => ({
   id: h.id, name: h.name.trim(), icon: h.icon, color: h.color, frequency: h.frequency, target: h.target, unit: h.unit,
   timeOfDay: h.timeOfDay, reminder: h.reminder, archived: h.archived, sortOrder: h.sortOrder, startDate: h.startDate,
   createdAt: h.createdAt, updatedAt: h.updatedAt, deleted: h.deleted,
+  ...(h.reminders !== undefined && { reminders: h.reminders }),
+  ...(h.kind !== undefined && { kind: h.kind }),
+  ...(h.category !== undefined && { category: h.category }),
+  ...(h.goalDays !== undefined && { goalDays: h.goalDays }),
 });
 
 export function applySync(db: DB, userId: string, req: SyncRequest, now = Date.now()): SyncResponse {
@@ -62,8 +66,9 @@ export function applySync(db: DB, userId: string, req: SyncRequest, now = Date.n
 
     const getC = db.prepare('SELECT updated_at FROM checkins WHERE user_id = ? AND id = ?');
     const putC = db.prepare(
-      `INSERT INTO checkins (user_id, id, habit_id, date, value, updated_at, deleted, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(user_id, id) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, deleted = excluded.deleted, seq = excluded.seq`,
+      `INSERT INTO checkins (user_id, id, habit_id, date, value, updated_at, deleted, seq, note, mood) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id, id) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, deleted = excluded.deleted, seq = excluded.seq,
+         note = excluded.note, mood = excluded.mood`,
     );
     for (const raw of req.checkins) {
       const c = { ...raw, updatedAt: clamp(raw.updatedAt) };
@@ -72,7 +77,7 @@ export function applySync(db: DB, userId: string, req: SyncRequest, now = Date.n
         rejectedCheckins.push(c.id);
         continue;
       }
-      putC.run(userId, c.id, c.habitId, c.date, c.value, c.updatedAt, c.deleted ? 1 : 0, nextSeq(db));
+      putC.run(userId, c.id, c.habitId, c.date, c.value, c.updatedAt, c.deleted ? 1 : 0, nextSeq(db), c.note ?? null, c.mood ?? null);
     }
 
     const hRows = db
@@ -80,11 +85,11 @@ export function applySync(db: DB, userId: string, req: SyncRequest, now = Date.n
       .all(userId, req.cursor, JSON.stringify(rejectedHabits)) as { data: string }[];
     const cRows = db
       .prepare(
-        `SELECT id, habit_id, date, value, updated_at, deleted FROM checkins
+        `SELECT id, habit_id, date, value, updated_at, deleted, note, mood FROM checkins
          WHERE user_id = ? AND (seq > ? OR id IN (SELECT value FROM json_each(?))) ORDER BY seq`,
       )
       .all(userId, req.cursor, JSON.stringify(rejectedCheckins)) as {
-      id: string; habit_id: string; date: string; value: number; updated_at: number; deleted: number;
+      id: string; habit_id: string; date: string; value: number; updated_at: number; deleted: number; note: string | null; mood: number | null;
     }[];
     const maxRow = db
       .prepare('SELECT MAX(m) AS m FROM (SELECT MAX(seq) AS m FROM habits WHERE user_id = ? UNION ALL SELECT MAX(seq) FROM checkins WHERE user_id = ?)')
@@ -95,6 +100,8 @@ export function applySync(db: DB, userId: string, req: SyncRequest, now = Date.n
       habits: hRows.map((r) => JSON.parse(r.data) as Habit),
       checkins: cRows.map((r) => ({
         id: r.id, habitId: r.habit_id, date: r.date, value: r.value, updatedAt: r.updated_at, deleted: r.deleted === 1,
+        ...(r.note != null && { note: r.note }),
+        ...(r.mood != null && { mood: r.mood }),
       })),
     };
   });

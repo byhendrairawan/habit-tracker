@@ -1,13 +1,14 @@
-import { type Habit, addDays, completionRate, habitStreak, series } from '@habit/core';
+import { type Habit, addDays, challengeOf, completionRate, habitStreak, isAvoid, series } from '@habit/core';
 import { useMemo, useRef, useState } from 'react';
 import { Heatmap } from '../components/Charts';
 import { Glyph, HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
-import { TIME_LABEL, frequencyLabel, pct } from '../lib/format';
+import { TIME_LABEL, habitScheduleLabel, longDate, pct } from '../lib/format';
+import { MOODS } from '../components/NoteDialog';
 import { useData, useToday } from '../lib/hooks';
 import { haptic } from '../lib/platform';
-import { actions } from '../lib/store';
+import { actions, useStore } from '../lib/store';
 import { toast } from '../lib/toast';
 import { Menu } from '../components/Menu';
 
@@ -17,7 +18,10 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
   const [showArchived, setShowArchived] = useState(false);
   const [detail, setDetail] = useState<Habit | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
-  const list = habits.filter((h) => h.archived === showArchived);
+  const [cat, setCat] = useState('');
+  const cats = useMemo(() => [...new Set(habits.map((h) => h.category).filter((c): c is string => !!c))].sort(), [habits]);
+  const activeCat = cats.includes(cat) ? cat : '';
+  const list = habits.filter((h) => h.archived === showArchived && (!activeCat || h.category === activeCat));
   const archivedCount = habits.filter((h) => h.archived).length;
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -91,7 +95,13 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
         <button className={!showArchived ? 'on' : ''} aria-pressed={!showArchived} onClick={() => setShowArchived(false)}>Aktif</button>
         <button className={showArchived ? 'on' : ''} aria-pressed={showArchived} onClick={() => setShowArchived(true)}>Arsip</button>
       </div>
-      {!showArchived && list.length > 1 && <p className="muted small hint-line">Seret <Icon name="grip" size={14} strokeWidth={3} /> untuk mengubah urutan.</p>}
+      {cats.length > 0 && (
+        <div className="filter-row" role="group" aria-label="Kategori">
+          <button className={`chip${!activeCat ? ' on' : ''}`} aria-pressed={!activeCat} onClick={() => setCat('')}>Semua</button>
+          {cats.map((c) => <button key={c} className={`chip${activeCat === c ? ' on' : ''}`} aria-pressed={activeCat === c} onClick={() => setCat(c)}>{c}</button>)}
+        </div>
+      )}
+      {!showArchived && !activeCat && list.length > 1 && <p className="muted small hint-line">Seret <Icon name="grip" size={14} strokeWidth={3} /> untuk mengubah urutan.</p>}
       {list.length === 0 ? (
         <p className="muted center pad">{showArchived ? 'Tidak ada kebiasaan diarsipkan.' : 'Belum ada kebiasaan. Tekan + untuk memulai.'}</p>
       ) : (
@@ -101,7 +111,7 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
             const rate = completionRate([h], idx, addDays(t, -29), t);
             return (
               <li key={h.id} data-id={h.id} className={`card manage-row${dragId === h.id ? ' dragging' : ''}`} style={{ ['--habit' as string]: h.color }}>
-                {!showArchived && (
+                {!showArchived && !activeCat && (
                   <button className="drag-handle" aria-label={`Urutkan ${h.name} (panah atas/bawah)`} title="Seret untuk mengurutkan"
                     onPointerDown={(e) => startDrag(h, e)} onKeyDown={(e) => onHandleKey(h, i, e)}>
                     <Icon name="grip" size={18} strokeWidth={3} />
@@ -111,7 +121,7 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
                   <HabitTile icon={h.icon} color={h.color} />
                   <span className="habit-text">
                     <span className="habit-name">{h.name}</span>
-                    <span className="habit-sub">{frequencyLabel(h.frequency)}<i className="sep" aria-hidden="true" />{TIME_LABEL[h.timeOfDay]}<i className="sep" aria-hidden="true" />{h.target} {h.unit}</span>
+                    <span className="habit-sub"><span className="lbl">{habitScheduleLabel(h)} · {TIME_LABEL[h.timeOfDay]}{isAvoid(h) || h.frequency.kind === 'weeklyTotal' ? '' : ` · ${h.target} ${h.unit}`}</span>{h.category && <span className="cat-tag">{h.category}</span>}</span>
                   </span>
                 </button>
                 <span className="manage-stats" aria-label={`Streak ${st.current}, 30 hari ${pct(rate)}`}>
@@ -136,31 +146,60 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
   );
 }
 
+const UNIT: Record<string, string> = { days: 'hari', weeks: 'minggu', months: 'bulan' };
+
 function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => void; onEdit: () => void }) {
   const { idx } = useData();
   const t = useToday();
+  const checkins = useStore((s) => s.checkins);
   const d = useMemo(() => ({
     st: habitStreak(habit, idx, t),
     r30: completionRate([habit], idx, addDays(t, -29), t),
     r90: completionRate([habit], idx, addDays(t, -89), t),
     heat: series([{ ...habit, archived: false }], idx, addDays(t, -7 * 17 + 1), t),
+    ch: challengeOf(habit, idx, t),
   }), [habit, idx, t]);
-  const unit = d.st.unit === 'days' ? 'hari' : 'minggu';
+  const notes = useMemo(
+    () => Object.values(checkins).filter((c) => c.habitId === habit.id && !c.deleted && (c.note || c.mood)).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 20),
+    [checkins, habit.id],
+  );
+  const unit = UNIT[d.st.unit] ?? 'hari';
+  const avoid = isAvoid(habit);
   return (
     <Modal title={habit.name} onClose={onClose} wide footer={<><span className="spacer" /><button className="btn primary" onClick={onEdit}><Icon name="edit" size={16} /> Ubah</button></>}>
       <div className="form-preview" style={{ marginBottom: 16 }}>
         <HabitTile icon={habit.icon} color={habit.color} size="lg" />
-        <div><strong>{habit.name}</strong><p className="muted small">{frequencyLabel(habit.frequency)} · target {habit.target} {habit.unit}</p></div>
+        <div>
+          <strong>{habit.name}</strong>
+          <p className="muted small">{habitScheduleLabel(habit)}{avoid || habit.frequency.kind === 'weeklyTotal' ? '' : ` · target ${habit.target} ${habit.unit}`}{habit.category ? ` · ${habit.category}` : ''} · mulai {habit.startDate}</p>
+        </div>
       </div>
+      {d.ch && (
+        <div className="challenge" role="group" aria-label="Tantangan">
+          <strong><Glyph name="trophy" size={16} /> {d.ch.status === 'won' ? 'Tantangan selesai!' : d.ch.status === 'over' ? 'Tantangan berakhir' : `Tantangan hari ke-${d.ch.day} dari ${habit.goalDays}`}</strong>
+          <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={d.ch.goal} aria-valuenow={d.ch.done}><i style={{ width: `${(d.ch.done / d.ch.goal) * 100}%` }} /></div>
+          <span className="muted small">{d.ch.done} dari {d.ch.goal} hari terjadwal tercapai · berakhir {longDate(d.ch.end)}</span>
+        </div>
+      )}
       <div className="stats-grid four">
-        <div className="card stat"><strong className="stat-value num">{d.st.current}</strong><span className="muted small">Streak ({unit})</span></div>
+        <div className="card stat"><strong className="stat-value num">{d.st.current}</strong><span className="muted small">{avoid ? 'Hari bersih' : `Streak (${unit})`}</span></div>
         <div className="card stat"><strong className="stat-value num">{d.st.best}</strong><span className="muted small">Terbaik ({unit})</span></div>
-        <div className="card stat"><strong className="stat-value num">{pct(d.r30)}</strong><span className="muted small">30 hari</span></div>
-        <div className="card stat"><strong className="stat-value num">{pct(d.r90)}</strong><span className="muted small">90 hari</span></div>
+        <div className="card stat"><strong className="stat-value num">{pct(d.r30)}</strong><span className="muted small">{avoid ? 'Bersih 30 hari' : '30 hari'}</span></div>
+        <div className="card stat"><strong className="stat-value num">{pct(d.r90)}</strong><span className="muted small">{avoid ? 'Bersih 90 hari' : '90 hari'}</span></div>
       </div>
-      <h3 className="card-title"><Glyph name="today" size={18} /> Kalender 17 minggu</h3>
+      <h3 className="card-title"><Glyph name="today" size={18} /> Kalender</h3>
       <Heatmap data={d.heat} />
-      <p className="muted small">{frequencyLabel(habit.frequency)} · target {habit.target} {habit.unit} · mulai {habit.startDate}</p>
+      <h3 className="card-title" style={{ marginTop: 16 }}><Glyph name="note" size={18} /> Catatan</h3>
+      {notes.length === 0 ? <p className="muted small">Belum ada catatan. Tambahkan lewat menu ⋯ di layar Hari Ini.</p> : (
+        <ul className="notes-list">
+          {notes.map((c) => (
+            <li key={c.id}>
+              {c.mood ? <span className="mood-face" title={MOODS[c.mood - 1]!.label}>{MOODS[c.mood - 1]!.face}</span> : <Glyph name="note" size={20} />}
+              <div><strong className="small">{longDate(c.date)}</strong>{c.note && <p className="small">{c.note}</p>}</div>
+            </li>
+          ))}
+        </ul>
+      )}
     </Modal>
   );
 }

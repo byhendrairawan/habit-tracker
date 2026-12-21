@@ -31,6 +31,14 @@ const P: Record<string, string> = {
   undo: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   hash: 'M5 9h14M5 15h14M10 4L8 20M16 4l-2 16',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  play: 'M8 5.5v13l10.5-6.5z',
+  pause: 'M8 5v14M16 5v14',
+  timer: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2M10 2.5h4',
+  note: 'M5 4h10l4 4v12H5zM15 4v4h4M8.5 12h7M8.5 16h5',
+  share: 'M12 15V4M8 8l4-4 4 4M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6',
+  tag: 'M3 12V4h8l10 10-8 8zM7.5 7.5h.01',
+  shield: 'M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6zM9 12l2 2 4-4',
+  alert: 'M12 4l9 16H3zM12 10v4M12 17.5h.01',
 };
 
 export type IconName = keyof typeof P;

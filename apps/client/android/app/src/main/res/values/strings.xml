@@ -4,4 +4,6 @@
     <string name="title_activity_main">Habit Tracker</string>
     <string name="package_name">id.habittracker.app</string>
     <string name="custom_url_scheme">id.habittracker.app</string>
+    <string name="widget_name">Kebiasaan hari ini</string>
+    <string name="widget_desc">Progres hari ini dan centang cepat</string>
 </resources>
