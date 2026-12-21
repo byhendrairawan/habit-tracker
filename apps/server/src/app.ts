@@ -3,7 +3,6 @@ import { existsSync } from 'node:fs';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
-import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { Tokens, hashPassword, verifyPassword } from './auth';
 import { type DB, openDb } from './db';
@@ -264,6 +263,8 @@ export async function buildApp(opts: AppOptions) {
   });
 
   if (opts.staticDir && existsSync(opts.staticDir)) {
+    // Dimuat hanya bila perlu: di Vercel web disajikan CDN, dan dependensinya tidak cocok dengan loader fungsi.
+    const { default: fastifyStatic } = await import('@fastify/static');
     await app.register(fastifyStatic, { root: opts.staticDir });
     app.setNotFoundHandler((req, reply) => {
       const path = req.url.split('?')[0] ?? '';
