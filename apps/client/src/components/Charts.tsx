@@ -1,6 +1,6 @@
 import { type DayScore, fromKey, weekday } from '@habit/core';
-import { useEffect, useId, useRef } from 'react';
-import { DAY_SHORT, MONTHS, shortDate } from '../lib/format';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { DAY_LONG, DAY_SHORT, MONTHS, shortDate } from '../lib/format';
 
 /** Batang 7 hari: tinggi = jadwal, isi = selesai. */
 export function WeekBars({ data }: { data: DayScore[] }) {
@@ -79,38 +79,75 @@ function monthLabel(w: (DayScore | null)[], i: number) {
   return first ? MONTHS[fromKey(first.date).getMonth()]!.slice(0, 3) : '';
 }
 
-/** Heatmap kalender: kolom = minggu (Senin di atas). */
+const HEAT_GAP = 3;
+const MIN_WEEKS = 26;
+
+function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setW(el.clientWidth);
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w] as const;
+}
+
+const heatLevel = (d: DayScore) => (!d.due ? 0 : d.done === 0 ? 1 : d.done / d.due < 0.5 ? 2 : d.done < d.due ? 3 : 4);
+
+/**
+ * Heatmap kalender: kolom = minggu (Senin di atas). Menampilkan sebanyak mungkin minggu
+ * yang muat (minimal 26, sisanya digeser), dan memperbesar kotak agar memenuhi lebar kartu.
+ */
 export function Heatmap({ data }: { data: DayScore[] }) {
-  if (!data.length) return null;
-  const first = data[0]!;
-  const lead = (weekday(first.date) + 6) % 7;
-  const cells: (DayScore | null)[] = [...Array(lead).fill(null), ...data];
-  const weeks: (DayScore | null)[][] = [];
-  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  const [box, width] = useWidth<HTMLDivElement>();
   const scroller = useRef<HTMLDivElement>(null);
+  const [hover, setHover] = useState<DayScore | null>(null);
+  const allWeeks = useMemo(() => {
+    if (!data.length) return [] as (DayScore | null)[][];
+    const lead = (weekday(data[0]!.date) + 6) % 7;
+    const cells: (DayScore | null)[] = [...Array(lead).fill(null), ...data];
+    const out: (DayScore | null)[][] = [];
+    for (let i = 0; i < cells.length; i += 7) out.push(cells.slice(i, i + 7));
+    return out;
+  }, [data]);
+  // Berapa minggu muat dengan kotak minimal 14px; kotak diperbesar sampai 22px untuk mengisi sisa ruang.
+  const fit = width ? Math.max(1, Math.floor((width + HEAT_GAP) / (14 + HEAT_GAP))) : MIN_WEEKS;
+  const shown = Math.min(allWeeks.length, Math.max(MIN_WEEKS, fit));
+  const weeks = allWeeks.slice(allWeeks.length - shown);
+  const cell = width && shown <= fit ? Math.min(22, Math.floor((width - HEAT_GAP * (shown - 1)) / shown)) : 14;
   // Tampilkan minggu terbaru (kanan) saat kalender lebih lebar dari layar.
   useEffect(() => {
     const el = scroller.current;
     if (el) el.scrollLeft = el.scrollWidth;
-  }, [data.length]);
-  const level = (d: DayScore) => (!d.due ? 0 : d.done === 0 ? 1 : d.done / d.due < 0.5 ? 2 : d.done < d.due ? 3 : 4);
+  }, [shown, data.length]);
+  if (!data.length) return null;
+  const tip = (d: DayScore) => `${DAY_LONG[weekday(d.date)]}, ${shortDate(d.date)} ${fromKey(d.date).getFullYear()} · ${d.due ? `${d.done} dari ${d.due} selesai` : 'tidak ada jadwal'}`;
   return (
-    <div className="heatmap-wrap">
+    <div className="heatmap-wrap" style={{ ['--cell' as string]: `${cell}px` }}>
       <div className="heat-days" aria-hidden="true">
         {['', 'Sen', '', 'Rab', '', 'Jum', '', 'Min'].map((l, i) => <span key={i}>{l}</span>)}
       </div>
-      <div className="heatmap" ref={scroller} role="img" aria-label={`Kalender aktivitas ${data.length} hari`}>
-        {weeks.map((w, i) => (
-          <div className="heat-col" key={i}>
-            <span className="heat-month">{monthLabel(w, i)}</span>
-            {w.map((d, j) =>
-              d ? <span key={j} className={`heat l${level(d)}`} title={`${shortDate(d.date)} ${fromKey(d.date).getFullYear()}: ${d.done}/${d.due}`} /> : <span key={j} className="heat empty" />,
-            )}
-          </div>
-        ))}
+      <div ref={box} className="heat-box">
+        <div className="heatmap" ref={scroller} role="img" aria-label={`Kalender aktivitas ${weeks.length} minggu terakhir`} onMouseLeave={() => setHover(null)}>
+          {weeks.map((w, i) => (
+            <div className="heat-col" key={i}>
+              <span className="heat-month">{monthLabel(w, i)}</span>
+              {w.map((d, j) =>
+                d ? <span key={j} className={`heat l${heatLevel(d)}${hover === d ? ' hl' : ''}`} title={tip(d)} onMouseEnter={() => setHover(d)} onClick={() => setHover(d)} /> : <span key={j} className="heat empty" />,
+              )}
+            </div>
+          ))}
+        </div>
       </div>
-      <div className="heat-legend" aria-hidden="true">
-        Sedikit <span className="heat l1" /><span className="heat l2" /><span className="heat l3" /><span className="heat l4" /> Penuh
+      <div className="heat-legend">
+        <span className="heat-tip" aria-live="polite">{hover ? tip(hover) : `${weeks.length} minggu terakhir`}</span>
+        <span className="spacer" />
+        <span aria-hidden="true" className="heat-scale">Sedikit <span className="heat l1" /><span className="heat l2" /><span className="heat l3" /><span className="heat l4" /> Penuh</span>
       </div>
     </div>
   );

@@ -389,8 +389,8 @@ main { padding: max(20px, env(safe-area-inset-top)) 16px calc(var(--tabbar-h) + 
 .lg-line { width: 18px; height: 3px; border-radius: 2px; background: var(--primary); display: inline-block; }
 .lg-dot { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--primary) 38%, transparent); display: inline-block; }
 
-.heatmap-wrap { --cell: 13px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; align-items: start; }
-@media (min-width: 760px) { .heatmap-wrap { --cell: 15px; } }
+.heatmap-wrap { --cell: 14px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; align-items: start; }
+.heat-box { min-width: 0; }
 .heat-days { display: grid; grid-template-rows: 16px repeat(7, var(--cell)); gap: 3px; font-size: 12px; color: var(--faint); }
 .heat-days span { line-height: var(--cell); }
 .heatmap { display: flex; gap: 3px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
@@ -399,8 +399,12 @@ main { padding: max(20px, env(safe-area-inset-top)) 16px calc(var(--tabbar-h) + 
 .heat { width: var(--cell); height: var(--cell); border-radius: 4px; background: var(--heat-0); display: inline-block; }
 .heat.empty { background: transparent; }
 .heat.l1 { background: var(--heat-1); } .heat.l2 { background: var(--heat-2); } .heat.l3 { background: var(--heat-3); } .heat.l4 { background: var(--heat-4); }
-.heat-legend { grid-column: 2; display: flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
+.heat-legend { grid-column: 2; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.heat-scale { display: inline-flex; gap: 4px; align-items: center; }
+.heat-tip { font-weight: 600; font-feature-settings: 'tnum'; }
 .heat-legend .heat { width: 11px; height: 11px; }
+.heat.hl { outline: 2px solid var(--text); outline-offset: 1px; }
+.heat:not(.empty) { cursor: pointer; }
 
 .streak-list li { display: flex; align-items: center; gap: 12px; padding: 4px 0; }
 .streak-num { display: inline-flex; align-items: center; gap: 4px; font-weight: 650; font-feature-settings: 'tnum'; }

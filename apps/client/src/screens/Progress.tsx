@@ -1,4 +1,4 @@
-import { type Insight, activeDayStreak, addDays, bestActiveDayStreak, completionRate, habitStreak, insights, series, totalCheckIns } from '@habit/core';
+import { type Insight, activeDayStreak, addDays, weekStart, bestActiveDayStreak, completionRate, habitStreak, insights, series, totalCheckIns } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { Heatmap, TrendLine, WeekBars } from '../components/Charts';
 import { Glyph, HabitTile } from '../components/Glyph';
@@ -57,7 +57,7 @@ export function Progress() {
       total: totalCheckIns(habits, idx),
       week: series(active, idx, addDays(t, -6), t),
       trend: series(active, idx, addDays(t, -(range - 1)), t),
-      heat: series(active, idx, addDays(t, -7 * 26 + 1), t),
+      heat: series(active, idx, weekStart(addDays(t, -7 * 52)), t),
     };
   }, [active, habits, idx, t, range]);
 
@@ -88,7 +88,7 @@ export function Progress() {
           <TrendLine data={s.trend} />
         </div>
         <div className="card span-2">
-          <h3 className="card-title"><Glyph name="today" size={18} /> Kalender aktivitas · 26 minggu</h3>
+          <h3 className="card-title"><Glyph name="today" size={18} /> Kalender aktivitas</h3>
           <Heatmap data={s.heat} />
         </div>
         <div className="card">
