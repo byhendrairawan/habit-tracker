@@ -3,7 +3,7 @@ import {
   type BackupData, type Category, type CheckIn, type Habit, type PrefsDoc, type SyncRequest, type SyncResponse,
   validateCategory, validateCheckIn, validateHabit, validatePrefs,
 } from '@habit/core';
-import { type DB, nextSeq, tx } from './db';
+import { type DB, jsonList } from './db';
 
 export const MAX_BATCH = 5000;
 /** Toleransi jam klien di masa depan; lebih dari ini dipotong ke waktu server. */
@@ -66,19 +66,21 @@ const rowToCheckIn = (r: CRow): CheckIn => ({
 });
 
 /** Semua record dengan seq > cursor ditambah id yang ditolak (agar klien menerima versi server). */
-function readSince(db: DB, userId: string, cursor: number, rejected: { habits: string[]; checkins: string[]; items: string[] }) {
-  const hRows = db
-    .prepare('SELECT data FROM habits WHERE user_id = ? AND (seq > ? OR id IN (SELECT value FROM json_each(?))) ORDER BY seq')
-    .all(userId, cursor, JSON.stringify(rejected.habits)) as { data: string }[];
-  const cRows = db
-    .prepare(
-      `SELECT id, habit_id, date, value, updated_at, deleted, note, mood FROM checkins
-       WHERE user_id = ? AND (seq > ? OR id IN (SELECT value FROM json_each(?))) ORDER BY seq`,
-    )
-    .all(userId, cursor, JSON.stringify(rejected.checkins)) as CRow[];
-  const iRows = db
-    .prepare(`SELECT kind, data FROM items WHERE user_id = ? AND (seq > ? OR (kind || ':' || id) IN (SELECT value FROM json_each(?))) ORDER BY seq`)
-    .all(userId, cursor, JSON.stringify(rejected.items)) as { kind: string; data: string }[];
+async function readSince(db: DB, userId: string, cursor: number, rejected: { habits: string[]; checkins: string[]; items: string[] }) {
+  const list = jsonList(db);
+  const hRows = await db.all<{ data: string }>(
+    `SELECT data FROM habits WHERE user_id = ? AND (seq > ? OR id IN (${list})) ORDER BY seq`,
+    userId, cursor, JSON.stringify(rejected.habits),
+  );
+  const cRows = await db.all<CRow>(
+    `SELECT id, habit_id, date, value, updated_at, deleted, note, mood FROM checkins
+     WHERE user_id = ? AND (seq > ? OR id IN (${list})) ORDER BY seq`,
+    userId, cursor, JSON.stringify(rejected.checkins),
+  );
+  const iRows = await db.all<{ kind: string; data: string }>(
+    `SELECT kind, data FROM items WHERE user_id = ? AND (seq > ? OR (kind || ':' || id) IN (${list})) ORDER BY seq`,
+    userId, cursor, JSON.stringify(rejected.items),
+  );
   return {
     habits: hRows.map((r) => JSON.parse(r.data) as Habit),
     checkins: cRows.map(rowToCheckIn),
@@ -88,7 +90,7 @@ function readSince(db: DB, userId: string, cursor: number, rejected: { habits: s
 }
 
 /** Seluruh data pengguna saat ini (untuk ekspor dan titik pemulihan). */
-export function exportAll(db: DB, userId: string): BackupData {
+export function exportAll(db: DB, userId: string): Promise<BackupData> {
   return readSince(db, userId, 0, { habits: [], checkins: [], items: [] });
 }
 
@@ -98,65 +100,99 @@ const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
  * Titik pemulihan harian: sebelum perubahan pertama hari ini diterapkan, simpan salinan data
  * (terkompresi) agar penghapusan yang tidak sengaja bisa dibatalkan. Disimpan 30 hari.
  */
-export function ensureSnapshot(db: DB, userId: string, now = Date.now()) {
+export async function ensureSnapshot(db: DB, userId: string, now = Date.now()) {
   const day = dayOf(now);
-  if (db.prepare('SELECT 1 FROM snapshots WHERE user_id = ? AND day = ?').get(userId, day)) return false;
-  const data = exportAll(db, userId);
+  if (await db.get('SELECT 1 FROM snapshots WHERE user_id = ? AND day = ?', userId, day)) return false;
+  const data = await exportAll(db, userId);
   const habits = data.habits.filter((h) => !h.deleted).length;
   const checkins = data.checkins.filter((c) => !c.deleted).length;
   if (habits === 0 && checkins === 0) return false;
-  db.prepare('INSERT INTO snapshots (user_id, day, created_at, habits, checkins, data) VALUES (?, ?, ?, ?, ?, ?)').run(
+  await db.run(
+    'INSERT INTO snapshots (user_id, day, created_at, habits, checkins, data) VALUES (?, ?, ?, ?, ?, ?)',
     userId, day, now, habits, checkins, gzipSync(JSON.stringify(data)),
   );
-  db.prepare('DELETE FROM snapshots WHERE user_id = ? AND day < ?').run(userId, dayOf(now - SNAPSHOT_DAYS * 86_400_000));
+  await db.run('DELETE FROM snapshots WHERE user_id = ? AND day < ?', userId, dayOf(now - SNAPSHOT_DAYS * 86_400_000));
   return true;
 }
 
 export function listSnapshots(db: DB, userId: string) {
-  return db.prepare('SELECT day, created_at AS createdAt, habits, checkins FROM snapshots WHERE user_id = ? ORDER BY day DESC').all(userId) as {
-    day: string; createdAt: number; habits: number; checkins: number;
-  }[];
+  // Alias dikutip agar Postgres mempertahankan huruf besar.
+  return db.all<{ day: string; createdAt: number; habits: number; checkins: number }>(
+    'SELECT day, created_at AS "createdAt", habits, checkins FROM snapshots WHERE user_id = ? ORDER BY day DESC', userId,
+  );
 }
 
-export function readSnapshot(db: DB, userId: string, day: string): (BackupData & { day: string; createdAt: number }) | null {
-  const r = db.prepare('SELECT created_at, data FROM snapshots WHERE user_id = ? AND day = ?').get(userId, day) as { created_at: number; data: Uint8Array } | undefined;
+export async function readSnapshot(db: DB, userId: string, day: string): Promise<(BackupData & { day: string; createdAt: number }) | null> {
+  const r = await db.get<{ created_at: number; data: Uint8Array }>('SELECT created_at, data FROM snapshots WHERE user_id = ? AND day = ?', userId, day);
   if (!r) return null;
   return { day, createdAt: r.created_at, ...(JSON.parse(gunzipSync(r.data).toString('utf8')) as BackupData) };
 }
 
-export function applySync(db: DB, userId: string, req: SyncRequest, now = Date.now()): SyncResponse {
-  return tx(db, () => {
+/** Baca baris yang ada untuk sekumpulan id sekaligus (dipecah agar parameter tetap kecil). */
+async function fetchByIds<T>(db: DB, sqlHead: string, keyExpr: string, userId: string, ids: string[]): Promise<T[]> {
+  const out: T[] = [];
+  const uniq = [...new Set(ids)];
+  for (let i = 0; i < uniq.length; i += 1000)
+    out.push(...(await db.all<T>(`${sqlHead} WHERE user_id = ? AND ${keyExpr} IN (${jsonList(db)})`, userId, JSON.stringify(uniq.slice(i, i + 1000)))));
+  return out;
+}
+
+/** Sisipkan/perbarui banyak baris sekaligus dengan VALUES multi-baris. */
+async function upsertMany(db: DB, table: string, cols: string[], conflict: string[], rows: unknown[][]) {
+  if (!rows.length) return;
+  const set = cols.filter((c) => !conflict.includes(c)).map((c) => `${c} = excluded.${c}`).join(', ');
+  const one = `(${cols.map(() => '?').join(', ')})`;
+  const per = Math.max(1, Math.floor(4000 / cols.length));
+  for (let i = 0; i < rows.length; i += per) {
+    const chunk = rows.slice(i, i + per);
+    await db.run(
+      `INSERT INTO ${table} (${cols.join(', ')}) VALUES ${chunk.map(() => one).join(', ')} ON CONFLICT(${conflict.join(', ')}) DO UPDATE SET ${set}`,
+      ...chunk.flat(),
+    );
+  }
+}
+
+/** Pesan n nomor urut sekaligus; dikembalikan nomor pertama. */
+async function reserveSeq(db: DB, n: number): Promise<number> {
+  const r = await db.get<{ value: number }>("UPDATE counter SET value = value + ? WHERE name = 'seq' RETURNING value", n);
+  return Number(r!.value) - n + 1;
+}
+
+export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date.now()): Promise<SyncResponse> {
+  return pool.tx(async (db) => {
     const incoming = req.habits.length + req.checkins.length + (req.categories?.length ?? 0) + (req.prefs?.length ?? 0);
-    if (incoming > 0) ensureSnapshot(db, userId, now);
+    if (incoming > 0) await ensureSnapshot(db, userId, now);
     const clamp = (t: number) => (t > now + MAX_FUTURE_MS ? now : t);
     const rejected = { habits: [] as string[], checkins: [] as string[], items: [] as string[] };
 
-    const getH = db.prepare('SELECT updated_at FROM habits WHERE user_id = ? AND id = ?');
-    const putH = db.prepare(
-      `INSERT INTO habits (user_id, id, data, updated_at, deleted, seq) VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(user_id, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, deleted = excluded.deleted, seq = excluded.seq`,
+    // Habit: last-write-wins per id. Peta `cur` diperbarui berjalan agar duplikat dalam satu batch tetap benar.
+    const curH = new Map(
+      (await fetchByIds<{ id: string; updated_at: number }>(db, 'SELECT id, updated_at FROM habits', 'id', userId, req.habits.map((h) => h.id)))
+        .map((r) => [r.id, Number(r.updated_at)]),
     );
+    const outH = new Map<string, Habit>();
     for (const raw of req.habits) {
       const h = pickHabit({ ...raw, updatedAt: clamp(raw.updatedAt) });
-      const cur = getH.get(userId, h.id) as { updated_at: number } | undefined;
-      if (cur && h.updatedAt <= cur.updated_at) {
+      const cur = curH.get(h.id);
+      if (cur !== undefined && h.updatedAt <= cur) {
         rejected.habits.push(h.id);
         continue;
       }
-      putH.run(userId, h.id, JSON.stringify(h), h.updatedAt, h.deleted ? 1 : 0, nextSeq(db));
+      curH.set(h.id, h.updatedAt);
+      outH.delete(h.id);
+      outH.set(h.id, h);
     }
 
-    const getC = db.prepare('SELECT id, habit_id, date, value, updated_at, deleted, note, mood FROM checkins WHERE user_id = ? AND id = ?');
-    const putC = db.prepare(
-      `INSERT INTO checkins (user_id, id, habit_id, date, value, updated_at, deleted, seq, note, mood) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(user_id, id) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, deleted = excluded.deleted, seq = excluded.seq,
-         note = excluded.note, mood = excluded.mood`,
+    // Check-in: LWW, kecuali hitungan dengan `base` yang digabung (selisih lokal ditambahkan ke nilai server).
+    const curC = new Map(
+      (await fetchByIds<CRow>(db, 'SELECT id, habit_id, date, value, updated_at, deleted, note, mood FROM checkins', 'id', userId, req.checkins.map((c) => c.id)))
+        .map((r) => [r.id, { ...r, value: Number(r.value), updated_at: Number(r.updated_at), deleted: Number(r.deleted) }]),
     );
+    const outC = new Map<string, CheckIn>();
     for (const raw of req.checkins) {
       const { base, ...rest } = raw;
       let c: CheckIn = { ...rest, updatedAt: clamp(raw.updatedAt) };
-      const cur = getC.get(userId, c.id) as CRow | undefined;
-      // Hitungan dari dua perangkat: terapkan selisih lokal di atas nilai server, bukan menimpa.
+      const cur = curC.get(c.id);
       if (cur && base !== undefined && c.value >= 0 && cur.value >= 0 && (cur.value !== base || c.updatedAt <= cur.updated_at)) {
         const value = Math.max(0, Math.round((cur.value + (c.value - base)) * 1000) / 1000);
         const mine = c.updatedAt > cur.updated_at;
@@ -170,35 +206,54 @@ export function applySync(db: DB, userId: string, req: SyncRequest, now = Date.n
         rejected.checkins.push(c.id);
         continue;
       }
-      putC.run(userId, c.id, c.habitId, c.date, c.value, c.updatedAt, c.deleted ? 1 : 0, nextSeq(db), c.note ?? null, c.mood ?? null);
+      curC.set(c.id, {
+        id: c.id, habit_id: c.habitId, date: c.date, value: c.value, updated_at: c.updatedAt, deleted: c.deleted ? 1 : 0,
+        note: c.note ?? null, mood: c.mood ?? null,
+      });
+      outC.delete(c.id);
+      outC.set(c.id, c);
     }
 
-    const getI = db.prepare('SELECT updated_at FROM items WHERE user_id = ? AND kind = ? AND id = ?');
-    const putI = db.prepare(
-      `INSERT INTO items (user_id, kind, id, data, updated_at, deleted, seq) VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(user_id, kind, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, deleted = excluded.deleted, seq = excluded.seq`,
-    );
+    // Kategori & preferensi: LWW per (jenis, id).
     const items: [string, Category | PrefsDoc][] = [
       ...(req.categories ?? []).map((c) => ['category', pickCategory(c)] as [string, Category]),
       ...(req.prefs ?? []).map((p) => ['prefs', pickPrefs(p)] as [string, PrefsDoc]),
     ];
+    const key = (kind: string, id: string) => `${kind}:${id}`;
+    const curI = new Map(
+      (await fetchByIds<{ kind: string; id: string; updated_at: number }>(
+        db, 'SELECT kind, id, updated_at FROM items', "(kind || ':' || id)", userId, items.map(([k, r]) => key(k, r.id)),
+      )).map((r) => [key(r.kind, r.id), Number(r.updated_at)]),
+    );
+    const outI = new Map<string, [string, Category | PrefsDoc]>();
     for (const [kind, raw] of items) {
       const r = { ...raw, updatedAt: clamp(raw.updatedAt) };
-      const cur = getI.get(userId, kind, r.id) as { updated_at: number } | undefined;
-      if (cur && r.updatedAt <= cur.updated_at) {
-        rejected.items.push(`${kind}:${r.id}`);
+      const k = key(kind, r.id);
+      const cur = curI.get(k);
+      if (cur !== undefined && r.updatedAt <= cur) {
+        rejected.items.push(k);
         continue;
       }
-      putI.run(userId, kind, r.id, JSON.stringify(r), r.updatedAt, r.deleted ? 1 : 0, nextSeq(db));
+      curI.set(k, r.updatedAt);
+      outI.delete(k);
+      outI.set(k, [kind, r]);
     }
 
-    const out = readSince(db, userId, req.cursor, rejected);
-    const maxRow = db
-      .prepare(
-        `SELECT MAX(m) AS m FROM (SELECT MAX(seq) AS m FROM habits WHERE user_id = ? UNION ALL SELECT MAX(seq) FROM checkins WHERE user_id = ?
-         UNION ALL SELECT MAX(seq) FROM items WHERE user_id = ?)`,
-      )
-      .get(userId, userId, userId) as { m: number | null };
-    return { cursor: Math.max(req.cursor, maxRow.m ?? 0), ...out };
+    // Tulis semua perubahan sekaligus dengan nomor urut baru.
+    let seq = await reserveSeq(db, outH.size + outC.size + outI.size);
+    await upsertMany(db, 'habits', ['user_id', 'id', 'data', 'updated_at', 'deleted', 'seq'], ['user_id', 'id'],
+      [...outH.values()].map((h) => [userId, h.id, JSON.stringify(h), h.updatedAt, h.deleted ? 1 : 0, seq++]));
+    await upsertMany(db, 'checkins', ['user_id', 'id', 'habit_id', 'date', 'value', 'updated_at', 'deleted', 'seq', 'note', 'mood'], ['user_id', 'id'],
+      [...outC.values()].map((c) => [userId, c.id, c.habitId, c.date, c.value, c.updatedAt, c.deleted ? 1 : 0, seq++, c.note ?? null, c.mood ?? null]));
+    await upsertMany(db, 'items', ['user_id', 'kind', 'id', 'data', 'updated_at', 'deleted', 'seq'], ['user_id', 'kind', 'id'],
+      [...outI.values()].map(([kind, r]) => [userId, kind, r.id, JSON.stringify(r), r.updatedAt, r.deleted ? 1 : 0, seq++]));
+
+    const out = await readSince(db, userId, req.cursor, rejected);
+    const maxRow = (await db.get<{ m: number | null }>(
+      `SELECT MAX(m) AS m FROM (SELECT MAX(seq) AS m FROM habits WHERE user_id = ? UNION ALL SELECT MAX(seq) FROM checkins WHERE user_id = ?
+       UNION ALL SELECT MAX(seq) FROM items WHERE user_id = ?) AS t`,
+      userId, userId, userId,
+    ))!;
+    return { cursor: Math.max(req.cursor, Number(maxRow.m ?? 0)), ...out };
   });
 }

@@ -59,6 +59,7 @@ Atur variabel repo `DEFAULT_SERVER_URL` agar aplikasi Android/desktop langsung m
 | `JWT_SECRET` | Wajib di production, ≥ 32 karakter acak |
 | `PORT` | Default 8787 |
 | `DB_PATH` | Lokasi file SQLite, default `./data/habits.db` |
+| `DATABASE_URL` | Opsional: `postgres://...` untuk memakai Postgres (mis. Supabase) alih-alih SQLite |
 | `STATIC_DIR` | Folder build web yang ikut disajikan |
 | `RELEASE_NOTES` | Catatan singkat yang tampil saat aplikasi menemukan versi baru (opsional) |
 | `RELEASE_URL` | Halaman rilis (https) bila tidak ada tautan per platform (opsional) |
@@ -77,6 +78,8 @@ Aplikasi memeriksa `GET /api/app/latest` saat dibuka dan setiap 12 jam. Server m
 Di Android notifikasi dijadwalkan sistem (tetap muncul saat aplikasi ditutup). Di Windows, Linux, dan web notifikasi muncul selama aplikasi terbuka.
 
 Aplikasi Android butuh server **HTTPS** (WebView Capacitor memblokir HTTP biasa). Pasang server di balik reverse proxy TLS (Caddy/Nginx).
+
+Cara memasang server online (Vercel + Supabase gratis, Fly.io, VPS, atau komputer sendiri): [docs/DEPLOY.md](docs/DEPLOY.md).
 
 Dokumentasi lengkap: lihat folder `docs/`.
 

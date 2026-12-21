@@ -2,6 +2,7 @@ import type { Category, CheckIn, Habit } from '@habit/core';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
+import { TEST_DB, resetDb } from './db';
 import { openDb } from '../src/db';
 import { applySync, ensureSnapshot, listSnapshots, readSnapshot } from '../src/sync';
 
@@ -30,7 +31,8 @@ const sync = (token: string, payload: object) => app.inject({ method: 'POST', ur
 const me = (t: string) => app.inject({ method: 'GET', url: '/api/me', headers: auth(t) });
 
 beforeEach(async () => {
-  app = await buildApp({ dbPath: ':memory:', jwtSecret: 'x'.repeat(32), authRateLimit: 1000 });
+  await resetDb();
+  app = await buildApp({ dbPath: TEST_DB, jwtSecret: 'x'.repeat(32), authRateLimit: 1000 });
 });
 afterEach(() => app.close());
 
@@ -168,24 +170,24 @@ describe('kata sandi & kode pemulihan', () => {
 });
 
 describe('titik pemulihan', () => {
-  it('dibuat sebelum perubahan pertama hari itu, bisa dibaca, dipangkas 30 hari', () => {
-    const db = openDb(':memory:');
-    db.prepare("INSERT INTO users (id, email, password_hash, created_at) VALUES ('u', 'u@x.id', 'x', 0)").run();
+  it('dibuat sebelum perubahan pertama hari itu, bisa dibaca, dipangkas 30 hari', async () => {
+    const db = await openDb(TEST_DB);
+    await db.run("INSERT INTO users (id, email, password_hash, created_at) VALUES ('u', 'u@x.id', 'x', 0)");
     const day = (d: string) => new Date(`${d}T10:00:00Z`).getTime();
-    applySync(db, 'u', { cursor: 0, habits: [habit()], checkins: [ci()] }, day('2026-11-01'));
-    expect(listSnapshots(db, 'u')).toHaveLength(0); // belum ada data sebelum perubahan pertama
-    applySync(db, 'u', { cursor: 0, habits: [habit({ name: 'Ganti', updatedAt: 2000 })], checkins: [] }, day('2026-11-02'));
-    applySync(db, 'u', { cursor: 0, habits: [habit({ name: 'Ganti lagi', updatedAt: 3000 })], checkins: [] }, day('2026-11-02'));
-    const list = listSnapshots(db, 'u');
+    await applySync(db, 'u', { cursor: 0, habits: [habit()], checkins: [ci()] }, day('2026-11-01'));
+    expect(await listSnapshots(db, 'u')).toHaveLength(0); // belum ada data sebelum perubahan pertama
+    await applySync(db, 'u', { cursor: 0, habits: [habit({ name: 'Ganti', updatedAt: 2000 })], checkins: [] }, day('2026-11-02'));
+    await applySync(db, 'u', { cursor: 0, habits: [habit({ name: 'Ganti lagi', updatedAt: 3000 })], checkins: [] }, day('2026-11-02'));
+    const list = await listSnapshots(db, 'u');
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ day: '2026-11-02', habits: 1, checkins: 1 });
-    expect(readSnapshot(db, 'u', '2026-11-02')!.habits[0]!.name).toBe('Minum air');
+    expect((await readSnapshot(db, 'u', '2026-11-02'))!.habits[0]!.name).toBe('Minum air');
     // tarik data saja tidak membuat titik pemulihan
-    applySync(db, 'u', { cursor: 0, habits: [], checkins: [] }, day('2026-11-03'));
-    expect(listSnapshots(db, 'u')).toHaveLength(1);
-    expect(ensureSnapshot(db, 'u', day('2026-12-10'))).toBe(true);
-    expect(listSnapshots(db, 'u').map((s) => s.day)).toEqual(['2026-12-10']);
-    db.close();
+    await applySync(db, 'u', { cursor: 0, habits: [], checkins: [] }, day('2026-11-03'));
+    expect(await listSnapshots(db, 'u')).toHaveLength(1);
+    expect(await ensureSnapshot(db, 'u', day('2026-12-10'))).toBe(true);
+    expect((await listSnapshots(db, 'u')).map((s) => s.day)).toEqual(['2026-12-10']);
+    await db.close();
   });
   it('endpoint daftar & isi', async () => {
     const t = await register();
@@ -200,18 +202,18 @@ describe('titik pemulihan', () => {
 });
 
 describe('migrasi', () => {
-  it('database v1.4 naik ke v1.5 tanpa kehilangan data', () => {
+  it('database v1.4 naik ke v1.5 tanpa kehilangan data', async () => {
     const path = `/tmp/habit-mig-${Date.now()}.db`;
-    const old = openDb(path);
-    old.prepare("INSERT INTO users (id, email, password_hash, created_at) VALUES ('u', 'u@x.id', 'x', 0)").run();
-    old.close();
+    const old = await openDb(path);
+    await old.run("INSERT INTO users (id, email, password_hash, created_at) VALUES ('u', 'u@x.id', 'x', 0)");
+    await old.close();
     // turunkan versi skema seolah dibuat v1.4 (2 migrasi) lalu buang tabel baru
     const raw = new DatabaseSync(path);
     raw.exec('DROP TABLE items; DROP TABLE sessions; DROP TABLE pair_codes; DROP TABLE snapshots; DROP TABLE recovery_codes; ALTER TABLE users DROP COLUMN tokens_valid_after; UPDATE schema_version SET v = 2;');
     raw.close();
-    const db = openDb(path);
-    expect((db.prepare('SELECT v FROM schema_version').get() as { v: number }).v).toBe(3);
-    expect((db.prepare('SELECT email FROM users').get() as { email: string }).email).toBe('u@x.id');
-    db.close();
+    const db = await openDb(path);
+    expect(((await db.get('SELECT v FROM schema_version')) as { v: number }).v).toBe(3);
+    expect(((await db.get('SELECT email FROM users')) as { email: string }).email).toBe('u@x.id');
+    await db.close();
   });
 });
