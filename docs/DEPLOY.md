@@ -15,6 +15,14 @@ selain itu file SQLite di `DB_PATH`.
 
 ## Vercel + Supabase
 
+**Server yang sedang berjalan:** `https://habit-tracker-sync.vercel.app` (proyek Vercel `habit-tracker-sync`, region `sin1`;
+database = skema `habit` milik user `habit_app` di proyek Supabase *catatku*, region Singapura, pooler
+`aws-1-ap-southeast-1.pooler.supabase.com:6543`). Proyek Vercel ini belum terhubung ke GitHub, jadi perubahan server
+belum ter-deploy otomatis: hubungkan repo di Vercel > Settings > Git (setelah aplikasi Vercel di GitHub diberi akses ke repo ini)
+agar setiap push ke `main` langsung ter-deploy.
+
+Langkah memasang dari awal:
+
 1. **Database.** Di proyek Supabase, buat skema dan user khusus (SQL Editor):
 
    ```sql
