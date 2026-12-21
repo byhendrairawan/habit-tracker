@@ -145,6 +145,7 @@ describe('v1.3.0', () => {
     const file = join(mkdtempSync(join(tmpdir(), 'ht-')), 'old.db');
     const old = new DatabaseSync(file);
     old.exec(`CREATE TABLE schema_version (v INTEGER NOT NULL); INSERT INTO schema_version VALUES (1);
+      CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL);
       CREATE TABLE checkins (user_id TEXT, id TEXT, habit_id TEXT, date TEXT, value REAL, updated_at INTEGER, deleted INTEGER, seq INTEGER, PRIMARY KEY (user_id, id));`);
     old.close();
     const { openDb } = await import('../src/db');
