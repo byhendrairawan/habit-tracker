@@ -215,7 +215,8 @@ export function insights(habits: Habit[], idx: CheckInIndex, todayKey: DateKey):
 
   const thisWeek = completionRate(active, idx, addDays(todayKey, -6), todayKey);
   const lastWeek = completionRate(active, idx, addDays(todayKey, -13), addDays(todayKey, -7));
-  if (thisWeek !== null && lastWeek !== null) out.push({ kind: 'trend', thisWeek, lastWeek });
+  // Hanya tampilkan tren bila bergerak minimal 3 poin; tren datar tidak memberi info baru.
+  if (thisWeek !== null && lastWeek !== null && Math.abs(thisWeek - lastWeek) >= 0.03) out.push({ kind: 'trend', thisWeek, lastWeek });
 
   const byDow = Array.from({ length: 7 }, () => ({ due: 0, done: 0 }));
   for (const s of series(active, idx, addDays(todayKey, -55), addDays(todayKey, -1))) {

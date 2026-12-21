@@ -22,13 +22,13 @@ function insightText(i: Insight): { icon: string; tone: string; title: string; b
   }
 }
 
-export function InsightList({ compact }: { compact?: boolean }) {
+export function InsightList({ compact, strip }: { compact?: boolean; strip?: boolean }) {
   const { habits, idx } = useData();
   const t = useToday();
   const list = useMemo(() => insights(habits, idx, t), [habits, idx, t]);
-  if (!list.length) return <p className="muted small">Insight akan muncul setelah beberapa hari pencatatan.</p>;
+  if (!list.length) return strip ? null : <p className="muted small">Insight akan muncul setelah beberapa hari pencatatan.</p>;
   return (
-    <ul className={`insights${compact ? ' compact' : ''}`}>
+    <ul className={`insights${compact ? ' compact' : ''}${strip ? ' strip' : ''}`} aria-label={strip ? 'Insight minggu ini' : undefined}>
       {list.map((i, n) => {
         const x = insightText(i);
         return (

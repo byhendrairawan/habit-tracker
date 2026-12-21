@@ -309,7 +309,14 @@ main { padding: max(20px, env(safe-area-inset-top)) 16px calc(var(--tabbar-h) + 
 .today-grid { display: grid; gap: 20px; }
 .today-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .today-side { display: flex; flex-direction: column; gap: 16px; }
+.today-side .wide-side { display: none; }
+.insights.strip { flex-direction: row; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; gap: 10px; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
+.insights.strip::-webkit-scrollbar { display: none; }
+.insights.strip li { flex: 0 0 min(82%, 340px); scroll-snap-align: start; background: var(--surface); box-shadow: var(--shadow-sm); }
+.insights.strip li:only-child { flex-basis: 100%; }
 @media (min-width: 1100px) {
+  .narrow-only { display: none; }
+  .today-side .wide-side { display: block; }
   .today-grid { grid-template-columns: minmax(0, 1fr) 330px; align-items: start; }
   .today-side { position: sticky; top: 28px; }
 }
@@ -593,3 +600,18 @@ details.more[open] > summary::after { transform: rotate(-135deg); margin-top: 4p
 details.more > summary .muted { margin-left: auto; font-weight: 500; }
 details.more[open] { padding-bottom: 14px; }
 details.more .row-2 + .row-2 { margin-top: 12px; }
+
+/* ---------- Hari sempurna ---------- */
+.hero.perfect { background: linear-gradient(140deg, #2a7a52, var(--hero-a) 45%, var(--hero-b)); }
+.hero.perfect .hero-title { color: #f6e3b8; }
+.confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
+.confetti i {
+  position: absolute; top: -12px; left: calc(6% + var(--i) * 6.5%); width: 6px; height: 10px; border-radius: 2px;
+  background: hsl(calc(40 + var(--i) * 23) 70% 70%); opacity: 0; animation: fall 1.8s calc(var(--i) * 70ms) var(--ease) both;
+}
+@keyframes fall { 0% { transform: translateY(0) rotate(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(190px) rotate(320deg); opacity: 0; } }
+.done-fold {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px; border-radius: var(--radius);
+  border: 1px dashed var(--border); background: transparent; color: var(--muted); font-weight: 600; margin-bottom: 12px;
+}
+.done-fold:hover { background: var(--surface); color: var(--text); }

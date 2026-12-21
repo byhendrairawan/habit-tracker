@@ -49,7 +49,7 @@ export const pct = (r: number | null) => (r === null ? '–' : `${Math.round(r *
 
 export function motivation(ratio: number, total: number) {
   if (total === 0) return 'Tidak ada jadwal hari ini. Nikmati harimu!';
-  if (ratio >= 1) return 'Semua selesai. Kerja bagus! 🎉';
+  if (ratio >= 1) return 'Semua kebiasaan hari ini selesai. Nikmati sisa harimu.';
   if (ratio >= 0.5) return 'Lebih dari separuh jalan, lanjutkan!';
   if (ratio > 0) return 'Awal yang baik. Satu per satu saja.';
   return 'Mulai dari yang paling mudah.';

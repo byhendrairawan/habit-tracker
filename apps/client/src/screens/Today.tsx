@@ -1,5 +1,5 @@
-import { type Habit, TIME_OF_DAY_ORDER, activeDayStreak, dayItems, dayScore, totalCheckIns } from '@habit/core';
-import { useMemo } from 'react';
+import { type Habit, TIME_OF_DAY_ORDER, activeDayStreak, completionRate, dayItems, dayScore, weekStart } from '@habit/core';
+import { useMemo, useState } from 'react';
 import { DateStrip } from '../components/DateStrip';
 import { HabitRow } from '../components/HabitRow';
 import { TEMPLATES } from '../components/HabitForm';
@@ -20,9 +20,12 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
   const name = useStore((s) => s.settings.name);
   const day = useMemo(() => dayItems(habits, idx, selected), [habits, idx, selected]);
   const streak = useMemo(() => activeDayStreak(habits, idx, todayKey), [habits, idx, todayKey]);
-  const total = useMemo(() => totalCheckIns(habits, idx), [habits, idx]);
+  const week = useMemo(() => completionRate(habits.filter((h) => !h.archived), idx, weekStart(todayKey), todayKey), [habits, idx, todayKey]);
+  const [showDone, setShowDone] = useState(false);
   const ratio = day.total ? day.done / day.total : 0;
   const future = selected > todayKey;
+  const perfect = !future && day.total > 0 && day.done >= day.total;
+  const collapse = perfect && !showDone;
   const ratioFor = (d: string) => {
     const s = dayScore(habits, idx, d);
     return s.due ? s.done / s.due : null;
@@ -62,22 +65,34 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
               <Icon name="today" size={16} /> Kembali ke hari ini
             </button>
           )}
-          <section className="hero" aria-label="Ringkasan hari ini">
+          <section className={`hero${perfect ? ' perfect' : ''}`} aria-label="Ringkasan hari ini">
+            {perfect && <span className="confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ ['--i' as string]: i }} />)}</span>}
             <ProgressRing value={ratio} size={104} stroke={9} track="rgb(255 255 255 / 0.12)" gradient={['#f0c987', '#7fd8a8']}>
               <span><strong className="num">{Math.round(ratio * 100)}%</strong><small>selesai</small></span>
             </ProgressRing>
             <div>
-              <h2 className="hero-title"><span className="hero-num">{day.done}</span> dari <span className="hero-num">{day.total}</span> kebiasaan</h2>
+              {perfect
+                ? <h2 className="hero-title">Hari sempurna</h2>
+                : <h2 className="hero-title"><span className="hero-num">{day.done}</span> dari <span className="hero-num">{day.total}</span> kebiasaan</h2>}
               <p className="hero-sub">{future ? 'Tanggal mendatang: hanya pratinjau.' : motivation(ratio, day.total)}</p>
             </div>
             <div className="hero-stats">
               <div title="Hari berturut-turut dengan minimal 75% kebiasaan selesai"><b><Glyph name="flame" size={18} /> {streak}</b><span>hari aktif beruntun</span></div>
               <div><b>{Math.max(0, day.total - day.done)}</b><span>tersisa</span></div>
-              <div title="Total check-in"><b>{total}</b><span>total check-in</span></div>
+              <div title="Persentase kebiasaan selesai sejak Senin"><b>{week == null ? '–' : `${Math.round(week * 100)}%`}</b><span>minggu ini</span></div>
             </div>
           </section>
+          {!future && <div className="narrow-only"><InsightList compact strip /></div>}
           {day.total === 0 && <p className="muted center pad">Tidak ada kebiasaan terjadwal pada tanggal ini.</p>}
-          {TIME_OF_DAY_ORDER.map((t) => {
+          {collapse && (
+            <button className="done-fold" onClick={() => setShowDone(true)}>
+              <Icon name="check" size={16} /> {day.done} kebiasaan selesai · tampilkan
+            </button>
+          )}
+          {perfect && showDone && (
+            <button className="done-fold" onClick={() => setShowDone(false)}>Sembunyikan yang selesai</button>
+          )}
+          {!collapse && TIME_OF_DAY_ORDER.map((t) => {
             const items = day.items.filter((i) => i.habit.timeOfDay === t);
             if (!items.length) return null;
             return (
@@ -96,7 +111,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
           })}
         </div>
         <aside className="today-side">
-          <div className="card">
+          <div className="card wide-side">
             <h3 className="card-title"><Glyph name="star" size={18} /> Insight minggu ini</h3>
             <InsightList compact />
           </div>
