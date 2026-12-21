@@ -244,3 +244,22 @@ export function ActivityCalendar({ data, todayKey, onPick }: { data: DayScore[];
     </div>
   );
 }
+
+/** Garis tren mini (rata-rata 7 hari) untuk kartu kategori. Nilai null = tidak terjadwal. */
+export function Sparkline({ data, color = 'var(--primary)', width = 84, height = 30 }: { data: (number | null)[]; color?: string; width?: number; height?: number }) {
+  const smooth = data.map((_, i) => {
+    const win = data.slice(Math.max(0, i - 6), i + 1).filter((v): v is number => v !== null);
+    return win.length ? win.reduce((a, b) => a + b, 0) / win.length : null;
+  });
+  const pts = smooth.map((v, i) => (v === null ? null : [(i / Math.max(1, data.length - 1)) * width, height - 3 - v * (height - 6)] as const)).filter((p) => p !== null);
+  if (pts.length < 2) return <svg className="spark" width={width} height={height} aria-hidden="true" />;
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
+  const last = pts[pts.length - 1]!;
+  return (
+    <svg className="spark" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+      <path d={`${d} L${last[0].toFixed(1)} ${height} L${pts[0]![0].toFixed(1)} ${height} Z`} fill={color} opacity={0.12} />
+      <path d={d} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={last[0]} cy={last[1]} r={2.6} fill={color} />
+    </svg>
+  );
+}

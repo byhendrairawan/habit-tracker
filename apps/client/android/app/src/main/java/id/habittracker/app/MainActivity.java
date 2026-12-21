@@ -11,5 +11,14 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(HabitWidgetPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        applySystemFontScale();
+    }
+
+    /** Ikuti ukuran huruf sistem Android (dibatasi 85–130% agar tata letak tetap rapi). */
+    private void applySystemFontScale() {
+        if (bridge == null || bridge.getWebView() == null) return;
+        float scale = getResources().getConfiguration().fontScale;
+        int zoom = Math.round(Math.max(0.85f, Math.min(1.3f, scale)) * 100);
+        bridge.getWebView().getSettings().setTextZoom(zoom);
     }
 }

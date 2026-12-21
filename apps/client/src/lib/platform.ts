@@ -112,6 +112,14 @@ interface DesktopBridge {
   setTray?: (o: { title: string; items: { id: string; label: string; done: boolean }[] }) => void;
   setAutostart?: (on: boolean) => void;
   getAutostart?: () => Promise<boolean>;
+  backup?: {
+    list: () => Promise<{ name: string; size: number; mtime: number }[]>;
+    write: (name: string, data: string) => Promise<boolean>;
+    read: (name: string) => Promise<string>;
+    remove: (name: string) => Promise<boolean>;
+    open: () => Promise<string>;
+    dir: () => Promise<string>;
+  };
 }
 export const desktopBridge = (): DesktopBridge | undefined => (typeof window !== 'undefined' ? (window as unknown as { habitDesktop?: DesktopBridge }).habitDesktop : undefined);
 

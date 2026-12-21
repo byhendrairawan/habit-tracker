@@ -1,0 +1,53 @@
+import type { Category, Habit, HealthSource } from './types';
+
+/**
+ * Kategori bawaan. Id-nya tetap (bukan acak) dan updatedAt = 1, jadi setiap perangkat
+ * memunculkan record yang sama tanpa bentrok; perubahan pengguna (nama, ikon, hapus)
+ * selalu lebih baru sehingga menang saat sinkron.
+ */
+export const DEFAULT_CATEGORIES: Category[] = [
+  ['kesehatan', 'Kesehatan', 'vitamin', '#c2415d'],
+  ['kebugaran', 'Kebugaran', 'run', '#cf6a2c'],
+  ['pikiran', 'Pikiran', 'meditate', '#14857a'],
+  ['belajar', 'Belajar', 'learn', '#6d55c7'],
+  ['produktivitas', 'Produktivitas', 'target', '#2f6fb0'],
+  ['keuangan', 'Keuangan', 'save', '#b7802f'],
+  ['rumah', 'Rumah', 'clean', '#56657a'],
+  ['sosial', 'Sosial', 'smile', '#d0662b'],
+  ['rohani', 'Rohani', 'pray', '#1e6b47'],
+].map(([id, name, icon, color], i) => ({ id: `cat-${id}`, name: name!, icon: icon!, color: color!, sortOrder: i, updatedAt: 1, deleted: false }));
+
+export const catKey = (name: string) => name.trim().toLocaleLowerCase('id');
+
+/** Kategori aktif, urut. */
+export function liveCategories(cats: Record<string, Category> | Category[]): Category[] {
+  return Object.values(cats).filter((c) => !c.deleted).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+}
+
+/** Kategori untuk nama kebiasaan; kategori teks lama tanpa record tetap tampil netral. */
+export function categoryOf(name: string | undefined, cats: Category[]): Category | null {
+  if (!name) return null;
+  const k = catKey(name);
+  return cats.find((c) => catKey(c.name) === k) ?? { id: `orphan:${k}`, name: name.trim(), icon: 'tag', color: '#56657a', sortOrder: 999, updatedAt: 0, deleted: false };
+}
+
+/** Nama-nama kategori yang dipakai kebiasaan, urut seperti daftar kategori lalu abjad. */
+export function usedCategories(habits: Habit[], cats: Category[]): Category[] {
+  const seen = new Map<string, Category>();
+  for (const h of habits) {
+    if (!h.category) continue;
+    const c = categoryOf(h.category, cats)!;
+    if (!seen.has(catKey(c.name))) seen.set(catKey(c.name), c);
+  }
+  return [...seen.values()].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+}
+
+/** Satuan dan target bawaan per sumber Health Connect. */
+export const HEALTH_INFO: Record<HealthSource, { label: string; unit: string; target: number; icon: string }> = {
+  steps: { label: 'Langkah', unit: 'langkah', target: 8000, icon: 'walk' },
+  distance: { label: 'Jarak', unit: 'km', target: 5, icon: 'run' },
+  calories: { label: 'Kalori aktif', unit: 'kkal', target: 300, icon: 'strength' },
+  sleep: { label: 'Tidur', unit: 'jam', target: 7, icon: 'sleep' },
+  mindfulness: { label: 'Mindfulness', unit: 'menit', target: 10, icon: 'meditate' },
+  exercise: { label: 'Olahraga', unit: 'menit', target: 30, icon: 'strength' },
+};

@@ -47,6 +47,8 @@ export interface Habit extends SyncFields {
   category?: string;
   /** Tantangan: jumlah hari target sejak startDate, mis. 30. */
   goalDays?: number;
+  /** Isi progres otomatis dari Health Connect (Android). Satuan mengikuti sumbernya. */
+  health?: HealthSource;
   archived: boolean;
   sortOrder: number;
   startDate: DateKey;
@@ -62,18 +64,51 @@ export interface CheckIn extends SyncFields {
   note?: string;
   /** Suasana hati 1–5. */
   mood?: number;
+  /**
+   * Hanya di permintaan sinkron: nilai terakhir yang diketahui server sebelum perubahan lokal.
+   * Server memakainya untuk menggabungkan hitungan dari dua perangkat (bukan saling menimpa).
+   */
+  base?: number;
+}
+
+/** Sumber data Health Connect yang bisa mengisi progres kebiasaan. */
+export type HealthSource = 'steps' | 'distance' | 'calories' | 'sleep' | 'mindfulness' | 'exercise';
+
+/** Kategori / area hidup dengan ikon dan warna. Kebiasaan merujuk lewat nama (Habit.category). */
+export interface Category extends SyncFields {
+  name: string;
+  icon: string;
+  color: string;
+  sortOrder: number;
+}
+
+/** Preferensi yang ikut tersinkron antar perangkat (satu record, id 'prefs'). */
+export interface PrefsDoc extends SyncFields {
+  data: Record<string, unknown>;
 }
 
 export interface SyncRequest {
   cursor: number;
   habits: Habit[];
   checkins: CheckIn[];
+  categories?: Category[];
+  prefs?: PrefsDoc[];
 }
 
 export interface SyncResponse {
   cursor: number;
   habits: Habit[];
   checkins: CheckIn[];
+  categories: Category[];
+  prefs: PrefsDoc[];
+}
+
+/** Isi file cadangan / titik pemulihan. */
+export interface BackupData {
+  habits: Habit[];
+  checkins: CheckIn[];
+  categories?: Category[];
+  prefs?: PrefsDoc[];
 }
 
 export const TIME_OF_DAY_ORDER: TimeOfDay[] = ['morning', 'afternoon', 'evening', 'anytime'];

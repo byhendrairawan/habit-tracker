@@ -5,3 +5,6 @@ export * from './stats';
 export * from './sync';
 export * from './validate';
 export * from './garden';
+export * from './categories';
+export * from './backup';
+export * from './imports';

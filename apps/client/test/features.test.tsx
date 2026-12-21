@@ -9,6 +9,7 @@ import { today } from '@habit/core';
 
 beforeEach(() => {
   resetStore();
+  actions.setSettings({ onboarded: true });
   location.hash = '';
   window.matchMedia = vi.fn().mockImplementation((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }));
 });

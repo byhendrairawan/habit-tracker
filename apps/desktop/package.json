@@ -1,7 +1,7 @@
 {
   "name": "@habit/desktop",
   "productName": "Habit Tracker",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "description": "Habit Tracker untuk Windows dan Linux",
   "author": {
@@ -29,6 +29,8 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "tray/*.png",
+      "build/icon.png",
       "web/**/*",
       "!web/**/*.map"
     ],

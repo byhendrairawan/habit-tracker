@@ -1,5 +1,7 @@
 import { isValidKey } from './dates';
-import type { CheckIn, Habit } from './types';
+import type { Category, CheckIn, Habit, PrefsDoc } from './types';
+
+export const HEALTH_SOURCES = ['steps', 'distance', 'calories', 'sleep', 'mindfulness', 'exercise'] as const;
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const isStr = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
@@ -25,6 +27,7 @@ export function validateHabit(h: unknown): string | null {
   if (o.kind !== undefined && o.kind !== 'build' && o.kind !== 'avoid') return 'kind';
   if (o.category !== undefined && !isStr(o.category, 24)) return 'category';
   if (o.goalDays !== undefined && !(Number.isInteger(o.goalDays) && (o.goalDays as number) >= 1 && (o.goalDays as number) <= 366)) return 'goalDays';
+  if (o.health !== undefined && !(HEALTH_SOURCES as readonly string[]).includes(o.health as string)) return 'health';
   const f = o.frequency as Record<string, unknown> | undefined;
   if (!f || typeof f !== 'object') return 'frequency';
   if (f.kind === 'daily' || f.kind === 'weeklyTotal') return null;
@@ -59,7 +62,32 @@ export function validateCheckIn(c: unknown): string | null {
   if (!isNum(o.updatedAt) || typeof o.deleted !== 'boolean') return 'meta';
   if (o.note !== undefined && !isStr(o.note, 280)) return 'note';
   if (o.mood !== undefined && !(Number.isInteger(o.mood) && (o.mood as number) >= 1 && (o.mood as number) <= 5)) return 'mood';
+  if (o.base !== undefined && !(isNum(o.base) && o.base >= 0 && o.base <= 1_000_000)) return 'base';
   return null;
 }
 
-export type { CheckIn, Habit };
+export function validateCategory(c: unknown): string | null {
+  if (!c || typeof c !== 'object') return 'bukan objek';
+  const o = c as Record<string, unknown>;
+  if (!isStr(o.id, 64) || o.id.length < 1) return 'id';
+  if (!isStr(o.name, 24) || o.name.trim().length < 1) return 'name';
+  if (!isStr(o.icon, 16)) return 'icon';
+  if (!isStr(o.color, 16)) return 'color';
+  if (!isNum(o.sortOrder) || !isNum(o.updatedAt) || typeof o.deleted !== 'boolean') return 'meta';
+  return null;
+}
+
+/** Preferensi tersinkron: objek datar kecil (string/angka/boolean), maks. 4 KB. */
+export function validatePrefs(p: unknown): string | null {
+  if (!p || typeof p !== 'object') return 'bukan objek';
+  const o = p as Record<string, unknown>;
+  if (o.id !== 'prefs') return 'id';
+  if (!isNum(o.updatedAt) || typeof o.deleted !== 'boolean') return 'meta';
+  const d = o.data;
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return 'data';
+  if (JSON.stringify(d).length > 4096) return 'data.size';
+  for (const v of Object.values(d)) if (!['string', 'number', 'boolean'].includes(typeof v)) return 'data.value';
+  return null;
+}
+
+export type { Category, CheckIn, Habit, PrefsDoc };

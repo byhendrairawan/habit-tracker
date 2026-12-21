@@ -24,13 +24,15 @@ export class Tokens {
   constructor(secret: string, private ttl = '30d') {
     this.key = new TextEncoder().encode(secret);
   }
-  sign(userId: string): Promise<string> {
-    return new SignJWT({}).setProtectedHeader({ alg: 'HS256' }).setSubject(userId).setIssuedAt().setExpirationTime(this.ttl).sign(this.key);
+  /** Token terikat sesi perangkat (sid) agar bisa dicabut. */
+  sign(userId: string, sid?: string): Promise<string> {
+    return new SignJWT(sid ? { sid } : {}).setProtectedHeader({ alg: 'HS256' }).setSubject(userId).setIssuedAt().setExpirationTime(this.ttl).sign(this.key);
   }
-  async verify(token: string): Promise<string | null> {
+  async verify(token: string): Promise<{ userId: string; sid: string | null; iat: number } | null> {
     try {
       const { payload } = await jwtVerify(token, this.key, { algorithms: ['HS256'] });
-      return typeof payload.sub === 'string' ? payload.sub : null;
+      if (typeof payload.sub !== 'string') return null;
+      return { userId: payload.sub, sid: typeof payload.sid === 'string' ? payload.sid : null, iat: (payload.iat ?? 0) * 1000 };
     } catch {
       return null;
     }

@@ -1,8 +1,10 @@
-import { type Frequency, type Habit, type HabitKind, type TimeOfDay, remindersOf, supportsChallenge, today, validateHabit } from '@habit/core';
-import { type FormEvent, useMemo, useState } from 'react';
+import { type Frequency, HEALTH_INFO, type Habit, type HabitKind, type HealthSource, type TimeOfDay, remindersOf, supportsChallenge, today, validateHabit } from '@habit/core';
+import { type FormEvent, useState } from 'react';
+import { CategoryManager, CategoryPicker } from './Categories';
+import { healthAvailable, requestHealth } from '../lib/health';
 import { toast } from '../lib/toast';
 import { DAY_SHORT, TIME_LABEL, WEEK_ORDER } from '../lib/format';
-import { type HabitInput, actions, getState } from '../lib/store';
+import { type HabitInput, actions } from '../lib/store';
 import { Glyph, HABIT_GLYPHS, HABIT_GLYPH_KEYS, HabitTile, habitGlyphKey } from './Glyph';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
@@ -25,7 +27,6 @@ type FreqKind = Frequency['kind'];
 type FreqGroup = 'daily' | 'weekdays' | 'week' | 'other';
 const GROUP_OF: Record<FreqKind, FreqGroup> = { daily: 'daily', weekdays: 'weekdays', perWeek: 'week', weeklyTotal: 'week', everyN: 'other', perMonth: 'other' };
 
-export const DEFAULT_CATEGORIES = ['Kesehatan', 'Kebugaran', 'Pikiran', 'Belajar', 'Rohani', 'Keuangan', 'Rumah', 'Kerja'];
 const MAX_REMINDERS = 5;
 
 /** Kata kunci nama -> ikon, untuk menyarankan ikon otomatis saat mengetik nama. */
@@ -86,6 +87,8 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(habit?.timeOfDay ?? 'anytime');
   const [reminders, setReminders] = useState<string[]>(habit ? remindersOf(habit) : []);
   const [startDate, setStartDate] = useState(habit?.startDate ?? today());
+  const [health, setHealth] = useState<HealthSource | ''>(habit?.health ?? '');
+  const [managing, setManaging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [iconTouched, setIconTouched] = useState(!!habit);
   const [allIcons, setAllIcons] = useState(false);
@@ -102,10 +105,15 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
   const group = GROUP_OF[kind];
   const setGroup = (g: FreqGroup) => setKind(g === 'daily' ? 'daily' : g === 'weekdays' ? 'weekdays' : g === 'week' ? 'perWeek' : 'everyN');
   const canGoal = supportsChallenge({ frequency });
-  const categories = useMemo(() => {
-    const used = Object.values(getState().habits).filter((h) => !h.deleted).map((h) => h.category).filter((c): c is string => !!c);
-    return [...new Set([...used, ...DEFAULT_CATEGORIES])];
-  }, []);
+  const pickHealth = (src: HealthSource | '') => {
+    setHealth(src);
+    if (!src) return;
+    const info = HEALTH_INFO[src];
+    setUnit(info.unit);
+    setTarget(String(info.target));
+    if (kind === 'weeklyTotal') setKind('daily');
+    if (!iconTouched) setIcon(info.icon);
+  };
   const cleanReminders = [...new Set(reminders.filter(Boolean))].sort();
 
   const onName = (v: string) => {
@@ -125,12 +133,13 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
     if (t.category) setCategory(t.category);
   };
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     const input: HabitInput = {
       name: name.trim(), icon, color, frequency, target: avoid ? 1 : Number(target), unit: avoid ? 'kali' : unit.trim() || 'kali', timeOfDay,
       reminder: cleanReminders[0] ?? null, reminders: cleanReminders, startDate,
       kind: habitKind, category: category.trim() || undefined, goalDays: goalOn && canGoal ? Math.round(goalDays) : undefined,
+      health: health && !avoid ? health : undefined,
     };
     const probe = { ...input, id: 'x', archived: false, sortOrder: 0, createdAt: 0, updatedAt: 0, deleted: false };
     const err = validateHabit(probe);
@@ -138,11 +147,14 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
       const msg: Record<string, string> = {
         name: 'Nama wajib diisi (maks. 80 karakter).', target: 'Target harus angka lebih dari 0.', 'frequency.days': 'Pilih minimal satu hari.',
         startDate: 'Tanggal mulai tidak valid.', reminder: 'Jam pengingat tidak valid.', reminders: 'Jam pengingat tidak valid.',
-        'frequency.every': 'Jarak hari harus 2–60.', 'frequency.times': 'Jumlah kali tidak valid.', goalDays: 'Lama tantangan 1–366 hari.', category: 'Kategori maks. 24 karakter.',
+        'frequency.every': 'Jarak hari harus 2–60.', 'frequency.times': 'Jumlah kali tidak valid.', goalDays: 'Lama tantangan 1–366 hari.', category: 'Kategori maks. 24 karakter.', health: 'Sumber Health Connect tidak valid.',
       };
       setError(msg[err] ?? `Data tidak valid (${err}).`);
       if (['target', 'startDate', 'reminder', 'reminders', 'goalDays', 'category'].includes(err)) setMore(true);
       return;
+    }
+    if (input.health && input.health !== habit?.health && !(await requestHealth([input.health]))) {
+      toast({ title: 'Izin Health Connect belum diberikan', body: 'Progres tetap bisa diisi manual. Izinkan nanti lewat Pengaturan.', icon: 'alert', tone: 'gold' });
     }
     if (habit) actions.updateHabit(habit.id, input);
     else actions.addHabit(input);
@@ -166,7 +178,7 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
 
   return (
     <Modal title={habit ? 'Ubah kebiasaan' : 'Kebiasaan baru'} onClose={onClose} footer={footer}>
-      <form id="habit-form" className="form" onSubmit={submit} noValidate>
+      <form id="habit-form" className="form" onSubmit={(e) => void submit(e)} noValidate>
         <div className="name-row">
           <HabitTile icon={icon} color={color} size="lg" />
           <label className="field grow">
@@ -265,7 +277,7 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
             <span className="muted small">{[
               !avoid && `Target ${target || '–'} ${unit || 'kali'}${kind === 'weeklyTotal' ? '/minggu' : ''}`,
               cleanReminders.length ? `pengingat ${cleanReminders.join(', ')}` : '',
-              category, goalOn && canGoal ? `tantangan ${goalDays} hari` : '',
+              category, health && !avoid ? `otomatis: ${HEALTH_INFO[health].label.toLowerCase()}` : '', goalOn && canGoal ? `tantangan ${goalDays} hari` : '',
             ].filter(Boolean).join(' · ')}</span>
           </summary>
           {!avoid && (
@@ -295,17 +307,24 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
               )}
             </div>
           </fieldset>
-          <div className="row-2">
+          <fieldset className="field">
+            <legend>Kategori</legend>
+            <CategoryPicker value={category} onChange={setCategory} onManage={() => setManaging(true)} />
+          </fieldset>
+          {!avoid && healthAvailable() && (
             <label className="field">
-              <span>Kategori (opsional)</span>
-              <input value={category} onChange={(e) => setCategory(e.target.value)} maxLength={24} list="categories" placeholder="mis. Kesehatan" />
-              <datalist id="categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+              <span>Isi otomatis dari Health Connect</span>
+              <select value={health} onChange={(e) => pickHealth(e.target.value as HealthSource | '')}>
+                <option value="">Tidak, isi manual</option>
+                {(Object.keys(HEALTH_INFO) as HealthSource[]).map((k) => <option key={k} value={k}>{HEALTH_INFO[k].label} ({HEALTH_INFO[k].unit})</option>)}
+              </select>
+              {health && <small className="muted">Progres diambil dari Health Connect saat aplikasi dibuka. Satuan: {HEALTH_INFO[health].unit}.</small>}
             </label>
-            <label className="field">
-              <span>Mulai tanggal</span>
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-            </label>
-          </div>
+          )}
+          <label className="field">
+            <span>Mulai tanggal</span>
+            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          </label>
           {canGoal && (
             <div className="goal-row">
               <label className="goal-check">
@@ -322,6 +341,7 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
         </details>
         {error && <p className="form-error" role="alert">{error}</p>}
       </form>
+      {managing && <CategoryManager onClose={() => setManaging(false)} />}
     </Modal>
   );
 }

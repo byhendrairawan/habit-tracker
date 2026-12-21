@@ -3,14 +3,13 @@ import { useMemo, useState } from 'react';
 import { DateStrip } from '../components/DateStrip';
 import { HabitRow } from '../components/HabitRow';
 import { TEMPLATES } from '../components/HabitForm';
-import { SproutArt } from '../components/Art';
 import { Glyph, HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { ProgressRing } from '../components/ProgressRing';
 import { TIME_ICON, TIME_LABEL, greeting, longDate, motivation } from '../lib/format';
 import { useData, useToday } from '../lib/hooks';
 import { actions, setState, useStore } from '../lib/store';
-import { InsightList } from './Progress';
+import { InsightList } from '../components/Insights';
 import { DEMO, loadDemo } from '../lib/demo';
 import { CountUp, Flame } from '../components/Flame';
 import { Garden } from '../components/Garden';
@@ -18,6 +17,10 @@ import { RecapStory, markRecapSeen, recapRange, recapSeen } from '../components/
 import { ShareDialog } from '../components/ShareDialog';
 import { SkyArt } from '../components/Sky';
 import { useSky } from '../lib/sky';
+import { CatTile, useCategories } from '../components/Categories';
+import { type Category, catKey, categoryOf } from '@habit/core';
+import type { GroupBy } from '../lib/store';
+import { EmptyGarden } from '../components/Onboarding';
 
 /** Baris yang boleh dilipat saat hari sempurna: bukan "hindari" dan bukan target total mingguan (masih bisa ditambah). */
 const foldable = (h: Habit) => h.kind !== 'avoid' && h.frequency.kind !== 'weeklyTotal';
@@ -27,6 +30,8 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
   const todayKey = useToday();
   const selected = useStore((s) => s.selectedDate);
   const name = useStore((s) => s.settings.name);
+  const groupBy = useStore((s) => s.settings.groupBy);
+  const cats = useCategories();
   const day = useMemo(() => dayItems(habits, idx, selected), [habits, idx, selected]);
   const streak = useMemo(() => activeDayStreak(habits, idx, todayKey), [habits, idx, todayKey]);
   const week = useMemo(() => completionRate(habits.filter((h) => !h.archived), idx, weekStart(todayKey), todayKey), [habits, idx, todayKey]);
@@ -56,7 +61,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
       <section className="screen today">
         <Header name={name} selected={selected} todayKey={todayKey} />
         <div className="empty card">
-          <SproutArt />
+          <EmptyGarden />
           <h2>Mulai dari satu kebiasaan kecil</h2>
           <p>Pilih templat di bawah atau buat sendiri. Datamu tersimpan di perangkat ini dan bisa disinkronkan ke HP serta komputer.</p>
           <div className="templates center">
@@ -120,24 +125,29 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
           {perfect && showDone && (
             <button className="done-fold" onClick={() => setShowDone(false)}>Sembunyikan yang selesai</button>
           )}
-          {TIME_OF_DAY_ORDER.map((t) => {
-            // Saat hari sempurna dilipat, kebiasaan "hindari" tetap tampil agar kejadian masih bisa dicatat.
-            const items = day.items.filter((i) => i.habit.timeOfDay === t && (!collapse || !foldable(i.habit)));
-            if (!items.length) return null;
-            return (
-              <div className="group" key={t}>
-                <h3 className="group-title">
-                  <Glyph name={TIME_ICON[t]} size={16} /> {TIME_LABEL[t]}
-                  {items.some((i) => i.habit.kind !== 'avoid') && <span className="group-count">{items.filter((i) => i.done && i.habit.kind !== 'avoid').length}/{items.filter((i) => !i.skipped && i.habit.kind !== 'avoid').length}</span>}
-                </h3>
-                <ul className="habit-list">
-                  {items.map((i) => (
-                    <HabitRow key={i.habit.id} habit={i.habit} value={i.value} done={i.done} skipped={i.skipped} date={selected} locked={future} onEdit={onEdit} />
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
+          {day.items.length > 0 && <GroupToggle value={groupBy} hasCats={habits.some((h) => !!h.category)} />}
+          {groups(groupBy, day.items.filter((i) => !collapse || !foldable(i.habit)), cats).map((g) => (
+            <div className="group" key={g.key} style={g.cat ? { ['--cat' as string]: g.cat.color } : undefined}>
+              <h3 className={`group-title${g.cat ? ' by-cat' : ''}`}>
+                {g.cat ? <CatTile cat={g.cat} size={24} /> : <Glyph name={g.icon} size={16} />} {g.label}
+                {g.items.some((i) => i.habit.kind !== 'avoid') && (() => {
+                  const done = g.items.filter((i) => i.done && i.habit.kind !== 'avoid').length;
+                  const total = g.items.filter((i) => !i.skipped && i.habit.kind !== 'avoid').length;
+                  return (
+                    <span className="group-count" aria-label={`${done} dari ${total} selesai`}>
+                      {g.cat && <i className="mini-bar" aria-hidden="true"><b style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></i>}
+                      {done}/{total}
+                    </span>
+                  );
+                })()}
+              </h3>
+              <ul className="habit-list">
+                {g.items.map((i) => (
+                  <HabitRow key={i.habit.id} habit={i.habit} value={i.value} done={i.done} skipped={i.skipped} date={selected} locked={future} onEdit={onEdit} />
+                ))}
+              </ul>
+            </div>
+          ))}
           <div className="card garden-card narrow-only">
             <h3 className="card-title"><Glyph name="grow" size={18} /> Kebun kebiasaan</h3>
             <Garden />
@@ -172,5 +182,35 @@ function Header({ name, selected, todayKey }: { name: string; selected: string; 
         <h1 className="title">{greeting()}{name ? <>, <em>{name}</em></> : ''}</h1>
       </div>
     </header>
+  );
+}
+
+type DayItem = ReturnType<typeof dayItems>['items'][number];
+
+/** Kelompokkan baris Hari Ini menurut waktu (pagi/siang/malam) atau kategori. */
+function groups(by: GroupBy, items: DayItem[], cats: Category[]) {
+  if (by === 'category') {
+    const map = new Map<string, { key: string; label: string; icon: string; cat: Category | null; order: number; items: DayItem[] }>();
+    for (const i of items) {
+      const c = categoryOf(i.habit.category, cats);
+      const key = c ? catKey(c.name) : '';
+      if (!map.has(key)) map.set(key, { key: key || 'none', label: c?.name ?? 'Tanpa kategori', icon: 'tag', cat: c, order: c ? c.sortOrder : 1e9, items: [] });
+      map.get(key)!.items.push(i);
+    }
+    return [...map.values()].sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
+  }
+  return TIME_OF_DAY_ORDER.map((t) => ({ key: t, label: TIME_LABEL[t], icon: TIME_ICON[t], cat: null as Category | null, items: items.filter((i) => i.habit.timeOfDay === t) })).filter((g) => g.items.length);
+}
+
+function GroupToggle({ value, hasCats }: { value: GroupBy; hasCats: boolean }) {
+  if (!hasCats && value === 'time') return null;
+  return (
+    <div className="group-toggle" role="group" aria-label="Susun menurut">
+      <span className="muted small">Susun menurut</span>
+      <div className="segmented small">
+        <button className={value === 'time' ? 'on' : ''} aria-pressed={value === 'time'} onClick={() => actions.setSettings({ groupBy: 'time' })}><Glyph name="anytime" size={15} /> Waktu</button>
+        <button className={value === 'category' ? 'on' : ''} aria-pressed={value === 'category'} onClick={() => actions.setSettings({ groupBy: 'category' })}><Glyph name="tag" size={15} /> Kategori</button>
+      </div>
+    </div>
   );
 }
