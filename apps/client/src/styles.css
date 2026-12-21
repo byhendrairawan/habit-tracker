@@ -328,15 +328,13 @@ main { padding: max(20px, env(safe-area-inset-top)) 16px calc(var(--tabbar-h) + 
 .habit-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; background: none; border: 0; text-align: left; padding: 4px; border-radius: 14px; min-height: 50px; }
 .habit-text { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
 .habit-name { font-weight: 620; font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.habit-sub { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-feature-settings: 'tnum'; }
-.habit-sub .sep { width: 3px; height: 3px; border-radius: 50%; background: var(--faint); opacity: .6; }
-.habit-sub .rem { display: inline-flex; align-items: center; gap: 3px; }
-.mini-bar { width: 56px; height: 4px; border-radius: 4px; background: var(--ring-track); overflow: hidden; }
-.mini-bar i { display: block; height: 100%; background: var(--habit); border-radius: inherit; transition: width .35s var(--ease); }
+.habit-sub { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; font-feature-settings: 'tnum'; white-space: nowrap; }
+.habit-sub .lbl { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.habit-sub .rem { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; margin-left: auto; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; }
 .habit-actions { display: flex; align-items: center; gap: 4px; }
 .check-btn {
-  width: 46px; height: 46px; border-radius: 15px; border: 1.5px solid var(--border); background: var(--surface); display: grid; place-items: center;
-  color: transparent; transition: transform .12s var(--ease), background .25s, border-color .2s, box-shadow .25s; padding: 0;
+  width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--border); background: var(--surface); display: grid; place-items: center;
+  color: color-mix(in srgb, var(--faint) 45%, transparent); transition: transform .12s var(--ease), background .25s, border-color .2s, box-shadow .25s; padding: 0;
 }
 .check-btn:has(.ring) { border: 0; color: var(--habit); background: transparent; }
 .check-btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--habit) 60%, transparent); color: color-mix(in srgb, var(--habit) 45%, transparent); }

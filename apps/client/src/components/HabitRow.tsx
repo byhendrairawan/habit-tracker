@@ -111,11 +111,10 @@ export function HabitRow({ habit, value, done, skipped, date, locked, onEdit }: 
               <span className="skip-tag"><Glyph name="skip" size={13} /> Dilewati hari ini</span>
             ) : (
               <>
-                {multi && <span className="mini-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (value / habit.target) * 100)}%` }} /></span>}
-                {multi ? progressLabel(habit, value) : frequencyLabel(habit.frequency)}
+                <span className="lbl">{multi ? progressLabel(habit, value) : frequencyLabel(habit.frequency)}</span>
               </>
             )}
-            {habit.reminder && !skipped && <><i className="sep" aria-hidden="true" /><span className="rem"><Icon name="bell" size={12} /> {habit.reminder}</span></>}
+            {habit.reminder && !skipped && <span className="rem" title={`Pengingat ${habit.reminder}`}><Icon name="bell" size={12} /> {habit.reminder}</span>}
           </span>
         </span>
         <span className={`check-btn${done ? ' on' : ''}${skipped ? ' skip' : ''}`} aria-hidden="true">

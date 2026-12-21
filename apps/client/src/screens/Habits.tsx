@@ -111,7 +111,7 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
                   <HabitTile icon={h.icon} color={h.color} />
                   <span className="habit-text">
                     <span className="habit-name">{h.name}</span>
-                    <span className="habit-sub">{frequencyLabel(h.frequency)}<i className="sep" aria-hidden="true" />{TIME_LABEL[h.timeOfDay]}<i className="sep" aria-hidden="true" />{h.target} {h.unit}</span>
+                    <span className="habit-sub"><span className="lbl">{frequencyLabel(h.frequency)} · {TIME_LABEL[h.timeOfDay]} · {h.target} {h.unit}</span></span>
                   </span>
                 </button>
                 <span className="manage-stats" aria-label={`Streak ${st.current}, 30 hari ${pct(rate)}`}>
