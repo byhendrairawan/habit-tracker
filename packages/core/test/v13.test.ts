@@ -66,9 +66,11 @@ describe('kebiasaan dihindari', () => {
     const idx = indexCheckIns([ci('x', '2026-12-14', 1)]);
     expect(habitStreak(h, idx, T).current).toBe(5);
     expect(habitStreak(h, idx, T).best).toBe(5);
-    const d = dayItems([h], idx, T);
-    expect(d.done).toBe(1);
-    expect(dayScore([h], idx, '2026-12-14')).toEqual({ date: '2026-12-14', due: 1, done: 0 });
+    // Hari ini belum dihitung (baru lulus setelah harinya lewat), kemarin dihitung bersih.
+    expect(dayItems([h], idx, T, T)).toMatchObject({ done: 0, total: 0 });
+    expect(dayItems([h], idx, T, '2026-12-20')).toMatchObject({ done: 1, total: 1 });
+    expect(dayScore([h], idx, T, T)).toEqual({ date: T, due: 0, done: 0 });
+    expect(dayScore([h], idx, '2026-12-14', T)).toEqual({ date: '2026-12-14', due: 1, done: 0 });
   });
   it('tidak dihitung sebagai check-in', () => {
     const idx = indexCheckIns([ci('x', '2026-12-14', 1)]);

@@ -54,9 +54,9 @@ export function habitScheduleLabel(h: Habit) {
 }
 
 export function progressLabel(h: Habit, value: number) {
-  if (h.frequency.kind === 'weeklyTotal') return `${fmtNum(value)} / ${fmtNum(h.target)} ${h.unit} minggu ini`;
+  if (h.frequency.kind === 'weeklyTotal') return `${fmtNum(value)}/${fmtNum(h.target)} ${h.unit} minggu ini`;
   if (h.target === 1 && (h.unit === 'kali' || h.unit === '')) return value >= 1 ? 'Selesai' : 'Belum';
-  return `${fmtNum(value)} / ${fmtNum(h.target)} ${h.unit}`;
+  return `${fmtNum(value)}/${fmtNum(h.target)} ${h.unit}`;
 }
 
 export const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));

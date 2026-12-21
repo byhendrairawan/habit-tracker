@@ -145,7 +145,7 @@ export function HabitRow({ habit, value, done: dayDone, skipped, date, locked, o
   const skipsLeft = canSkip && !skipped ? MAX_SKIPS_PER_WEEK - skipsThisWeek(habit.id, date) : 0;
 
   return (
-    <li className={`habit-row${done ? ' is-done' : ''}${avoid ? ' is-avoid' : ''}${slips ? ' slipped' : ''}${flash ? ' flash' : ''}${skipped ? ' is-skipped' : ''}`} style={{ ['--habit' as string]: habit.color }}>
+    <li className={`habit-row${done && !avoid ? ' is-done' : ''}${avoid ? ' is-avoid' : ''}${slips ? ' slipped' : ''}${flash ? ' flash' : ''}${skipped ? ' is-skipped' : ''}`} style={{ ['--habit' as string]: habit.color }}>
       <button
         className="habit-main"
         onClick={onMain}

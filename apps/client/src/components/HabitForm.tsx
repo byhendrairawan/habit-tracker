@@ -4,6 +4,7 @@ import { toast } from '../lib/toast';
 import { DAY_SHORT, TIME_LABEL, WEEK_ORDER } from '../lib/format';
 import { type HabitInput, actions, getState } from '../lib/store';
 import { Glyph, HABIT_GLYPHS, HABIT_GLYPH_KEYS, HabitTile, habitGlyphKey } from './Glyph';
+import { Icon } from './Icon';
 import { Modal } from './Modal';
 
 export const ICONS = HABIT_GLYPH_KEYS;
@@ -208,7 +209,7 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
         {!avoid && (
         <fieldset className="field">
           <legend>Frekuensi</legend>
-          <div className="segmented">
+          <div className="segmented fill">
             {([['daily', 'Setiap hari'], ['weekdays', 'Hari tertentu'], ['week', 'Per minggu'], ['other', 'Lainnya']] as [FreqGroup, string][]).map(([g, l]) => (
               <button type="button" key={g} className={group === g ? 'on' : ''} aria-pressed={group === g} onClick={() => setGroup(g)}>{l}</button>
             ))}
@@ -286,7 +287,7 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
               {reminders.map((r, i) => (
                 <span className="reminder-item" key={i}>
                   <input type="time" aria-label={`Jam pengingat ${i + 1}`} value={r} onChange={(e) => setReminders((cur) => cur.map((x, j) => (j === i ? e.target.value : x)))} />
-                  <button type="button" className="icon-btn small" aria-label={`Hapus pengingat ${i + 1}`} onClick={() => setReminders((cur) => cur.filter((_, j) => j !== i))}>×</button>
+                  <button type="button" className="icon-btn small" aria-label={`Hapus pengingat ${i + 1}`} onClick={() => setReminders((cur) => cur.filter((_, j) => j !== i))}><Icon name="close" size={14} /></button>
                 </span>
               ))}
               {reminders.length < MAX_REMINDERS && (
@@ -307,10 +308,15 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
           </div>
           {canGoal && (
             <div className="goal-row">
-              <label className="inline">
-                <input type="checkbox" checked={goalOn} onChange={(e) => setGoalOn(e.target.checked)} /> Jadikan tantangan selama
+              <label className="goal-check">
+                <input type="checkbox" checked={goalOn} onChange={(e) => setGoalOn(e.target.checked)} />
+                <span>Jadikan tantangan</span>
               </label>
-              <input type="number" min={1} max={366} value={goalDays} disabled={!goalOn} aria-label="Lama tantangan (hari)" onChange={(e) => setGoalDays(Math.max(1, Math.min(366, Number(e.target.value) || 1)))} /> hari
+              {goalOn && (
+                <span className="goal-days">
+                  selama <input type="number" min={1} max={366} value={goalDays} aria-label="Lama tantangan (hari)" onChange={(e) => setGoalDays(Math.max(1, Math.min(366, Number(e.target.value) || 1)))} /> hari
+                </span>
+              )}
             </div>
           )}
         </details>

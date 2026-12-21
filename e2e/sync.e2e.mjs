@@ -45,7 +45,7 @@ try {
   // 1. HP: buat kebiasaan secara offline-first (sebelum login)
   await clickText(phone.page, 'button', 'Meditasi');
   await phone.page.click('button[aria-label="Tambah 1 menit untuk Meditasi"]');
-  await waitText(phone.page, '1 / 10 menit');
+  await waitText(phone.page, '1/10 menit');
   log('HP: kebiasaan dibuat & dicatat tanpa akun (offline-first)');
 
   // 2. HP daftar akun -> data lokal ikut terunggah
@@ -56,7 +56,7 @@ try {
   // 3. Komputer login -> menerima data dari HP
   await auth(desktop.page, 'login');
   await desktop.page.goto(BASE + '#hari-ini', { waitUntil: 'networkidle0' });
-  await waitText(desktop.page, '1 / 10 menit');
+  await waitText(desktop.page, '1/10 menit');
   log('Komputer: data dari HP muncul setelah login');
 
   // 4. Komputer menyelesaikan target dengan keyboard -> HP menerima
@@ -77,7 +77,7 @@ try {
   // 5. HP offline: tetap bisa mencatat; saat online kembali, otomatis terkirim
   await phone.page.setOfflineMode(true);
   await phone.page.click('button[aria-label="Tambah 1 menit untuk Meditasi"]');
-  await waitText(phone.page, '2 / 10 menit');
+  await waitText(phone.page, '2/10 menit');
   await phone.page.goto(BASE + '#pengaturan').catch(() => undefined);
   await phone.page.evaluate(() => (location.hash = '#pengaturan'));
   await waitText(phone.page, 'menunggu');
@@ -87,7 +87,7 @@ try {
   await waitText(phone.page, 'Tersinkron');
   await syncButton(desktop.page);
   await desktop.page.goto(BASE + '#hari-ini', { waitUntil: 'networkidle0' });
-  await waitText(desktop.page, '2 / 10 menit');
+  await waitText(desktop.page, '2/10 menit');
   log('HP online lagi: antrean terkirim otomatis, komputer menerima');
 
   // 6. Konflik: edit nama di dua perangkat, yang terakhir menang

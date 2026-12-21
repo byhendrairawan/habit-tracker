@@ -13,6 +13,9 @@ import { actions, setState, useStore } from '../lib/store';
 import { InsightList } from './Progress';
 import { DEMO, loadDemo } from '../lib/demo';
 
+/** Baris yang boleh dilipat saat hari sempurna: bukan "hindari" dan bukan target total mingguan (masih bisa ditambah). */
+const foldable = (h: Habit) => h.kind !== 'avoid' && h.frequency.kind !== 'weeklyTotal';
+
 export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit) => void }) {
   const { habits, idx } = useData();
   const todayKey = useToday();
@@ -83,23 +86,24 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
             </div>
           </section>
           {!future && <div className="narrow-only"><InsightList compact strip /></div>}
-          {day.total === 0 && <p className="muted center pad">Tidak ada kebiasaan terjadwal pada tanggal ini.</p>}
+          {day.items.length === 0 && <p className="muted center pad">Tidak ada kebiasaan terjadwal pada tanggal ini.</p>}
           {collapse && (
             <button className="done-fold" onClick={() => setShowDone(true)}>
-              <Icon name="check" size={16} /> {day.done} kebiasaan selesai · tampilkan
+              <Icon name="check" size={16} /> {day.items.filter((i) => foldable(i.habit)).length} kebiasaan selesai · tampilkan
             </button>
           )}
           {perfect && showDone && (
             <button className="done-fold" onClick={() => setShowDone(false)}>Sembunyikan yang selesai</button>
           )}
-          {!collapse && TIME_OF_DAY_ORDER.map((t) => {
-            const items = day.items.filter((i) => i.habit.timeOfDay === t);
+          {TIME_OF_DAY_ORDER.map((t) => {
+            // Saat hari sempurna dilipat, kebiasaan "hindari" tetap tampil agar kejadian masih bisa dicatat.
+            const items = day.items.filter((i) => i.habit.timeOfDay === t && (!collapse || !foldable(i.habit)));
             if (!items.length) return null;
             return (
               <div className="group" key={t}>
                 <h3 className="group-title">
                   <Glyph name={TIME_ICON[t]} size={16} /> {TIME_LABEL[t]}
-                  <span className="group-count">{items.filter((i) => i.done).length}/{items.filter((i) => !i.skipped).length}</span>
+                  {items.some((i) => i.habit.kind !== 'avoid') && <span className="group-count">{items.filter((i) => i.done && i.habit.kind !== 'avoid').length}/{items.filter((i) => !i.skipped && i.habit.kind !== 'avoid').length}</span>}
                 </h3>
                 <ul className="habit-list">
                   {items.map((i) => (

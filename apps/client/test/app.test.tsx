@@ -23,7 +23,7 @@ describe('UI', () => {
     // Meditasi target 10 menit: tombol menambah 1 menit per ketuk
     const add = screen.getByRole('button', { name: /Tambah 1 menit untuk Meditasi/ });
     fireEvent.click(add);
-    expect(screen.getByText(/1 \/ 10 menit/)).toBeTruthy();
+    expect(screen.getByText(/1\/10 menit/)).toBeTruthy();
   });
 
   it('tombol N membuka formulir, Esc menutup, validasi nama', () => {

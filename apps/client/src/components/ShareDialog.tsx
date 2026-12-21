@@ -17,20 +17,24 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
   const [blob, setBlob] = useState<Blob | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Gambar baru dibuat setiap data/rentang berubah. URL lama baru dicabut
+  // setelah penggantinya siap (atau saat dialog ditutup), supaya pratinjau
+  // tidak sempat menampilkan gambar rusak.
   useEffect(() => {
     let alive = true;
-    let made: string | null = null;
     void drawRecap(buildRecap(habits, idx, t, range, name)).then(canvasBlob).then((b) => {
       if (!alive) return;
-      made = URL.createObjectURL(b);
       setBlob(b);
-      setUrl(made);
+      setUrl(URL.createObjectURL(b));
     }).catch(() => undefined);
     return () => {
       alive = false;
-      if (made) URL.revokeObjectURL(made);
     };
   }, [habits, idx, t, range, name]);
+
+  useEffect(() => () => {
+    if (url) URL.revokeObjectURL(url);
+  }, [url]);
 
   const share = async () => {
     if (!blob) return;

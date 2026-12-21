@@ -637,8 +637,14 @@ details.more .row-2 + .row-2 { margin-top: 12px; }
 .chip.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-strong); font-weight: 650; }
 .reminder-list { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .reminder-item { display: inline-flex; align-items: center; gap: 2px; padding: 2px 2px 2px 0; }
-.goal-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
-.goal-row input[type='number'] { width: 76px; }
+.goal-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; min-height: 44px; }
+.goal-check { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.goal-check input { width: 18px; height: 18px; accent-color: var(--primary); }
+.goal-days { display: inline-flex; align-items: center; gap: 8px; }
+.goal-days input { width: 76px; }
+.segmented.fill { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; }
+.segmented.fill button { padding: 7px 6px; }
+@media (max-width: 420px) { .segmented.fill { grid-template-columns: repeat(2, 1fr); } }
 .note-tag { display: inline-flex; align-items: center; color: var(--accent); flex-shrink: 0; font-size: 15px; }
 .check-btn.clean { color: var(--habit); border-color: color-mix(in srgb, var(--habit) 35%, var(--border)); background: color-mix(in srgb, var(--habit) 8%, var(--surface)); }
 .check-btn.slip { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
@@ -677,3 +683,12 @@ textarea { width: 100%; resize: vertical; min-height: 90px; padding: 10px 12px; 
 .head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .share-preview { display: grid; place-items: center; min-height: 240px; background: var(--surface-2); border-radius: var(--radius-sm); padding: 10px; }
 .share-preview img { width: 100%; max-width: 360px; border-radius: 14px; box-shadow: var(--shadow); }
+main:focus-visible { outline: none; }
+.month-row { position: relative; }
+.days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.day-ring svg { width: 100%; height: 100%; }
+@media (max-width: 400px) {
+  .date-strip .icon-btn { width: 28px; }
+  .day-ring { width: 34px; height: 34px; }
+  .days { gap: 2px; }
+}

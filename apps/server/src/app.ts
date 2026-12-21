@@ -27,7 +27,7 @@ export interface ReleaseInfo {
 }
 
 /** Harus sama dengan versi di package.json (dicek oleh tes). */
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}$/;
 
 declare module 'fastify' {
@@ -46,7 +46,7 @@ export async function buildApp(opts: AppOptions) {
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        imgSrc: ["'self'", 'data:'],
+        imgSrc: ["'self'", 'data:', 'blob:'],
         styleSrc: ["'self'", "'unsafe-inline'"],
         connectSrc: ["'self'"],
         manifestSrc: ["'self'"],
