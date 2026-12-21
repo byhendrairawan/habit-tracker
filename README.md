@@ -49,7 +49,7 @@ docker compose up -d    # server + web (set JWT_SECRET)
 ```
 
 Atau dorong tag `vX.Y.Z` ke GitHub: workflow **Release** membangun semua paket dan melampirkannya ke GitHub Release.
-Atur variabel repo `DEFAULT_SERVER_URL` agar aplikasi Android/desktop langsung mengarah ke server Anda, dan secret
+Aplikasi Android/desktop hasil rilis langsung mengarah ke server online `https://habit-tracker-sync.vercel.app` (ganti lewat variabel repo `DEFAULT_SERVER_URL`), dan secret
 `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` untuk APK/AAB bertanda tangan.
 
 ## Konfigurasi server
