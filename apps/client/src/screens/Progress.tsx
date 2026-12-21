@@ -1,4 +1,4 @@
-import { type Insight, addDays, completionRate, habitStreak, insights, perfectDayStreak, series, totalCheckIns } from '@habit/core';
+import { type Insight, activeDayStreak, addDays, bestActiveDayStreak, completionRate, habitStreak, insights, series, totalCheckIns } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { Heatmap, TrendLine, WeekBars } from '../components/Charts';
 import { Glyph, HabitTile } from '../components/Glyph';
@@ -50,10 +50,10 @@ export function Progress() {
   const s = useMemo(() => {
     const rate = completionRate(active, idx, addDays(t, -(range - 1)), t);
     const streaks = active.map((h) => ({ h, s: habitStreak(h, idx, t) }));
-    const best = streaks.reduce((m, x) => Math.max(m, x.s.unit === 'days' ? x.s.best : 0), 0);
     return {
-      rate, best, streaks,
-      perfect: perfectDayStreak(active, idx, t),
+      rate, streaks,
+      activeDays: activeDayStreak(active, idx, t),
+      bestActiveDays: bestActiveDayStreak(active, idx, t),
       total: totalCheckIns(habits, idx),
       week: series(active, idx, addDays(t, -6), t),
       trend: series(active, idx, addDays(t, -(range - 1)), t),
@@ -74,8 +74,8 @@ export function Progress() {
       </header>
       <div className="stats-grid">
         <Stat icon="target" value={pct(s.rate)} label={`Penyelesaian ${range} hari`} />
-        <Stat icon="flame" value={`${s.perfect}`} label="Streak hari sempurna" />
-        <Stat icon="trophy" value={`${s.best}`} label="Streak terbaik (hari)" />
+        <Stat icon="flame" value={`${s.activeDays}`} label="Hari aktif beruntun" hint="Hari berturut-turut dengan minimal 75% kebiasaan selesai" />
+        <Stat icon="trophy" value={`${s.bestActiveDays}`} label="Rekor hari aktif" hint="Rekor hari aktif beruntun terpanjang" />
         <Stat icon="check" value={`${s.total}`} label="Total check-in" />
       </div>
       <div className="charts-grid">
@@ -115,9 +115,9 @@ export function Progress() {
   );
 }
 
-function Stat({ icon, value, label }: { icon: string; value: string; label: string }) {
+function Stat({ icon, value, label, hint }: { icon: string; value: string; label: string; hint?: string }) {
   return (
-    <div className="card stat">
+    <div className="card stat" title={hint}>
       <span className={`stat-icon${icon === 'flame' || icon === 'trophy' ? ' gold' : ''}`}><Glyph name={icon} size={20} /></span>
       <strong className="stat-value num">{value}</strong>
       <span className="muted small">{label}</span>

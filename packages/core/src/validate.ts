@@ -42,7 +42,7 @@ export function validateCheckIn(c: unknown): string | null {
   if (!isStr(o.habitId, 64) || o.habitId.length < 1) return 'habitId';
   if (!isStr(o.date, 10) || !isValidKey(o.date)) return 'date';
   if (o.id !== `${o.habitId}:${o.date}`) return 'id';
-  if (!isNum(o.value) || o.value < 0 || o.value > 1_000_000) return 'value';
+  if (!isNum(o.value) || (o.value < 0 && o.value !== -1) || o.value > 1_000_000) return 'value';
   if (!isNum(o.updatedAt) || typeof o.deleted !== 'boolean') return 'meta';
   return null;
 }

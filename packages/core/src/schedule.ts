@@ -25,6 +25,21 @@ export function valueOn(idx: CheckInIndex, habitId: string, date: DateKey): numb
   return idx.get(habitId)?.get(date)?.value ?? 0;
 }
 
+/**
+ * Nilai khusus check-in untuk menandai kebiasaan "dilewati" pada suatu hari
+ * (sakit, bepergian). Hari yang dilewati tidak dihitung terjadwal dan tidak memutus streak.
+ */
+export const SKIP_VALUE = -1;
+
+export function isSkippedOn(idx: CheckInIndex, habitId: string, date: DateKey): boolean {
+  return idx.get(habitId)?.get(date)?.value === SKIP_VALUE;
+}
+
+/** Hari ini dihitung sebagai jadwal: terjadwal dan tidak dilewati. */
+export function countsOn(h: Habit, idx: CheckInIndex, date: DateKey): boolean {
+  return isScheduled(h, date) && !isSkippedOn(idx, h.id, date);
+}
+
 export function isDoneOn(h: Habit, idx: CheckInIndex, date: DateKey): boolean {
   return valueOn(idx, h.id, date) >= h.target;
 }

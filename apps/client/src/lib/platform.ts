@@ -137,7 +137,7 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
         const k = today();
         const idx = indexCheckIns(Object.values(s.checkins));
         const c = s.checkins[checkInId(h.id, k)];
-        const done = !!cur && !!c && !c.deleted && c.value >= cur.target;
+        const done = !!cur && !!c && !c.deleted && (c.value >= cur.target || c.value < 0); // selesai atau dilewati
         if (cur && !cur.deleted && isDueOn(cur, idx, k) && !done) void notifyNow(cur.name, reminderBody(cur));
       },
     };
@@ -185,5 +185,22 @@ export function celebrate(habitId: string, date: string) {
   if (sc.due > 0 && sc.done === sc.due && !celebrated.has(`perfect:${date}`)) {
     celebrated.add(`perfect:${date}`);
     toast({ title: 'Hari sempurna', body: `Semua ${sc.due} kebiasaan hari ini selesai.`, icon: 'trophy', tone: 'gold' });
+  }
+}
+
+/** Getar singkat saat mencentang (Android native via Capacitor; web via Vibration API bila ada). */
+export function haptic(kind: 'light' | 'success' = 'light') {
+  try {
+    if (isNative()) {
+      void import('@capacitor/haptics')
+        .then(({ Haptics, ImpactStyle, NotificationType }) =>
+          kind === 'success' ? Haptics.notification({ type: NotificationType.Success }) : Haptics.impact({ style: ImpactStyle.Light }),
+        )
+        .catch(() => undefined);
+      return;
+    }
+    if (isTouch() && typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(kind === 'success' ? [12, 40, 18] : 10);
+  } catch {
+    /* tidak didukung: abaikan */
   }
 }
