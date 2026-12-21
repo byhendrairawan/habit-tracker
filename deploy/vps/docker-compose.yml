@@ -1,0 +1,31 @@
+# VPS: server + HTTPS otomatis (Let's Encrypt) lewat Caddy.
+# Pakai: cp .env.example .env, isi DOMAIN dan JWT_SECRET, lalu: docker compose up -d --build
+services:
+  habit:
+    build: ../..
+    restart: unless-stopped
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Isi JWT_SECRET minimal 32 karakter}
+    volumes:
+      - habit-data:/data
+    expose:
+      - "8787"
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Isi DOMAIN, mis. habit.contoh.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - habit
+volumes:
+  habit-data:
+  caddy-data:
+  caddy-config:

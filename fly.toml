@@ -1,0 +1,35 @@
+# Fly.io: server sinkronisasi + web, database SQLite di volume persisten.
+# Pakai dari folder repo: fly deploy (lihat docs/DEPLOY.md). Ganti nama app bila sudah dipakai.
+app = "habit-tracker-sync"
+primary_region = "sin"            # Singapura, terdekat dari Indonesia
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "8787"
+  DB_PATH = "/data/habits.db"
+  STATIC_DIR = "/app/web"
+
+[[mounts]]
+  source = "habit_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8787
+  force_https = true
+  auto_stop_machines = "stop"     # mesin tidur saat sepi (hemat biaya), bangun otomatis saat ada permintaan
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+    method = "GET"
+    path = "/api/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
