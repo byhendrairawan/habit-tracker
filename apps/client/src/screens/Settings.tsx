@@ -131,6 +131,9 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
             <input type="time" aria-label="Jam ringkasan" value={settings.summaryTime} disabled={!settings.dailySummary} onChange={(e) => e.target.value && actions.setSettings({ summaryTime: e.target.value })} />
             <input type="checkbox" className="toggle" aria-label="Ringkasan harian" checked={settings.dailySummary} onChange={(e) => void setNotif({ dailySummary: e.target.checked }, e.target.checked)} />
           </Row>
+          <Row title="Suara centang" sub="Bunyi lembut saat mencentang kebiasaan">
+            <input type="checkbox" className="toggle" aria-label="Suara centang" checked={settings.sound} onChange={(e) => actions.setSettings({ sound: e.target.checked })} />
+          </Row>
           <Row title="Rayakan capaian" sub="Streak 3, 7, 30, 100 hari dan hari sempurna">
             <input type="checkbox" className="toggle" aria-label="Rayakan capaian" checked={settings.milestones} onChange={(e) => actions.setSettings({ milestones: e.target.checked })} />
           </Row>

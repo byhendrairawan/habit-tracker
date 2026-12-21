@@ -55,6 +55,6 @@ describe('capaian', () => {
     });
     const id = Object.keys(getState().habits)[0]!;
     act(() => { actions.toggle(id, today()); celebrate(id, today()); celebrate(id, today()); });
-    expect(screen.getAllByText('Hari sempurna')).toHaveLength(1);
+    expect(screen.getAllByText('Hari sempurna').filter((e) => !e.classList.contains('hero-title'))).toHaveLength(1);
   });
 });

@@ -23,6 +23,8 @@ export interface Settings {
   milestones: boolean;
   /** Periksa versi baru otomatis. */
   updateCheck: boolean;
+  /** Bunyi "tik" lembut saat mencentang. */
+  sound: boolean;
 }
 
 export interface State {
@@ -51,7 +53,7 @@ function initial(): State {
     dirtyCheckins: [],
     cursor: 0,
     auth: null,
-    settings: { name: '', theme: 'system', reminders: false, server: DEFAULT_SERVER, dailySummary: false, summaryTime: '20:00', milestones: true, updateCheck: true },
+    settings: { name: '', theme: 'system', reminders: false, server: DEFAULT_SERVER, dailySummary: false, summaryTime: '20:00', milestones: true, updateCheck: true, sound: false },
     sync: { status: 'idle', lastSyncAt: null, error: null },
     selectedDate: today(),
   };

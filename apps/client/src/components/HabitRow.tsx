@@ -1,5 +1,5 @@
 import { type Habit, SKIP_VALUE, addDays, checkInId, weekStart } from '@habit/core';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { frequencyLabel, progressLabel } from '../lib/format';
 import { celebrate, haptic } from '../lib/platform';
 import { actions, getState } from '../lib/store';
@@ -40,6 +40,18 @@ export function HabitRow({ habit, value, done, skipped, date, locked, onEdit }: 
   const [askValue, setAskValue] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressed = useRef(false);
+  // Animasi hanya saat status berubah menjadi selesai, bukan saat daftar pertama kali tampil.
+  const [flash, setFlash] = useState(false);
+  const prevDone = useRef(done);
+  useEffect(() => {
+    if (done && !prevDone.current) {
+      setFlash(true);
+      const t = setTimeout(() => setFlash(false), 700);
+      prevDone.current = done;
+      return () => clearTimeout(t);
+    }
+    prevDone.current = done;
+  }, [done]);
 
   const complete = () => {
     commit(habit, date, habit.target, `${habit.name} selesai`);
@@ -89,7 +101,7 @@ export function HabitRow({ habit, value, done, skipped, date, locked, onEdit }: 
   const skipsLeft = canSkip && !skipped ? MAX_SKIPS_PER_WEEK - skipsThisWeek(habit.id, date) : 0;
 
   return (
-    <li className={`habit-row${done ? ' is-done' : ''}${skipped ? ' is-skipped' : ''}`} style={{ ['--habit' as string]: habit.color }}>
+    <li className={`habit-row${done ? ' is-done' : ''}${flash ? ' flash' : ''}${skipped ? ' is-skipped' : ''}`} style={{ ['--habit' as string]: habit.color }}>
       <button
         className="habit-main"
         onClick={onMain}

@@ -188,8 +188,36 @@ export function celebrate(habitId: string, date: string) {
   }
 }
 
+let audio: AudioContext | null = null;
+/** Bunyi "tik" lembut (dua nada pendek untuk selesai) lewat Web Audio; tanpa file suara. */
+export function tick(kind: 'light' | 'success' = 'light') {
+  try {
+    if (!getState().settings.sound) return;
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    audio ??= new Ctx();
+    const notes = kind === 'success' ? [880, 1320] : [660];
+    notes.forEach((f, i) => {
+      const t = audio!.currentTime + i * 0.07;
+      const o = audio!.createOscillator();
+      const g = audio!.createGain();
+      o.type = 'sine';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.12, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+      o.connect(g).connect(audio!.destination);
+      o.start(t);
+      o.stop(t + 0.13);
+    });
+  } catch {
+    /* audio tidak tersedia: abaikan */
+  }
+}
+
 /** Getar singkat saat mencentang (Android native via Capacitor; web via Vibration API bila ada). */
 export function haptic(kind: 'light' | 'success' = 'light') {
+  tick(kind);
   try {
     if (isNative()) {
       void import('@capacitor/haptics')

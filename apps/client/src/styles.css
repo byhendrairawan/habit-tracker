@@ -356,8 +356,8 @@ main { padding: max(20px, env(safe-area-inset-top)) 16px calc(var(--tabbar-h) + 
   background: linear-gradient(150deg, color-mix(in srgb, var(--habit) 80%, #fff), var(--habit) 50%, color-mix(in srgb, var(--habit) 78%, #000));
   box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--habit) 80%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.3);
 }
-.check-btn.on path { stroke-dasharray: 24; animation: draw .35s var(--ease) both; }
-.check-btn.on { animation: pop .35s var(--ease); }
+.habit-row.flash .check-btn.on path { stroke-dasharray: 24; animation: draw .35s var(--ease) both; }
+.habit-row.flash .check-btn.on { animation: pop .35s var(--ease); }
 
 .empty { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 36px 22px 30px; }
 .empty h2 { font-family: var(--display); font-weight: 400; font-size: 30px; letter-spacing: -0.01em; }
@@ -620,3 +620,12 @@ details.more .row-2 + .row-2 { margin-top: 12px; }
   border: 1px dashed var(--border); background: transparent; color: var(--muted); font-weight: 600; margin-bottom: 12px;
 }
 .done-fold:hover { background: var(--surface); color: var(--text); }
+
+/* ---------- Animasi centang ---------- */
+.habit-row.flash .tile { animation: tile-pop .45s var(--ease); }
+@keyframes tile-pop { 30% { transform: scale(.88) rotate(-4deg); } 65% { transform: scale(1.06); } }
+.habit-row.flash .check-btn.on::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--habit); opacity: 0; animation: ripple .6s var(--ease);
+}
+.check-btn { position: relative; }
+@keyframes ripple { 0% { transform: scale(.8); opacity: .6; } 100% { transform: scale(1.35); opacity: 0; } }
