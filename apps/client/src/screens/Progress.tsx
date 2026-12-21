@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react';
 import { Heatmap, TrendLine, WeekBars } from '../components/Charts';
 import { Glyph, HabitTile } from '../components/Glyph';
 import { DAY_LONG, pct } from '../lib/format';
+import { ShareDialog } from '../components/ShareDialog';
+import { Icon } from '../components/Icon';
 import { useData, useToday } from '../lib/hooks';
 
 function insightText(i: Insight): { icon: string; tone: string; title: string; body: string } {
@@ -47,6 +49,7 @@ export function Progress() {
   const t = useToday();
   const [range, setRange] = useState<30 | 90>(30);
   const [cat, setCat] = useState('');
+  const [sharing, setSharing] = useState(false);
   const cats = useMemo(() => [...new Set(habits.filter((h) => !h.archived).map((h) => h.category).filter((c): c is string => !!c))].sort(), [habits]);
   const activeCat = cats.includes(cat) ? cat : '';
   const active = useMemo(() => habits.filter((h) => !h.archived && (!activeCat || h.category === activeCat)), [habits, activeCat]);
@@ -81,8 +84,11 @@ export function Progress() {
           <p className="eyebrow">Statistik</p>
           <h1 className="title">Progres</h1>
         </div>
+        <div className="head-actions">
+        <button className="btn ghost" onClick={() => setSharing(true)} disabled={!habits.length}><Icon name="share" size={16} /> Bagikan</button>
         <div className="segmented small" role="group" aria-label="Rentang">
           {([30, 90] as const).map((r) => <button key={r} className={range === r ? 'on' : ''} aria-pressed={range === r} onClick={() => setRange(r)}>{r} hari</button>)}
+        </div>
         </div>
       </header>
       {cats.length > 0 && (
@@ -156,6 +162,7 @@ export function Progress() {
           </ul>
         </div>
       </div>
+      {sharing && <ShareDialog onClose={() => setSharing(false)} />}
     </section>
   );
 }

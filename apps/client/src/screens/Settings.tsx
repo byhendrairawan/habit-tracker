@@ -1,11 +1,12 @@
-import { type CheckIn, type Habit, validateCheckIn, validateHabit } from '@habit/core';
+import { type CheckIn, type Habit, SKIP_VALUE, today, validateCheckIn, validateHabit } from '@habit/core';
+import { saveFile, toCsv } from '../lib/files';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Logo } from '../components/Art';
 import { Glyph } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { ApiError, api } from '../lib/api';
-import { notificationPermission, notifyNow, platformName, requestNotificationPermission } from '../lib/platform';
+import { desktopBridge, notificationPermission, notifyNow, platformName, requestNotificationPermission } from '../lib/platform';
 import { type Settings as SettingsT, type Theme, actions, getState, useStore } from '../lib/store';
 import { signOut, signedIn, syncNow } from '../lib/sync';
 import { DEMO } from '../lib/demo';
@@ -44,6 +45,9 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { void notificationPermission().then(setPerm).catch(() => setPerm('unsupported')); }, []);
+  const desk = desktopBridge();
+  const [autostart, setAutostart] = useState<boolean | null>(null);
+  useEffect(() => { void desk?.getAutostart?.().then(setAutostart).catch(() => undefined); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Nyalakan setelan notifikasi; minta izin dulu bila perlu. */
   const setNotif = async (patch: Partial<SettingsT>, on: boolean) => {
@@ -63,14 +67,35 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
     await notifyNow('Notifikasi aktif', 'Pengingat kebiasaan akan muncul seperti ini.');
   };
 
-  const exportData = () => {
+  const stamp = () => today();
+  const exportData = async () => {
     const s = getState();
     const blob = new Blob([JSON.stringify({ app: 'habit-tracker', version: 1, exportedAt: new Date().toISOString(), habits: Object.values(s.habits), checkins: Object.values(s.checkins) }, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `habit-tracker-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    try {
+      await saveFile(`habit-tracker-${stamp()}.json`, blob, { title: 'Cadangan Habit Tracker' });
+    } catch {
+      setMsg('Ekspor gagal. Coba lagi.');
+    }
+  };
+
+  /** CSV: satu baris per kebiasaan per tanggal yang punya catatan, untuk Excel/Sheets. */
+  const exportCsv = async () => {
+    const s = getState();
+    const habits = Object.values(s.habits).filter((h) => !h.deleted);
+    const byId = new Map(habits.map((h) => [h.id, h]));
+    const rows: unknown[][] = [['tanggal', 'kebiasaan', 'kategori', 'jenis', 'nilai', 'target', 'satuan', 'status', 'suasana_hati', 'catatan']];
+    const list = Object.values(s.checkins).filter((c) => !c.deleted && byId.has(c.habitId)).sort((a, b) => (a.date === b.date ? a.habitId.localeCompare(b.habitId) : a.date < b.date ? -1 : 1));
+    for (const c of list) {
+      const h = byId.get(c.habitId)!;
+      const avoid = h.kind === 'avoid';
+      const status = c.value === SKIP_VALUE ? 'dilewati' : avoid ? (c.value > 0 ? 'terjadi' : 'bersih') : c.value >= h.target ? 'selesai' : c.value > 0 ? 'sebagian' : '';
+      rows.push([c.date, h.name, h.category ?? '', avoid ? 'dihindari' : 'dibangun', c.value === SKIP_VALUE ? '' : c.value, avoid ? '' : h.target, h.unit, status, c.mood ?? '', c.note ?? '']);
+    }
+    try {
+      await saveFile(`habit-tracker-${stamp()}.csv`, new Blob([toCsv(rows)], { type: 'text/csv' }), { title: 'Data Habit Tracker (CSV)' });
+    } catch {
+      setMsg('Ekspor gagal. Coba lagi.');
+    }
   };
 
   const importData = async (file: File) => {
@@ -131,6 +156,11 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
             <input type="time" aria-label="Jam ringkasan" value={settings.summaryTime} disabled={!settings.dailySummary} onChange={(e) => e.target.value && actions.setSettings({ summaryTime: e.target.value })} />
             <input type="checkbox" className="toggle" aria-label="Ringkasan harian" checked={settings.dailySummary} onChange={(e) => void setNotif({ dailySummary: e.target.checked }, e.target.checked)} />
           </Row>
+          {desk?.setAutostart && (
+            <Row title="Jalankan saat komputer menyala" sub="Tetap di system tray agar pengingat muncul walau jendela ditutup">
+              <input type="checkbox" className="toggle" aria-label="Jalankan saat komputer menyala" checked={!!autostart} onChange={(e) => { desk.setAutostart!(e.target.checked); setAutostart(e.target.checked); }} />
+            </Row>
+          )}
           <Row title="Suara centang" sub="Bunyi lembut saat mencentang kebiasaan">
             <input type="checkbox" className="toggle" aria-label="Suara centang" checked={settings.sound} onChange={(e) => actions.setSettings({ sound: e.target.checked })} />
           </Row>
@@ -170,9 +200,10 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
 
         <div className="card">
           <CardHead icon="database" title="Data" sub="Tersimpan di perangkat, bisa dipakai tanpa internet" />
-          <p className="muted small">Cadangkan atau pindahkan data lewat file JSON.</p>
+          <p className="muted small">Cadangkan atau pindahkan data lewat file JSON. CSV bisa dibuka di Excel atau Google Sheets.</p>
           <div className="btn-row">
-            <button className="btn ghost" onClick={exportData}><Icon name="download" size={16} /> Ekspor JSON</button>
+            <button className="btn ghost" onClick={() => void exportData()}><Icon name="download" size={16} /> Ekspor JSON</button>
+            <button className="btn ghost" onClick={() => void exportCsv()}><Icon name="download" size={16} /> Ekspor CSV</button>
             <button className="btn ghost" onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} /> Impor JSON</button>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importData(f); e.target.value = ''; }} />
           </div>

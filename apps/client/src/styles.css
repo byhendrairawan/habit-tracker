@@ -674,3 +674,6 @@ textarea { width: 100%; resize: vertical; min-height: 90px; padding: 10px 12px; 
 .badge-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--surface); color: var(--faint); box-shadow: var(--shadow-sm); }
 .badges li.earned .badge-ic { color: var(--accent); }
 .badges strong { font-size: 14px; }
+.head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.share-preview { display: grid; place-items: center; min-height: 240px; background: var(--surface-2); border-radius: var(--radius-sm); padding: 10px; }
+.share-preview img { width: 100%; max-width: 360px; border-radius: 14px; box-shadow: var(--shadow); }
