@@ -19,6 +19,9 @@ async function device(viewport) {
   page.on('console', (m) => m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text()) && errors.push(m.text()));
   await page.setViewport(viewport);
   await page.goto(BASE, { waitUntil: 'networkidle0' });
+  // Perangkat baru menampilkan sambutan (v1.5); lewati agar langsung ke layar Hari Ini.
+  const skip = await page.$('.onboard-skip');
+  if (skip) await skip.click();
   return { page, ctx, errors };
 }
 const xp = (sel, text) => `::-p-xpath(//${sel}[contains(normalize-space(.), "${text}")])`;
@@ -27,6 +30,7 @@ const waitText = (page, text, timeout = 15_000) => page.waitForFunction((t) => d
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function auth(page, mode) {
   await page.goto(BASE + '#pengaturan', { waitUntil: 'networkidle0' });
+  await page.waitForSelector('input[type=email]', { timeout: 10_000 }); // layar Pengaturan dimuat saat dibuka
   if (mode === 'register') await clickText(page, 'button', 'Daftar');
   await page.type('input[type=email]', email);
   await page.type('input[type=password]', password);
@@ -58,7 +62,7 @@ try {
   await newHabit(p, 'Tidak merokok', async () => {
     await clickText(p, 'button', 'Hindari kebiasaan');
     await clickText(p, 'summary', 'Opsi lain');
-    await p.type('input[list="categories"]', 'Kesehatan');
+    await clickText(p, 'form[@id="habit-form"]//button', 'Kesehatan');
   });
   await waitText(p, 'Bersih hari ini');
   await p.click('button[aria-label="Catat kejadian Tidak merokok"]');
@@ -81,7 +85,7 @@ try {
     };
     await replace('input[inputmode="decimal"]', '150');
     await replace('input[list="units"]', 'menit');
-    await p.type('input[list="categories"]', 'Kebugaran');
+    await clickText(p, 'form[@id="habit-form"]//button', 'Kebugaran');
   });
   await waitText(p, '0/150 menit minggu ini');
   await p.click('button[aria-label="Tambah 5 menit untuk Olahraga mingguan"]');

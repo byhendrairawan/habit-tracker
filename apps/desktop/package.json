@@ -29,6 +29,8 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "tray/*.png",
+      "build/icon.png",
       "web/**/*",
       "!web/**/*.map"
     ],

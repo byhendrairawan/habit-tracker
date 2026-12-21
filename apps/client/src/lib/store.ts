@@ -1,9 +1,22 @@
-import { type CheckIn, type Habit, SKIP_VALUE, checkInId, mergeInto, shouldReplace, today } from '@habit/core';
+import { type BackupData, type Category, type CheckIn, DEFAULT_CATEGORIES, type Habit, type PrefsDoc, SKIP_VALUE, catKey, checkInId, isAvoid, mergeInto, planRestore, shouldReplace, today } from '@habit/core';
 import { useSyncExternalStore } from 'react';
 
 export type Theme = 'system' | 'light' | 'dark';
 export type Accent = 'evergreen' | 'terracotta' | 'ocean' | 'lavender' | 'mono';
 export type SyncStatus = 'idle' | 'syncing' | 'ok' | 'error' | 'offline';
+export type GroupBy = 'time' | 'category';
+export type FontStyle = 'klasik' | 'modern' | 'mudah';
+export type TextSize = 's' | 'm' | 'l';
+export type BackupFreq = 'off' | 'daily' | 'weekly';
+
+/** Kunci aplikasi (lokal per perangkat; PIN disimpan sebagai hash PBKDF2). */
+export interface LockSettings {
+  hash: string;
+  salt: string;
+  /** Kunci lagi setelah aplikasi ditinggal sekian detik (0 = langsung). */
+  after: number;
+  biometric: boolean;
+}
 
 export interface Auth {
   token: string;
@@ -30,13 +43,36 @@ export interface Settings {
   accent: Accent;
   /** Hitam pekat untuk layar AMOLED (hanya di tema gelap). */
   amoled: boolean;
+  /** Susunan layar Hari Ini. */
+  groupBy: GroupBy;
+  /** Gaya huruf: Klasik (serif judul), Modern (sans), Mudah dibaca (Atkinson). */
+  fontStyle: FontStyle;
+  textSize: TextSize;
+  /** Cadangan otomatis ke perangkat. */
+  backup: BackupFreq;
+  lock: LockSettings | null;
+  /** Sambutan pertama sudah dilewati. */
+  onboarded: boolean;
 }
+
+/** Setelan yang ikut tersinkron antar perangkat; sisanya khusus perangkat ini. */
+export const SYNCED_PREFS = ['name', 'theme', 'accent', 'groupBy', 'fontStyle', 'textSize', 'dailySummary', 'summaryTime', 'milestones', 'sound'] as const;
+type SyncedKey = (typeof SYNCED_PREFS)[number];
 
 export interface State {
   habits: Record<string, Habit>;
   checkins: Record<string, CheckIn>;
+  categories: Record<string, Category>;
   dirtyHabits: string[];
   dirtyCheckins: string[];
+  dirtyCategories: string[];
+  /** Waktu perubahan terakhir setelan tersinkron (0 = belum pernah diubah di sini). */
+  prefsUpdatedAt: number;
+  prefsDirty: boolean;
+  /** Nilai check-in yang terakhir diketahui server sebelum perubahan lokal (untuk gabung hitungan). */
+  bases: Record<string, number>;
+  /** Waktu cadangan otomatis terakhir. */
+  lastBackupAt: number | null;
   cursor: number;
   auth: Auth | null;
   settings: Settings;
@@ -46,7 +82,7 @@ export interface State {
 }
 
 const KEY = 'habit-tracker:v1';
-const PERSISTED: (keyof State)[] = ['habits', 'checkins', 'dirtyHabits', 'dirtyCheckins', 'cursor', 'auth', 'settings'];
+const PERSISTED: (keyof State)[] = ['habits', 'checkins', 'categories', 'dirtyHabits', 'dirtyCheckins', 'dirtyCategories', 'prefsUpdatedAt', 'prefsDirty', 'bases', 'lastBackupAt', 'cursor', 'auth', 'settings'];
 
 export const DEFAULT_SERVER = (import.meta.env.VITE_DEFAULT_SERVER as string | undefined) ?? '';
 
@@ -54,11 +90,20 @@ function initial(): State {
   return {
     habits: {},
     checkins: {},
+    categories: Object.fromEntries(DEFAULT_CATEGORIES.map((c) => [c.id, c])),
     dirtyHabits: [],
     dirtyCheckins: [],
+    dirtyCategories: [],
+    prefsUpdatedAt: 0,
+    prefsDirty: false,
+    bases: {},
+    lastBackupAt: null,
     cursor: 0,
     auth: null,
-    settings: { name: '', theme: 'system', reminders: false, server: DEFAULT_SERVER, dailySummary: false, summaryTime: '20:00', milestones: true, updateCheck: true, sound: false, accent: 'evergreen', amoled: false },
+    settings: {
+      name: '', theme: 'system', reminders: false, server: DEFAULT_SERVER, dailySummary: false, summaryTime: '20:00', milestones: true, updateCheck: true,
+      sound: false, accent: 'evergreen', amoled: false, groupBy: 'time', fontStyle: 'klasik', textSize: 'm', backup: 'daily', lock: null, onboarded: false,
+    },
     sync: { status: 'idle', lastSyncAt: null, error: null },
     selectedDate: today(),
   };
@@ -70,7 +115,14 @@ function load(): State {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const saved = JSON.parse(raw) as Partial<State>;
-      return { ...s, ...saved, settings: { ...s.settings, ...saved.settings }, sync: s.sync, selectedDate: s.selectedDate };
+      // Pengguna lama (sudah punya kebiasaan) tidak perlu melihat sambutan pertama.
+      const onboarded = saved.settings?.onboarded ?? Object.keys(saved.habits ?? {}).length > 0;
+      return {
+        ...s, ...saved,
+        categories: { ...s.categories, ...saved.categories },
+        settings: { ...s.settings, ...saved.settings, onboarded },
+        sync: s.sync, selectedDate: s.selectedDate,
+      };
     }
   } catch {
     /* data rusak: mulai baru, jangan crash */
@@ -137,7 +189,7 @@ export function resetStore() {
   for (const l of listeners) l();
 }
 
-const uid = () =>
+export const uid = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -201,7 +253,7 @@ export const actions = {
     const prev = state.checkins[id];
     const keep = prev && !prev.deleted ? { ...(prev.note && { note: prev.note }), ...(prev.mood && { mood: prev.mood }) } : {};
     const c: CheckIn = { id, habitId, date, value: v, updatedAt: now(), deleted: v === 0 && !keep.note && !keep.mood, ...keep };
-    setState((s) => ({ checkins: { ...s.checkins, [id]: c }, dirtyCheckins: addUnique(s.dirtyCheckins, id) }));
+    setState((s) => ({ checkins: { ...s.checkins, [id]: c }, dirtyCheckins: addUnique(s.dirtyCheckins, id), bases: withBase(s, id) }));
     onChange?.();
   },
 
@@ -212,7 +264,7 @@ export const actions = {
     const value = prev && !prev.deleted ? prev.value : 0;
     const n = note.trim().slice(0, 280);
     const c: CheckIn = { id, habitId, date, value, updatedAt: now(), deleted: value === 0 && !n && !mood, ...(n && { note: n }), ...(mood && { mood }) };
-    setState((s) => ({ checkins: { ...s.checkins, [id]: c }, dirtyCheckins: addUnique(s.dirtyCheckins, id) }));
+    setState((s) => ({ checkins: { ...s.checkins, [id]: c }, dirtyCheckins: addUnique(s.dirtyCheckins, id), bases: withBase(s, id) }));
     onChange?.();
   },
 
@@ -253,40 +305,166 @@ export const actions = {
   },
 
   setSettings(patch: Partial<Settings>) {
-    setState((s) => ({ settings: { ...s.settings, ...patch } }));
+    const synced = (Object.keys(patch) as (keyof Settings)[]).some((k) => (SYNCED_PREFS as readonly string[]).includes(k) && patch[k] !== state.settings[k]);
+    setState((s) => ({ settings: { ...s.settings, ...patch }, ...(synced && { prefsUpdatedAt: now(), prefsDirty: true }) }));
+    if (synced) onChange?.();
   },
 
-  /** Gabungkan data remote (LWW). Record lokal yang masih dirty dan lebih baru tetap menang. */
-  applyRemote(habits: Habit[], checkins: CheckIn[]) {
-    setState((s) => {
-      const hs = { ...s.habits };
-      const cs = { ...s.checkins };
-      mergeInto(hs, habits);
-      mergeInto(cs, checkins);
-      return { habits: hs, checkins: cs };
+  /* ---------- Kategori ---------- */
+
+  addCategory(input: Pick<Category, 'name' | 'icon' | 'color'>): Category | null {
+    const name = input.name.trim().slice(0, 24);
+    if (!name || liveCats().some((c) => catKey(c.name) === catKey(name))) return null;
+    const c: Category = { ...input, name, id: uid(), sortOrder: Math.max(-1, ...liveCats().map((x) => x.sortOrder)) + 1, updatedAt: now(), deleted: false };
+    setState((s) => ({ categories: { ...s.categories, [c.id]: c }, dirtyCategories: addUnique(s.dirtyCategories, c.id) }));
+    onChange?.();
+    return c;
+  },
+
+  /** Ubah kategori; ganti nama ikut memperbarui kebiasaan yang memakainya. Kategori "yatim" (teks lama) dibuat record-nya. */
+  updateCategory(id: string, patch: Partial<Pick<Category, 'name' | 'icon' | 'color' | 'sortOrder'>>, orphanName?: string) {
+    const cur = state.categories[id] ?? (orphanName ? { id: uid(), name: orphanName, icon: 'tag', color: '#56657a', sortOrder: Math.max(-1, ...liveCats().map((x) => x.sortOrder)) + 1, updatedAt: 0, deleted: false } : null);
+    if (!cur) return false;
+    const name = patch.name !== undefined ? patch.name.trim().slice(0, 24) : cur.name;
+    if (!name) return false;
+    if (catKey(name) !== catKey(cur.name) && liveCats().some((c) => c.id !== cur.id && catKey(c.name) === catKey(name))) return false;
+    const t = now();
+    const c: Category = { ...cur, ...patch, name, updatedAt: t };
+    const renamed = Object.values(state.habits).filter((h) => !h.deleted && h.category && catKey(h.category) === catKey(cur.name) && h.category !== name);
+    const hs = Object.fromEntries(renamed.map((h) => [h.id, { ...h, category: name, updatedAt: now() }]));
+    setState((s) => ({
+      categories: { ...s.categories, [c.id]: c },
+      dirtyCategories: addUnique(s.dirtyCategories, c.id),
+      habits: { ...s.habits, ...hs },
+      dirtyHabits: [...new Set([...s.dirtyHabits, ...Object.keys(hs)])],
+    }));
+    onChange?.();
+    return true;
+  },
+
+  /** Hapus kategori; kebiasaan di dalamnya menjadi tanpa kategori. */
+  deleteCategory(id: string, orphanName?: string) {
+    const cur = state.categories[id];
+    const name = cur?.name ?? orphanName;
+    if (!name) return;
+    const affected = Object.values(state.habits).filter((h) => !h.deleted && h.category && catKey(h.category) === catKey(name));
+    const hs = Object.fromEntries(affected.map((h) => {
+      const { category: _c, ...rest } = h;
+      return [h.id, { ...rest, updatedAt: now() } as Habit];
+    }));
+    setState((s) => ({
+      ...(cur && { categories: { ...s.categories, [id]: { ...cur, deleted: true, updatedAt: now() } }, dirtyCategories: addUnique(s.dirtyCategories, id) }),
+      habits: { ...s.habits, ...hs },
+      dirtyHabits: [...new Set([...s.dirtyHabits, ...Object.keys(hs)])],
+    }));
+    onChange?.();
+    return affected.length;
+  },
+
+  reorderCategories(ids: string[]) {
+    const changed: Record<string, Category> = {};
+    ids.forEach((id, i) => {
+      const c = state.categories[id];
+      if (c && c.sortOrder !== i) changed[id] = { ...c, sortOrder: i, updatedAt: now() };
     });
+    if (!Object.keys(changed).length) return;
+    setState((s) => ({ categories: { ...s.categories, ...changed }, dirtyCategories: [...new Set([...s.dirtyCategories, ...Object.keys(changed)])] }));
+    onChange?.();
+  },
+
+  /* ---------- Sinkron / cadangan ---------- */
+
+  /** Terapkan setelan tersinkron dari perangkat lain bila lebih baru. */
+  applyRemotePrefs(p: PrefsDoc) {
+    if (p.updatedAt <= state.prefsUpdatedAt) return;
+    const def = initial().settings;
+    const patch: Partial<Settings> = {};
+    for (const k of SYNCED_PREFS) {
+      const v = p.data[k];
+      if (v !== undefined && typeof v === typeof def[k]) (patch as Record<string, unknown>)[k] = v;
+    }
+    setState((s) => ({ settings: { ...s.settings, ...patch }, prefsUpdatedAt: p.updatedAt, prefsDirty: false }));
+  },
+
+  /** Dokumen setelan tersinkron untuk dikirim. */
+  prefsDoc(): PrefsDoc {
+    const data = Object.fromEntries(SYNCED_PREFS.map((k) => [k, state.settings[k as SyncedKey]]));
+    return { id: 'prefs', data, updatedAt: state.prefsUpdatedAt, deleted: false };
   },
 
   /** Impor cadangan JSON: digabung dengan LWW lalu ditandai dirty agar ikut terunggah. */
-  importData(data: { habits?: Habit[]; checkins?: CheckIn[] }) {
+  importData(data: { habits?: Habit[]; checkins?: CheckIn[]; categories?: Category[] }) {
     const hs = { ...state.habits };
     const cs = { ...state.checkins };
+    const ks = { ...state.categories };
     const ch = mergeInto(hs, data.habits ?? []);
     const cc = mergeInto(cs, data.checkins ?? []);
+    const ck = mergeInto(ks, data.categories ?? []);
     setState((s) => ({
       habits: hs,
       checkins: cs,
+      categories: ks,
       dirtyHabits: [...new Set([...s.dirtyHabits, ...ch])],
       dirtyCheckins: [...new Set([...s.dirtyCheckins, ...cc])],
+      dirtyCategories: [...new Set([...s.dirtyCategories, ...ck])],
+      bases: dropKeys(s.bases, cc),
     }));
     onChange?.();
     return { habits: ch.length, checkins: cc.length };
   },
 
+  /** Kembalikan semua data ke isi cadangan / titik pemulihan (yang tidak ada di sana dihapus). */
+  restore(data: BackupData) {
+    const t = now();
+    const hs = planRestore(state.habits, data.habits, t);
+    const cs = planRestore(state.checkins, data.checkins, t);
+    const ks = data.categories?.length ? planRestore(state.categories, data.categories, t) : [];
+    setState((s) => ({
+      habits: { ...s.habits, ...Object.fromEntries(hs.map((h) => [h.id, h])) },
+      checkins: { ...s.checkins, ...Object.fromEntries(cs.map((c) => [c.id, c])) },
+      categories: { ...s.categories, ...Object.fromEntries(ks.map((c) => [c.id, c])) },
+      dirtyHabits: [...new Set([...s.dirtyHabits, ...hs.map((h) => h.id)])],
+      dirtyCheckins: [...new Set([...s.dirtyCheckins, ...cs.map((c) => c.id)])],
+      dirtyCategories: [...new Set([...s.dirtyCategories, ...ks.map((c) => c.id)])],
+      bases: dropKeys(s.bases, cs.map((c) => c.id)),
+    }));
+    onChange?.();
+    return { habits: hs.length, checkins: cs.length };
+  },
+
   /** Hapus semua data lokal (dipakai saat keluar akun bila pengguna memilih). */
   clearLocal() {
-    setState({ habits: {}, checkins: {}, dirtyHabits: [], dirtyCheckins: [], cursor: 0 });
+    setState({
+      habits: {}, checkins: {}, categories: initial().categories, dirtyHabits: [], dirtyCheckins: [], dirtyCategories: [], bases: {},
+      prefsDirty: false, prefsUpdatedAt: 0, cursor: 0,
+    });
   },
 };
+
+const liveCats = () => Object.values(state.categories).filter((c) => !c.deleted);
+
+const dropKeys = (o: Record<string, number>, ids: string[]) => {
+  if (!ids.some((id) => id in o)) return o;
+  const n = { ...o };
+  for (const id of ids) delete n[id];
+  return n;
+};
+
+/**
+ * Catat nilai dasar (yang terakhir diketahui server) saat check-in pertama kali diubah sejak sinkron terakhir.
+ * Hanya untuk kebiasaan berhitung (target > 1, hindari, total mingguan): di sana dua perangkat bisa menambah bersamaan.
+ */
+function withBase(s: State, id: string): Record<string, number> {
+  if (s.dirtyCheckins.includes(id) || !s.auth) return s.bases;
+  const prev = s.checkins[id];
+  const v = prev && !prev.deleted ? prev.value : 0;
+  if (v < 0) return s.bases;
+  return { ...s.bases, [id]: v };
+}
+
+/** Kebiasaan yang progresnya digabung (dijumlah) saat bentrok antar perangkat. */
+export function isCounter(h: Habit | undefined) {
+  return !!h && (h.target > 1 || isAvoid(h) || h.frequency.kind === 'weeklyTotal');
+}
 
 export { shouldReplace };

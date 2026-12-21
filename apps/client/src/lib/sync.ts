@@ -1,6 +1,6 @@
 import { mergeInto } from '@habit/core';
 import { ApiError, api } from './api';
-import { actions, getState, setChangeHandler, setState } from './store';
+import { actions, getState, isCounter, setChangeHandler, setState } from './store';
 
 let running: Promise<void> | null = null;
 let again = false;
@@ -30,26 +30,38 @@ async function run() {
     return;
   }
   const habits = s.dirtyHabits.map((id) => s.habits[id]).filter((h) => h !== undefined);
-  const checkins = s.dirtyCheckins.map((id) => s.checkins[id]).filter((c) => c !== undefined);
-  const sent = new Map<string, number>([...habits, ...checkins].map((r) => [r.id, r.updatedAt]));
+  const checkins = s.dirtyCheckins.map((id) => s.checkins[id]).filter((c) => c !== undefined)
+    .map((c) => (s.bases[c.id] !== undefined && c.value >= 0 && isCounter(s.habits[c.habitId]) ? { ...c, base: s.bases[c.id] } : c));
+  const categories = s.dirtyCategories.map((id) => s.categories[id]).filter((c) => c !== undefined);
+  const prefs = s.prefsDirty && s.prefsUpdatedAt > 0 ? [actions.prefsDoc()] : [];
+  const sent = new Map<string, number>([...habits, ...checkins, ...categories].map((r) => [r.id, r.updatedAt]));
+  const sentPrefs = s.prefsUpdatedAt;
   setState((st) => ({ sync: { ...st.sync, status: 'syncing' } }), false);
   try {
-    const res = await api.sync(s.auth.server, s.auth.token, { cursor: s.cursor, habits, checkins });
+    const res = await api.sync(s.auth.server, s.auth.token, { cursor: s.cursor, habits, checkins, categories, prefs });
     setState((st) => {
       const hs = { ...st.habits };
       const cs = { ...st.checkins };
-      const replaced = new Set([...mergeInto(hs, res.habits), ...mergeInto(cs, res.checkins)]);
+      const ks = { ...st.categories };
+      const replaced = new Set([...mergeInto(hs, res.habits), ...mergeInto(cs, res.checkins), ...mergeInto(ks, res.categories ?? [])]);
       const stillDirty = (id: string, rec: { updatedAt: number } | undefined) =>
         !replaced.has(id) && (!sent.has(id) || rec?.updatedAt !== sent.get(id));
+      const dirtyCheckins = st.dirtyCheckins.filter((id) => stillDirty(id, cs[id]));
+      const bases = Object.fromEntries(Object.entries(st.bases).filter(([id]) => dirtyCheckins.includes(id)));
       return {
         habits: hs,
         checkins: cs,
+        categories: ks,
         cursor: res.cursor,
         dirtyHabits: st.dirtyHabits.filter((id) => stillDirty(id, hs[id])),
-        dirtyCheckins: st.dirtyCheckins.filter((id) => stillDirty(id, cs[id])),
+        dirtyCheckins,
+        dirtyCategories: st.dirtyCategories.filter((id) => stillDirty(id, ks[id])),
+        bases,
+        prefsDirty: st.prefsDirty && st.prefsUpdatedAt !== sentPrefs,
         sync: { status: 'ok', lastSyncAt: Date.now(), error: null },
       };
     });
+    for (const p of res.prefs ?? []) actions.applyRemotePrefs(p);
   } catch (e) {
     const err = e instanceof ApiError ? e : new ApiError(0, String(e));
     if (err.status === 401) {
@@ -73,12 +85,15 @@ export async function signedIn(server: string, token: string, email: string) {
     cursor: 0,
     dirtyHabits: Object.keys(s.habits),
     dirtyCheckins: Object.keys(s.checkins),
+    dirtyCategories: Object.keys(s.categories),
+    prefsDirty: s.prefsUpdatedAt > 0,
+    bases: {},
   }));
   await syncNow();
 }
 
 export function signOut(clearData: boolean) {
-  setState({ auth: null, cursor: 0, sync: { status: 'idle', lastSyncAt: null, error: null } });
+  setState({ auth: null, cursor: 0, bases: {}, sync: { status: 'idle', lastSyncAt: null, error: null } });
   if (clearData) actions.clearLocal();
 }
 

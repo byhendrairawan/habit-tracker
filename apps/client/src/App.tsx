@@ -1,6 +1,7 @@
 import type { Habit } from '@habit/core';
+import { flushSync } from 'react-dom';
 import { addDays, dayItems, indexCheckIns } from '@habit/core';
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Logo } from './components/Art';
 import { Glyph } from './components/Glyph';
 import { HabitForm } from './components/HabitForm';
@@ -13,10 +14,19 @@ import { actions, getState, setState, useStore } from './lib/store';
 import { startAutoSync } from './lib/sync';
 import { dismiss, useToasts } from './lib/toast';
 import { applyUpdate, startUpdateChecks, useUpdate } from './lib/update';
-import { Habits } from './screens/Habits';
-import { Progress } from './screens/Progress';
-import { Settings } from './screens/Settings';
+import { LockScreen } from './components/Lock';
+import { Onboarding } from './components/Onboarding';
+import { claimPair } from './components/SettingsAccount';
+import { startAutoBackup } from './lib/backup';
+import { startHealthSync } from './lib/health';
+import { startLockWatch, useLocked } from './lib/lock';
+import { toast } from './lib/toast';
 import { Today } from './screens/Today';
+
+// Layar selain Hari Ini dimuat saat dibuka pertama kali (bundel awal lebih kecil).
+const Habits = lazy(() => import('./screens/Habits').then((m) => ({ default: m.Habits })));
+const Progress = lazy(() => import('./screens/Progress').then((m) => ({ default: m.Progress })));
+const Settings = lazy(() => import('./screens/Settings').then((m) => ({ default: m.Settings })));
 
 export type Route = 'today' | 'habits' | 'progress' | 'settings';
 const ROUTES: { id: Route; hash: string; label: string; icon: string }[] = [
@@ -47,7 +57,10 @@ export function App() {
   const todayKey = useToday();
 
   const go = useCallback((r: Route) => {
-    setRoute(r);
+    // Transisi halus antar layar bila didukung (dan pengguna tidak memilih kurangi gerak).
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    if (doc.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(() => flushSync(() => setRoute(r)));
+    else setRoute(r);
     const hash = `#${ROUTES.find((x) => x.id === r)!.hash}`;
     try {
       if (location.hash !== hash) history.pushState(null, '', hash);
@@ -70,6 +83,15 @@ export function App() {
 
   const accent = useStore((s) => s.settings.accent);
   const amoled = useStore((s) => s.settings.amoled);
+  const fontStyle = useStore((s) => s.settings.fontStyle);
+  const textSize = useStore((s) => s.settings.textSize);
+  const locked = useLocked();
+  const showOnboarding = !settings.onboarded && !Object.values(habits).some((h) => !h.deleted) && !auth;
+  useEffect(() => {
+    const el = document.documentElement;
+    el.dataset.font = fontStyle;
+    el.dataset.text = textSize;
+  }, [fontStyle, textSize]);
   useEffect(() => {
     const el = document.documentElement;
     el.dataset.theme = theme === 'system' ? (prefersDark ? 'dark' : 'light') : theme;
@@ -83,6 +105,25 @@ export function App() {
   }, [theme, prefersDark, accent, amoled]);
 
   useEffect(() => startAutoSync(), []);
+  useEffect(() => startAutoBackup(), []);
+  useEffect(() => startHealthSync(), []);
+  useEffect(() => startLockWatch(), []);
+  // QR pemasangan dibuka dengan kamera HP: .../#pasang=KODE → langsung masuk (versi web di server yang sama).
+  useEffect(() => {
+    const tryPair = () => {
+      const m = /^#pasang=([A-Za-z0-9-]{6,12})$/.exec(location.hash);
+      if (!m) return;
+      history.replaceState(null, '', location.pathname + location.search);
+      setRoute('today');
+      if (getState().auth) return void toast({ title: 'Perangkat ini sudah masuk', icon: 'check' });
+      void claimPair('', m[1]!.replace(/-/g, '').toUpperCase())
+        .then((r) => { actions.setSettings({ onboarded: true }); toast({ title: 'Perangkat terhubung', body: `Masuk sebagai ${r.user.email}`, icon: 'check' }); })
+        .catch((e: Error) => toast({ title: 'Kode tidak valid', body: e.message, icon: 'alert', tone: 'red' }));
+    };
+    tryPair();
+    window.addEventListener('hashchange', tryPair);
+    return () => window.removeEventListener('hashchange', tryPair);
+  }, []);
   useEffect(() => startUpdateChecks(), []);
   // Jadwal notifikasi dihitung ulang (ditunda sebentar) saat kebiasaan, check-in, atau setelan berubah.
   useEffect(() => {
@@ -134,7 +175,8 @@ export function App() {
   const openEdit = (habit: Habit) => setForm({ habit });
 
   return (
-    <div className="app">
+    <>
+    <div className="app" inert={locked || undefined}>
       <a href="#main" className="skip">Lewati ke konten</a>
       <aside className="sidebar" aria-label="Navigasi utama">
         <div className="brand">
@@ -159,10 +201,12 @@ export function App() {
       </aside>
 
       <main id="main" tabIndex={-1}>
-        {route === 'today' && <Today onAdd={openAdd} onEdit={openEdit} />}
-        {route === 'habits' && <Habits onAdd={openAdd} onEdit={openEdit} />}
-        {route === 'progress' && <Progress />}
-        {route === 'settings' && <Settings onShortcuts={() => setHelp(true)} />}
+        <Suspense fallback={<ScreenSkeleton />}>
+          {route === 'today' && <Today onAdd={openAdd} onEdit={openEdit} />}
+          {route === 'habits' && <Habits onAdd={openAdd} onEdit={openEdit} />}
+          {route === 'progress' && <Progress />}
+          {route === 'settings' && <Settings onShortcuts={() => setHelp(true)} />}
+        </Suspense>
       </main>
 
       <nav className="tabbar" aria-label="Navigasi">
@@ -173,6 +217,7 @@ export function App() {
 
       {form && <HabitForm habit={form.habit} onClose={() => setForm(null)} />}
       <Toasts />
+      {showOnboarding && !locked && <Onboarding onSignIn={() => go('settings')} />}
       {help && (
         <Modal title="Pintasan keyboard" onClose={() => setHelp(false)}>
           <dl className="shortcuts">
@@ -183,6 +228,8 @@ export function App() {
         </Modal>
       )}
     </div>
+    {locked && <LockScreen />}
+    </>
   );
 }
 
@@ -217,5 +264,15 @@ function Toasts() {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Kerangka sementara saat layar sedang dimuat. */
+function ScreenSkeleton() {
+  return (
+    <section className="screen" aria-busy="true" aria-label="Memuat">
+      <div className="skel title-skel" />
+      <div className="skel-grid">{[0, 1, 2, 3].map((i) => <div key={i} className="skel card-skel" />)}</div>
+    </section>
   );
 }

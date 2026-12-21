@@ -12,6 +12,8 @@ import { haptic } from '../lib/platform';
 import { actions, useStore } from '../lib/store';
 import { toast } from '../lib/toast';
 import { Menu } from '../components/Menu';
+import { CatChip, CatFilter, CategoryManager, useCategoryOf, useUsedCategories } from '../components/Categories';
+import { catKey } from '@habit/core';
 
 export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit) => void }) {
   const { habits, idx } = useData();
@@ -20,9 +22,11 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
   const [detail, setDetail] = useState<Habit | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [cat, setCat] = useState('');
-  const cats = useMemo(() => [...new Set(habits.map((h) => h.category).filter((c): c is string => !!c))].sort(), [habits]);
-  const activeCat = cats.includes(cat) ? cat : '';
-  const list = habits.filter((h) => h.archived === showArchived && (!activeCat || h.category === activeCat));
+  const [managing, setManaging] = useState(false);
+  const cats = useUsedCategories(habits);
+  const catOf = useCategoryOf();
+  const activeCat = cats.some((c) => catKey(c.name) === catKey(cat)) ? cat : '';
+  const list = habits.filter((h) => h.archived === showArchived && (!activeCat || (!!h.category && catKey(h.category) === catKey(activeCat))));
   const archivedCount = habits.filter((h) => h.archived).length;
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -90,18 +94,16 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
           <p className="eyebrow">{habits.length - archivedCount} aktif · {archivedCount} diarsipkan</p>
           <h1 className="title">Kebiasaan</h1>
         </div>
-        <button className="btn primary wide-only" onClick={onAdd}><Icon name="plus" size={18} /> Baru</button>
+        <div className="head-actions">
+          <button className="btn ghost" onClick={() => setManaging(true)}><Glyph name="tag" size={17} /> Kategori</button>
+          <button className="btn primary wide-only" onClick={onAdd}><Icon name="plus" size={18} /> Baru</button>
+        </div>
       </header>
       <div className="segmented small" role="group" aria-label="Filter">
         <button className={!showArchived ? 'on' : ''} aria-pressed={!showArchived} onClick={() => setShowArchived(false)}>Aktif</button>
         <button className={showArchived ? 'on' : ''} aria-pressed={showArchived} onClick={() => setShowArchived(true)}>Arsip</button>
       </div>
-      {cats.length > 0 && (
-        <div className="filter-row" role="group" aria-label="Kategori">
-          <button className={`chip${!activeCat ? ' on' : ''}`} aria-pressed={!activeCat} onClick={() => setCat('')}>Semua</button>
-          {cats.map((c) => <button key={c} className={`chip${activeCat === c ? ' on' : ''}`} aria-pressed={activeCat === c} onClick={() => setCat(c)}>{c}</button>)}
-        </div>
-      )}
+      <CatFilter cats={cats} value={activeCat} onChange={setCat} />
       {!showArchived && !activeCat && list.length > 1 && <p className="muted small hint-line">Seret <Icon name="grip" size={14} strokeWidth={3} /> untuk mengubah urutan.</p>}
       {list.length === 0 ? (
         <p className="muted center pad">{showArchived ? 'Tidak ada kebiasaan diarsipkan.' : 'Belum ada kebiasaan. Tekan + untuk memulai.'}</p>
@@ -128,7 +130,7 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
                       {isAvoid(h) ? <span className="hchip avoid"><Icon name="shield" size={12} /> Dihindari</span>
                         : h.frequency.kind === 'weeklyTotal' || h.target <= 1 ? null
                         : <span className="hchip"><Glyph name="target" size={13} /> {h.target} {h.unit}</span>}
-                      {h.category && <span className="hchip cat">{h.category}</span>}
+                      {h.category && <CatChip cat={catOf(h.category)!} small />}
                     </span>
                     {!h.archived && <WeekDots habit={h} today={t} />}
                   </span>
@@ -150,6 +152,7 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
           })}
         </ul>
       )}
+      {managing && <CategoryManager onClose={() => setManaging(false)} />}
       {detail && <HabitDetail habit={detail} onClose={() => setDetail(null)} onEdit={() => { setDetail(null); onEdit(detail); }} />}
     </section>
   );

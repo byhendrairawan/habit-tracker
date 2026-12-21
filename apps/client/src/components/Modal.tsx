@@ -1,16 +1,24 @@
 import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 import { Icon } from './Icon';
 
+/** Dialog yang sedang terbuka, paling atas di akhir: hanya dialog teratas yang menanggapi Esc/Tab. */
+const stack: object[] = [];
+
 /** Fokus awal, kunci Tab di dalam dialog, Esc untuk tutup, lalu kembalikan fokus saat ditutup. */
 export function useFocusTrap(ref: RefObject<HTMLElement | null>, onClose: () => void) {
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
+    const token = {};
+    stack.push(token);
     const prev = document.activeElement as HTMLElement | null;
     const first = ref.current?.querySelector<HTMLElement>('input, select, textarea, button:not(.modal-x)');
     first?.focus();
     const onKey = (e: KeyboardEvent) => {
+      if (stack[stack.length - 1] !== token) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        close.current();
       }
       if (e.key === 'Tab' && ref.current) {
         const els = [...ref.current.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter((el) => !el.hasAttribute('disabled'));
@@ -28,10 +36,11 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, onClose: () => 
     };
     document.addEventListener('keydown', onKey, true);
     return () => {
+      stack.splice(stack.indexOf(token), 1);
       document.removeEventListener('keydown', onKey, true);
       prev?.focus?.();
     };
-  }, [onClose, ref]);
+  }, [ref]);
 }
 
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {

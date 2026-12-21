@@ -5,7 +5,7 @@ export interface Toast {
   title: string;
   body?: string;
   icon?: string;
-  tone?: 'green' | 'gold';
+  tone?: 'green' | 'gold' | 'red';
   action?: { label: string; run: () => void };
   /** ms sampai hilang otomatis; 0 = tetap sampai ditutup. */
   ttl?: number;

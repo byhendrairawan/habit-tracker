@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
-import { getState, resetStore } from '../src/lib/store';
+import { actions, getState, resetStore } from '../src/lib/store';
 
 beforeEach(() => {
   resetStore();
+  actions.setSettings({ onboarded: true });
   location.hash = '';
   window.matchMedia = vi.fn().mockImplementation((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }));
 });
@@ -42,12 +43,12 @@ describe('UI', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('pintasan angka berpindah menu', () => {
+  it('pintasan angka berpindah menu', async () => {
     render(<App />);
     act(() => { fireEvent.keyDown(window, { key: '3' }); });
-    expect(screen.getByRole('heading', { name: 'Progres' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Progres' })).toBeTruthy();
     act(() => { fireEvent.keyDown(window, { key: '4' }); });
-    expect(screen.getByRole('heading', { name: 'Pengaturan' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Pengaturan' })).toBeTruthy();
   });
 
   it('hapus kebiasaan lalu urungkan', () => {

@@ -17,6 +17,9 @@ async function device(viewport) {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewport(viewport);
   await page.goto(BASE, { waitUntil: 'networkidle0' });
+  // Perangkat baru menampilkan sambutan (v1.5); lewati agar langsung ke layar Hari Ini.
+  const skip = await page.$('.onboard-skip');
+  if (skip) await skip.click();
   return { page, ctx, errors };
 }
 const clickText = async (page, sel, text) => {
@@ -26,6 +29,7 @@ const clickText = async (page, sel, text) => {
 const waitText = (page, text, timeout = 15_000) => page.waitForFunction((t) => document.body.innerText.includes(t), { timeout }, text);
 async function auth(page, mode) {
   await page.goto(BASE + '#pengaturan', { waitUntil: 'networkidle0' });
+  await page.waitForSelector('input[type=email]', { timeout: 10_000 }); // layar Pengaturan dimuat saat dibuka
   if (mode === 'register') await clickText(page, 'button', 'Daftar');
   await page.type('input[type=email]', email);
   await page.type('input[type=password]', password);

@@ -10,6 +10,7 @@ import { actions, getState, resetStore } from '../src/lib/store';
 
 beforeEach(() => {
   resetStore();
+  actions.setSettings({ onboarded: true });
   location.hash = '';
   window.matchMedia = vi.fn().mockImplementation((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }));
 });
@@ -66,10 +67,11 @@ describe('Hari Ini', () => {
 });
 
 describe('Kebiasaan', () => {
-  it('kartu menampilkan chip jadwal dan 7 titik', () => {
+  it('kartu menampilkan chip jadwal dan 7 titik', async () => {
     seed();
     location.hash = '#kebiasaan';
     const { container } = render(<App />);
+    await screen.findByText('20 menit');
     const dots = container.querySelectorAll('.week-dots');
     expect(dots).toHaveLength(2);
     expect(dots[0]!.querySelectorAll('.wd')).toHaveLength(7);
@@ -79,11 +81,11 @@ describe('Kebiasaan', () => {
 });
 
 describe('Progres', () => {
-  it('tab, medali, kalender bulanan dengan detail hari', () => {
+  it('tab, medali, kalender bulanan dengan detail hari', async () => {
     seed();
     location.hash = '#progres';
     render(<App />);
-    expect(screen.getByRole('navigation', { name: 'Bagian progres' })).toBeTruthy();
+    expect(await screen.findByRole('navigation', { name: 'Bagian progres' })).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Medali perunggu: Langkah pertama' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Bulan' }));
     const yesterday = addDays(T, -1);
@@ -95,11 +97,11 @@ describe('Progres', () => {
     }
   });
 
-  it('pintasan global tidak aktif saat dialog terbuka', () => {
+  it('pintasan global tidak aktif saat dialog terbuka', async () => {
     seed();
     location.hash = '#progres';
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /Rekap mingguan/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Rekap mingguan/ }));
     fireEvent.keyDown(window, { key: '1' });
     expect(location.hash).toBe('#progres');
   });
@@ -120,10 +122,10 @@ describe('Rekap mingguan', () => {
 });
 
 describe('Tampilan', () => {
-  it('aksen dan AMOLED diterapkan ke dokumen', () => {
+  it('aksen dan AMOLED diterapkan ke dokumen', async () => {
     location.hash = '#pengaturan';
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /Samudra/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Samudra/ }));
     expect(document.documentElement.dataset.accent).toBe('ocean');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Hitam pekat (AMOLED)' }));
     expect(document.documentElement.dataset.amoled).toBe('1');

@@ -17,7 +17,7 @@ packages/core   Logika domain murni: jadwal, streak, statistik, validasi, aturan
 apps/client     Antarmuka React responsif (HP, tablet, desktop) + proyek Android (Capacitor)
 apps/server     REST API: autentikasi, sinkronisasi, ekspor, hapus akun; juga menyajikan web
 apps/desktop    Pembungkus Electron untuk Windows & Linux
-e2e             Uji end-to-end sinkron HP ↔ komputer (Chrome headless)
+e2e             Uji end-to-end HP ↔ komputer: sinkron, fitur, pemasangan QR & cadangan (Chrome headless)
 docs            Dokumen SDLC
 ```
 
@@ -79,3 +79,15 @@ Di Android notifikasi dijadwalkan sistem (tetap muncul saat aplikasi ditutup). D
 Aplikasi Android butuh server **HTTPS** (WebView Capacitor memblokir HTTP biasa). Pasang server di balik reverse proxy TLS (Caddy/Nginx).
 
 Dokumentasi lengkap: lihat folder `docs/`.
+
+### Perangkat, cadangan, dan keamanan (v1.5)
+
+- **Tambah perangkat tanpa sandi**: Pengaturan › Akun › Tambah perangkat menampilkan QR + kode 8 karakter (berlaku 5 menit, sekali pakai). HP memindai QR; komputer/browser mengetik kodenya. QR berisi `https://server/#pasang=KODE`, jadi kamera HP biasa juga membuka versi web dan langsung masuk.
+- **Perangkat masuk**: daftar sesi per perangkat; cabut satu atau semua yang lain. Ganti kata sandi mengeluarkan perangkat lain.
+- **Kode pemulihan**: server tidak mengirim email; 8 kode sekali pakai untuk mengganti kata sandi yang terlupa.
+- **Cadangan otomatis** harian/mingguan (14 terakhir): Windows/Linux di `Dokumen/Habit Tracker/Cadangan`, Android di `Documents/HabitTracker` (atau folder data aplikasi), web di penyimpanan browser. Pulihkan dari daftar; keadaan sebelum pulih dicadangkan dulu.
+- **Titik pemulihan server**: salinan harian (gzip) selama 30 hari, dibuat otomatis saat sinkron pertama tiap hari.
+- **Kunci aplikasi**: PIN (hash PBKDF2, lokal per perangkat) + sidik jari/wajah di Android.
+- **Health Connect** (Android): kebiasaan bisa dicentang otomatis dari langkah, jarak, kalori aktif, tidur, mindfulness, atau olahraga. Hanya izin baca yang diminta.
+- **Impor** dari cadangan Loop Habit Tracker (`.zip` / `Habits.csv`) atau CSV umum (kolom tanggal, kebiasaan, nilai).
+- **Sinkron setelan** (nama, tema, aksen, gaya huruf, ukuran teks, notifikasi) dan **gabung hitungan**: penambahan offline di dua perangkat dijumlahkan, bukan saling menimpa.

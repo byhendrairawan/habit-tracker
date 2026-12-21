@@ -1,14 +1,17 @@
-import { type CheckIn, type Habit, SKIP_VALUE, today, validateCheckIn, validateHabit } from '@habit/core';
-import { saveFile, toCsv } from '../lib/files';
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { LockSettingsDialog } from '../components/Lock';
+import { AccountTools, AuthForm } from '../components/SettingsAccount';
+import { DataCard } from '../components/SettingsData';
+import { healthAvailable, healthStatus, openHealthSettings, pullHealth, requestHealth } from '../lib/health';
 import { Logo } from '../components/Art';
 import { Glyph } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { ApiError, api } from '../lib/api';
-import { desktopBridge, notificationPermission, notifyNow, platformName, requestNotificationPermission } from '../lib/platform';
-import { type Accent, type Settings as SettingsT, type Theme, actions, getState, useStore } from '../lib/store';
-import { signOut, signedIn, syncNow } from '../lib/sync';
+import { desktopBridge, isNative, notificationPermission, notifyNow, platformName, requestNotificationPermission } from '../lib/platform';
+import { type Accent, type FontStyle, type Settings as SettingsT, type TextSize, type Theme, actions, getState, useStore } from '../lib/store';
+import { signOut, syncNow } from '../lib/sync';
+import { toast } from '../lib/toast';
 import { DEMO } from '../lib/demo';
 import { APP_VERSION, applyUpdate, checkForUpdate, useUpdate } from '../lib/update';
 
@@ -32,6 +35,8 @@ function Row({ title, sub, children }: { title: string; sub?: ReactNode; childre
   );
 }
 
+const FONTS: [FontStyle, string, string][] = [['klasik', 'Klasik', 'Judul serif elegan'], ['modern', 'Modern', 'Sans di semua teks'], ['mudah', 'Mudah dibaca', 'Atkinson Hyperlegible']];
+
 const ACCENTS: [Accent, string][] = [['evergreen', 'Evergreen'], ['terracotta', 'Terakota'], ['ocean', 'Samudra'], ['lavender', 'Lavender'], ['mono', 'Monokrom']];
 
 export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
@@ -44,7 +49,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   const [perm, setPerm] = useState<string>('default');
   const [showDelete, setShowDelete] = useState(false);
   const [showLogout, setShowLogout] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [showLock, setShowLock] = useState(false);
 
   useEffect(() => { void notificationPermission().then(setPerm).catch(() => setPerm('unsupported')); }, []);
   const desk = desktopBridge();
@@ -67,50 +72,6 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   const testNotif = async () => {
     if (!(await requestNotificationPermission())) return setMsg('Izin notifikasi belum diberikan.');
     await notifyNow('Notifikasi aktif', 'Pengingat kebiasaan akan muncul seperti ini.');
-  };
-
-  const stamp = () => today();
-  const exportData = async () => {
-    const s = getState();
-    const blob = new Blob([JSON.stringify({ app: 'habit-tracker', version: 1, exportedAt: new Date().toISOString(), habits: Object.values(s.habits), checkins: Object.values(s.checkins) }, null, 2)], { type: 'application/json' });
-    try {
-      await saveFile(`habit-tracker-${stamp()}.json`, blob, { title: 'Cadangan Habit Tracker' });
-    } catch {
-      setMsg('Ekspor gagal. Coba lagi.');
-    }
-  };
-
-  /** CSV: satu baris per kebiasaan per tanggal yang punya catatan, untuk Excel/Sheets. */
-  const exportCsv = async () => {
-    const s = getState();
-    const habits = Object.values(s.habits).filter((h) => !h.deleted);
-    const byId = new Map(habits.map((h) => [h.id, h]));
-    const rows: unknown[][] = [['tanggal', 'kebiasaan', 'kategori', 'jenis', 'nilai', 'target', 'satuan', 'status', 'suasana_hati', 'catatan']];
-    const list = Object.values(s.checkins).filter((c) => !c.deleted && byId.has(c.habitId)).sort((a, b) => (a.date === b.date ? a.habitId.localeCompare(b.habitId) : a.date < b.date ? -1 : 1));
-    for (const c of list) {
-      const h = byId.get(c.habitId)!;
-      const avoid = h.kind === 'avoid';
-      const status = c.value === SKIP_VALUE ? 'dilewati' : avoid ? (c.value > 0 ? 'terjadi' : 'bersih') : c.value >= h.target ? 'selesai' : c.value > 0 ? 'sebagian' : '';
-      rows.push([c.date, h.name, h.category ?? '', avoid ? 'dihindari' : 'dibangun', c.value === SKIP_VALUE ? '' : c.value, avoid ? '' : h.target, h.unit, status, c.mood ?? '', c.note ?? '']);
-    }
-    try {
-      await saveFile(`habit-tracker-${stamp()}.csv`, new Blob([toCsv(rows)], { type: 'text/csv' }), { title: 'Data Habit Tracker (CSV)' });
-    } catch {
-      setMsg('Ekspor gagal. Coba lagi.');
-    }
-  };
-
-  const importData = async (file: File) => {
-    try {
-      const data = JSON.parse(await file.text()) as { habits?: unknown[]; checkins?: unknown[] };
-      const habits = (data.habits ?? []).filter((h) => validateHabit(h) === null) as Habit[];
-      const checkins = (data.checkins ?? []).filter((c) => validateCheckIn(c) === null) as CheckIn[];
-      const skipped = (data.habits?.length ?? 0) + (data.checkins?.length ?? 0) - habits.length - checkins.length;
-      const r = actions.importData({ habits, checkins });
-      setMsg(`Impor selesai: ${r.habits} kebiasaan, ${r.checkins} check-in diperbarui${skipped ? `, ${skipped} record tidak valid dilewati` : ''}.`);
-    } catch {
-      setMsg('File tidak bisa dibaca. Pastikan file JSON hasil ekspor aplikasi ini.');
-    }
   };
 
   const updateLine =
@@ -155,6 +116,25 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
                 </button>
               ))}
             </div>
+          </fieldset>
+          <fieldset className="field">
+            <legend>Gaya huruf</legend>
+            <div className="font-pick">
+              {FONTS.map(([k, l, d]) => (
+                <button key={k} className={`font-opt${settings.fontStyle === k ? ' on' : ''}`} data-font-sample={k} aria-pressed={settings.fontStyle === k} onClick={() => actions.setSettings({ fontStyle: k })}>
+                  <span className="font-aa" aria-hidden="true">Aa</span><strong>{l}</strong><small>{d}</small>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="field">
+            <legend>Ukuran teks</legend>
+            <div className="segmented">
+              {([['s', 'Kecil'], ['m', 'Normal'], ['l', 'Besar']] as [TextSize, string][]).map(([k, l]) => (
+                <button key={k} className={settings.textSize === k ? 'on' : ''} aria-pressed={settings.textSize === k} onClick={() => actions.setSettings({ textSize: k })}>{l}</button>
+              ))}
+            </div>
+            {isNative() && <small className="muted">Juga mengikuti ukuran huruf di pengaturan Android.</small>}
           </fieldset>
           <Row title="Hitam pekat (AMOLED)" sub="Latar hitam murni saat tema gelap, lebih hemat baterai di layar OLED">
             <input type="checkbox" className="toggle" aria-label="Hitam pekat (AMOLED)" checked={settings.amoled} onChange={(e) => actions.setSettings({ amoled: e.target.checked })} />
@@ -207,6 +187,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
                 <button className="btn ghost" onClick={() => setShowLogout(true)}>Keluar</button>
                 <button className="btn ghost danger-text" onClick={() => setShowDelete(true)}>Hapus akun</button>
               </div>
+              <AccountTools />
             </>
           ) : (
             <AuthForm defaultServer={settings.server} />
@@ -214,15 +195,15 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
         </div>
 
         <div className="card">
-          <CardHead icon="database" title="Data" sub="Tersimpan di perangkat, bisa dipakai tanpa internet" />
-          <p className="muted small">Cadangkan atau pindahkan data lewat file JSON. CSV bisa dibuka di Excel atau Google Sheets.</p>
-          <div className="btn-row">
-            <button className="btn ghost" onClick={() => void exportData()}><Icon name="download" size={16} /> Ekspor JSON</button>
-            <button className="btn ghost" onClick={() => void exportCsv()}><Icon name="download" size={16} /> Ekspor CSV</button>
-            <button className="btn ghost" onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} /> Impor JSON</button>
-            <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importData(f); e.target.value = ''; }} />
-          </div>
+          <CardHead icon="shield" title="Keamanan & kesehatan" sub="Kunci aplikasi dan data dari Health Connect" />
+          <Row title="Kunci aplikasi" sub={settings.lock ? `Aktif · ${settings.lock.biometric ? 'PIN atau biometrik' : 'PIN'}` : 'Minta PIN saat aplikasi dibuka'}>
+            <button className="btn ghost small" onClick={() => setShowLock(true)}><Icon name="lock" size={16} /> {settings.lock ? 'Atur' : 'Aktifkan'}</button>
+          </Row>
+          {healthAvailable() && <HealthRow />}
+          {!healthAvailable() && <p className="muted small">Check-in otomatis dari langkah, tidur, dan olahraga tersedia di aplikasi Android lewat Health Connect.</p>}
         </div>
+
+        <DataCard CardHead={CardHead} />
 
         <div className="card span-2">
           <div className="about">
@@ -255,59 +236,9 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           </div>
         </Modal>
       )}
+      {showLock && <LockSettingsDialog onClose={() => setShowLock(false)} />}
       {showDelete && auth && <DeleteAccount onClose={() => setShowDelete(false)} onDone={() => { setShowDelete(false); signOut(false); setMsg('Akun dan data di server telah dihapus. Data lokal tetap ada di perangkat ini.'); }} />}
     </section>
-  );
-}
-
-function AuthForm({ defaultServer }: { defaultServer: string }) {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [server, setServer] = useState(defaultServer);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    const srv = server.trim().replace(/\/+$/, '');
-    if (srv && !/^https?:\/\/[^\s]+$/.test(srv)) return setError('Alamat server harus diawali http:// atau https://');
-    setBusy(true);
-    try {
-      const r = mode === 'login' ? await api.login(srv, email.trim(), password) : await api.register(srv, email.trim(), password);
-      actions.setSettings({ server: srv });
-      await signedIn(srv, r.token, r.user.email);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Terjadi kesalahan');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form className="form" onSubmit={submit}>
-      <p className="muted small">Masuk untuk menyinkronkan kebiasaan antara HP, tablet, dan komputer.</p>
-      <div className="segmented small">
-        <button type="button" className={mode === 'login' ? 'on' : ''} aria-pressed={mode === 'login'} onClick={() => setMode('login')}>Masuk</button>
-        <button type="button" className={mode === 'register' ? 'on' : ''} aria-pressed={mode === 'register'} onClick={() => setMode('register')}>Daftar</button>
-      </div>
-      <label className="field">
-        <span>Alamat server</span>
-        <input value={server} onChange={(e) => setServer(e.target.value)} placeholder="https://habit.contoh.id" inputMode="url" autoCapitalize="off" />
-        <small className="muted">Versi web yang dibuka dari server itu sendiri boleh dikosongkan.</small>
-      </label>
-      <label className="field">
-        <span>Email</span>
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
-      </label>
-      <label className="field">
-        <span>Kata sandi</span>
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={8} required />
-      </label>
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <button className="btn primary" disabled={busy}>{busy ? 'Memproses…' : mode === 'login' ? 'Masuk' : 'Buat akun'}</button>
-    </form>
   );
 }
 
@@ -333,5 +264,24 @@ function DeleteAccount({ onClose, onDone }: { onClose: () => void; onDone: () =>
         <div className="btn-row"><button type="button" className="btn ghost" onClick={onClose}>Batal</button><button className="btn danger">Hapus permanen</button></div>
       </form>
     </Modal>
+  );
+}
+
+/** Status Health Connect + tombol izin / tarik sekarang. */
+function HealthRow() {
+  const habits = useStore((s) => Object.values(s.habits).filter((h) => h.health && !h.deleted).length);
+  const [st, setSt] = useState<'ok' | 'missing' | 'unsupported' | null>(null);
+  useEffect(() => { void healthStatus().then(setSt); }, []);
+  const pull = async () => {
+    const used = [...new Set(Object.values(getState().habits).filter((h) => h.health && !h.deleted).map((h) => h.health!))];
+    if (used.length) await requestHealth(used);
+    const n = await pullHealth(true);
+    toast({ title: n ? `${n} check-in diperbarui dari Health Connect` : 'Sudah terbaru', icon: 'heart' });
+  };
+  return (
+    <Row title="Health Connect" sub={st === 'unsupported' ? 'Tidak didukung di HP ini' : st === 'missing' ? 'Pasang Health Connect dari Play Store' : habits ? `${habits} kebiasaan tercentang otomatis` : 'Hubungkan kebiasaan lewat formulir kebiasaan'}>
+      {st === 'ok' && habits > 0 && <button className="btn ghost small" onClick={() => void pull()}><Icon name="sync" size={16} /> Tarik</button>}
+      {st !== 'unsupported' && <button className="btn ghost small" onClick={() => void openHealthSettings()}>{st === 'missing' ? 'Pasang' : 'Izin'}</button>}
+    </Row>
   );
 }

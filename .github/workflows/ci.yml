@@ -22,3 +22,4 @@ jobs:
           for i in $(seq 30); do curl -sf http://localhost:8787/api/health && break; sleep 1; done
           CHROME_PATH=$(which google-chrome) node e2e/sync.e2e.mjs
           CHROME_PATH=$(which google-chrome) node e2e/features.e2e.mjs
+          CHROME_PATH=$(which google-chrome) node e2e/v15.e2e.mjs

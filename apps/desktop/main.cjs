@@ -175,7 +175,10 @@ function updateTray() {
 
 function createTray() {
   try {
-    const img = nativeImage.createFromPath(ICON).resize({ width: process.platform === 'win32' ? 16 : 22 });
+    // Ikon tray khusus ukuran kecil (+ versi @2x/@3x untuk layar HiDPI, dipilih otomatis oleh Electron).
+    const trayFile = path.join(__dirname, 'tray', process.platform === 'win32' ? 'tray-win.png' : 'tray-linux.png');
+    let img = nativeImage.createFromPath(trayFile);
+    if (img.isEmpty()) img = nativeImage.createFromPath(ICON).resize({ width: process.platform === 'win32' ? 16 : 22 });
     tray = new Tray(img);
     tray.on('click', show);
     updateTray();
@@ -195,6 +198,43 @@ ipcMain.on('autostart', (_e, on) => {
   updateTray();
 });
 ipcMain.handle('autostart:get', () => getAutostart());
+
+/* ---------- Cadangan otomatis: Dokumen/Habit Tracker/Cadangan ---------- */
+const backupDir = () => path.join(app.getPath('documents'), 'Habit Tracker', 'Cadangan');
+// Hanya nama file cadangan buatan aplikasi; mencegah path traversal dari renderer.
+const BACKUP_NAME = /^habit-tracker-[0-9A-Za-z_-]{1,60}\.json$/;
+const backupPath = (name) => {
+  if (typeof name !== 'string' || !BACKUP_NAME.test(name)) throw new Error('Nama file tidak valid');
+  return path.join(backupDir(), name);
+};
+ipcMain.handle('backup:list', () => {
+  try {
+    return fs.readdirSync(backupDir())
+      .filter((n) => BACKUP_NAME.test(n))
+      .map((name) => {
+        const st = fs.statSync(path.join(backupDir(), name));
+        return { name, size: st.size, mtime: st.mtimeMs };
+      });
+  } catch {
+    return [];
+  }
+});
+ipcMain.handle('backup:write', (_e, name, data) => {
+  if (typeof data !== 'string' || data.length > 50 * 1024 * 1024) throw new Error('Data cadangan tidak valid');
+  fs.mkdirSync(backupDir(), { recursive: true });
+  fs.writeFileSync(backupPath(name), data, 'utf8');
+  return true;
+});
+ipcMain.handle('backup:read', (_e, name) => fs.readFileSync(backupPath(name), 'utf8'));
+ipcMain.handle('backup:delete', (_e, name) => {
+  fs.rmSync(backupPath(name), { force: true });
+  return true;
+});
+ipcMain.handle('backup:open', () => {
+  fs.mkdirSync(backupDir(), { recursive: true });
+  return shell.openPath(backupDir());
+});
+ipcMain.handle('backup:dir', () => backupDir());
 
 app.on('second-instance', show);
 app.on('before-quit', () => {
