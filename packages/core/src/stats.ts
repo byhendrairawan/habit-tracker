@@ -313,7 +313,7 @@ export function badges(habits: Habit[], idx: CheckInIndex, todayKey: DateKey): B
     b('streak30', 'Sebulan konsisten', 'Streak 30 hari pada satu kebiasaan', 'flame', bestDays, 30),
     b('streak100', 'Seratus hari', 'Streak 100 hari pada satu kebiasaan', 'trophy', bestDays, 100),
     b('weeks8', 'Ritme mingguan', 'Target mingguan tercapai 8 minggu berturut-turut', 'today', bestWeeks, 8),
-    b('active14', 'Dua minggu aktif', '14 hari aktif berturut-turut', 'spark', activeBest, 14),
+    b('active14', 'Dua minggu aktif', '14 hari aktif berturut-turut', 'sun', activeBest, 14),
     b('perfect10', 'Sepuluh hari sempurna', '10 hari dengan semua kebiasaan selesai', 'star', perfect, 10),
     b('total100', 'Seratus centang', '100 kebiasaan diselesaikan', 'target', total, 100),
     b('total500', 'Lima ratus centang', '500 kebiasaan diselesaikan', 'target', total, 500),

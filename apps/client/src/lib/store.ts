@@ -193,7 +193,20 @@ export const actions = {
   setValue(habitId: string, date: string, value: number) {
     const id = checkInId(habitId, date);
     const v = value === SKIP_VALUE ? SKIP_VALUE : Math.max(0, value);
-    const c: CheckIn = { id, habitId, date, value: v, updatedAt: now(), deleted: v === 0 };
+    const prev = state.checkins[id];
+    const keep = prev && !prev.deleted ? { ...(prev.note && { note: prev.note }), ...(prev.mood && { mood: prev.mood }) } : {};
+    const c: CheckIn = { id, habitId, date, value: v, updatedAt: now(), deleted: v === 0 && !keep.note && !keep.mood, ...keep };
+    setState((s) => ({ checkins: { ...s.checkins, [id]: c }, dirtyCheckins: addUnique(s.dirtyCheckins, id) }));
+    onChange?.();
+  },
+
+  /** Simpan catatan dan/atau suasana hati untuk satu hari (tanpa mengubah progres). */
+  setNote(habitId: string, date: string, note: string, mood: number | null) {
+    const id = checkInId(habitId, date);
+    const prev = state.checkins[id];
+    const value = prev && !prev.deleted ? prev.value : 0;
+    const n = note.trim().slice(0, 280);
+    const c: CheckIn = { id, habitId, date, value, updatedAt: now(), deleted: value === 0 && !n && !mood, ...(n && { note: n }), ...(mood && { mood }) };
     setState((s) => ({ checkins: { ...s.checkins, [id]: c }, dirtyCheckins: addUnique(s.dirtyCheckins, id) }));
     onChange?.();
   },

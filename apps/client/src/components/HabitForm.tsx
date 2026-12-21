@@ -1,8 +1,8 @@
-import { type Frequency, type Habit, type TimeOfDay, today, validateHabit } from '@habit/core';
-import { type FormEvent, useState } from 'react';
+import { type Frequency, type Habit, type HabitKind, type TimeOfDay, remindersOf, supportsChallenge, today, validateHabit } from '@habit/core';
+import { type FormEvent, useMemo, useState } from 'react';
 import { toast } from '../lib/toast';
 import { DAY_SHORT, TIME_LABEL, WEEK_ORDER } from '../lib/format';
-import { type HabitInput, actions } from '../lib/store';
+import { type HabitInput, actions, getState } from '../lib/store';
 import { Glyph, HABIT_GLYPHS, HABIT_GLYPH_KEYS, HabitTile, habitGlyphKey } from './Glyph';
 import { Modal } from './Modal';
 
@@ -20,6 +20,12 @@ export const TEMPLATES: HabitInput[] = [
 ];
 
 type FreqKind = Frequency['kind'];
+/** Kelompok di kontrol segmen; pilihan rinci ada di bawahnya. */
+type FreqGroup = 'daily' | 'weekdays' | 'week' | 'other';
+const GROUP_OF: Record<FreqKind, FreqGroup> = { daily: 'daily', weekdays: 'weekdays', perWeek: 'week', weeklyTotal: 'week', everyN: 'other', perMonth: 'other' };
+
+export const DEFAULT_CATEGORIES = ['Kesehatan', 'Kebugaran', 'Pikiran', 'Belajar', 'Rohani', 'Keuangan', 'Rumah', 'Kerja'];
+const MAX_REMINDERS = 5;
 
 /** Kata kunci nama -> ikon, untuk menyarankan ikon otomatis saat mengetik nama. */
 const ICON_HINTS: [string, string[]][] = [
@@ -68,17 +74,38 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
   const [kind, setKind] = useState<FreqKind>(habit?.frequency.kind ?? 'daily');
   const [days, setDays] = useState<number[]>(habit?.frequency.kind === 'weekdays' ? habit.frequency.days : [1, 2, 3, 4, 5]);
   const [times, setTimes] = useState(habit?.frequency.kind === 'perWeek' ? habit.frequency.times : 3);
+  const [monthTimes, setMonthTimes] = useState(habit?.frequency.kind === 'perMonth' ? habit.frequency.times : 4);
+  const [every, setEvery] = useState(habit?.frequency.kind === 'everyN' ? habit.frequency.every : 2);
+  const [habitKind, setHabitKind] = useState<HabitKind>(habit?.kind ?? 'build');
+  const [category, setCategory] = useState(habit?.category ?? '');
+  const [goalOn, setGoalOn] = useState(!!habit?.goalDays);
+  const [goalDays, setGoalDays] = useState(habit?.goalDays ?? 30);
   const [target, setTarget] = useState(String(habit?.target ?? 1));
   const [unit, setUnit] = useState(habit?.unit ?? 'kali');
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(habit?.timeOfDay ?? 'anytime');
-  const [reminder, setReminder] = useState(habit?.reminder ?? '');
+  const [reminders, setReminders] = useState<string[]>(habit ? remindersOf(habit) : []);
   const [startDate, setStartDate] = useState(habit?.startDate ?? today());
   const [error, setError] = useState<string | null>(null);
   const [iconTouched, setIconTouched] = useState(!!habit);
   const [allIcons, setAllIcons] = useState(false);
   const [more, setMore] = useState(!!habit);
 
-  const frequency: Frequency = kind === 'daily' ? { kind } : kind === 'weekdays' ? { kind, days: [...days].sort() } : { kind, times };
+  const avoid = habitKind === 'avoid';
+  const frequency: Frequency = avoid ? { kind: 'daily' }
+    : kind === 'daily' ? { kind }
+    : kind === 'weekdays' ? { kind, days: [...days].sort() }
+    : kind === 'perWeek' ? { kind, times }
+    : kind === 'perMonth' ? { kind, times: monthTimes }
+    : kind === 'everyN' ? { kind, every }
+    : { kind: 'weeklyTotal' };
+  const group = GROUP_OF[kind];
+  const setGroup = (g: FreqGroup) => setKind(g === 'daily' ? 'daily' : g === 'weekdays' ? 'weekdays' : g === 'week' ? 'perWeek' : 'everyN');
+  const canGoal = supportsChallenge({ frequency });
+  const categories = useMemo(() => {
+    const used = Object.values(getState().habits).filter((h) => !h.deleted).map((h) => h.category).filter((c): c is string => !!c);
+    return [...new Set([...used, ...DEFAULT_CATEGORIES])];
+  }, []);
+  const cleanReminders = [...new Set(reminders.filter(Boolean))].sort();
 
   const onName = (v: string) => {
     setName(v);
@@ -93,21 +120,27 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
     setName(t.name); setIcon(t.icon); setColor(t.color); setKind(t.frequency.kind);
     if (t.frequency.kind === 'weekdays') setDays(t.frequency.days);
     if (t.frequency.kind === 'perWeek') setTimes(t.frequency.times);
-    setTarget(String(t.target)); setUnit(t.unit); setTimeOfDay(t.timeOfDay); setReminder(t.reminder ?? '');
+    setTarget(String(t.target)); setUnit(t.unit); setTimeOfDay(t.timeOfDay); setReminders(t.reminder ? [t.reminder] : []);
+    if (t.category) setCategory(t.category);
   };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const input: HabitInput = { name: name.trim(), icon, color, frequency, target: Number(target), unit: unit.trim() || 'kali', timeOfDay, reminder: reminder || null, startDate };
+    const input: HabitInput = {
+      name: name.trim(), icon, color, frequency, target: avoid ? 1 : Number(target), unit: avoid ? 'kali' : unit.trim() || 'kali', timeOfDay,
+      reminder: cleanReminders[0] ?? null, reminders: cleanReminders, startDate,
+      kind: habitKind, category: category.trim() || undefined, goalDays: goalOn && canGoal ? Math.round(goalDays) : undefined,
+    };
     const probe = { ...input, id: 'x', archived: false, sortOrder: 0, createdAt: 0, updatedAt: 0, deleted: false };
     const err = validateHabit(probe);
     if (err) {
       const msg: Record<string, string> = {
         name: 'Nama wajib diisi (maks. 80 karakter).', target: 'Target harus angka lebih dari 0.', 'frequency.days': 'Pilih minimal satu hari.',
-        startDate: 'Tanggal mulai tidak valid.', reminder: 'Jam pengingat tidak valid.',
+        startDate: 'Tanggal mulai tidak valid.', reminder: 'Jam pengingat tidak valid.', reminders: 'Jam pengingat tidak valid.',
+        'frequency.every': 'Jarak hari harus 2–60.', 'frequency.times': 'Jumlah kali tidak valid.', goalDays: 'Lama tantangan 1–366 hari.', category: 'Kategori maks. 24 karakter.',
       };
       setError(msg[err] ?? `Data tidak valid (${err}).`);
-      if (['target', 'startDate', 'reminder'].includes(err)) setMore(true);
+      if (['target', 'startDate', 'reminder', 'reminders', 'goalDays', 'category'].includes(err)) setMore(true);
       return;
     }
     if (habit) actions.updateHabit(habit.id, input);
@@ -140,7 +173,12 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
             <input value={name} onChange={(e) => onName(e.target.value)} maxLength={80} placeholder="mis. Minum air" required enterKeyHint="done" />
           </label>
         </div>
-        {!habit && !name && (
+        <div className="segmented kind-pick" role="group" aria-label="Jenis kebiasaan">
+          <button type="button" className={!avoid ? 'on' : ''} aria-pressed={!avoid} onClick={() => setHabitKind('build')}>Bangun kebiasaan</button>
+          <button type="button" className={avoid ? 'on' : ''} aria-pressed={avoid} onClick={() => setHabitKind('avoid')}>Hindari kebiasaan</button>
+        </div>
+        {avoid && <p className="muted small">Contoh: tidak merokok, kurangi kopi. Setiap hari dihitung bersih kecuali kamu mencatat kejadian.</p>}
+        {!habit && !name && !avoid && (
           <div className="templates" aria-label="Templat cepat">
             <span className="muted small templates-label">Atau mulai dari templat</span>
             {TEMPLATES.map((t) => (
@@ -167,13 +205,26 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
             ))}
           </div>
         </fieldset>
+        {!avoid && (
         <fieldset className="field">
           <legend>Frekuensi</legend>
           <div className="segmented">
-            {([['daily', 'Setiap hari'], ['weekdays', 'Hari tertentu'], ['perWeek', 'X kali/minggu']] as [FreqKind, string][]).map(([k, l]) => (
-              <button type="button" key={k} className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>
+            {([['daily', 'Setiap hari'], ['weekdays', 'Hari tertentu'], ['week', 'Per minggu'], ['other', 'Lainnya']] as [FreqGroup, string][]).map(([g, l]) => (
+              <button type="button" key={g} className={group === g ? 'on' : ''} aria-pressed={group === g} onClick={() => setGroup(g)}>{l}</button>
             ))}
           </div>
+          {group === 'week' && (
+            <div className="sub-pick" role="radiogroup" aria-label="Jenis target mingguan">
+              <button type="button" role="radio" aria-checked={kind === 'perWeek'} className={`chip${kind === 'perWeek' ? ' on' : ''}`} onClick={() => setKind('perWeek')}>Jumlah hari</button>
+              <button type="button" role="radio" aria-checked={kind === 'weeklyTotal'} className={`chip${kind === 'weeklyTotal' ? ' on' : ''}`} onClick={() => setKind('weeklyTotal')}>Total mingguan</button>
+            </div>
+          )}
+          {group === 'other' && (
+            <div className="sub-pick" role="radiogroup" aria-label="Pola jadwal">
+              <button type="button" role="radio" aria-checked={kind === 'everyN'} className={`chip${kind === 'everyN' ? ' on' : ''}`} onClick={() => setKind('everyN')}>Setiap beberapa hari</button>
+              <button type="button" role="radio" aria-checked={kind === 'perMonth'} className={`chip${kind === 'perMonth' ? ' on' : ''}`} onClick={() => setKind('perMonth')}>Per bulan</button>
+            </div>
+          )}
           {kind === 'weekdays' && (
             <div className="weekday-pick">
               {WEEK_ORDER.map((d) => (
@@ -183,10 +234,22 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
           )}
           {kind === 'perWeek' && (
             <label className="inline">
-              <input type="number" min={1} max={7} value={times} onChange={(e) => setTimes(Math.max(1, Math.min(7, Number(e.target.value) || 1)))} /> kali per minggu
+              <input type="number" min={1} max={7} value={times} onChange={(e) => setTimes(Math.max(1, Math.min(7, Number(e.target.value) || 1)))} /> hari per minggu
+            </label>
+          )}
+          {kind === 'weeklyTotal' && <p className="muted small">Isi target total per minggu di "Opsi lain", mis. 150 menit. Setiap hari kamu menambah sedikit demi sedikit.</p>}
+          {kind === 'everyN' && (
+            <label className="inline">
+              Setiap <input type="number" min={2} max={60} value={every} onChange={(e) => setEvery(Math.max(2, Math.min(60, Number(e.target.value) || 2)))} /> hari, mulai dari tanggal mulai
+            </label>
+          )}
+          {kind === 'perMonth' && (
+            <label className="inline">
+              <input type="number" min={1} max={31} value={monthTimes} onChange={(e) => setMonthTimes(Math.max(1, Math.min(31, Number(e.target.value) || 1)))} /> kali per bulan
             </label>
           )}
         </fieldset>
+        )}
         <fieldset className="field">
           <legend>Waktu</legend>
           <div className="segmented">
@@ -198,11 +261,16 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
         <details className="more" open={more} onToggle={(e) => setMore((e.currentTarget as HTMLDetailsElement).open)}>
           <summary>
             <span>Opsi lain</span>
-            <span className="muted small">Target {target || '–'} {unit || 'kali'}{reminder ? ` · pengingat ${reminder}` : ''}</span>
+            <span className="muted small">{[
+              !avoid && `Target ${target || '–'} ${unit || 'kali'}${kind === 'weeklyTotal' ? '/minggu' : ''}`,
+              cleanReminders.length ? `pengingat ${cleanReminders.join(', ')}` : '',
+              category, goalOn && canGoal ? `tantangan ${goalDays} hari` : '',
+            ].filter(Boolean).join(' · ')}</span>
           </summary>
+          {!avoid && (
           <div className="row-2">
             <label className="field">
-              <span>Target per hari</span>
+              <span>{kind === 'weeklyTotal' ? 'Target per minggu' : 'Target per hari'}</span>
               <input type="number" min={1} step="any" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />
             </label>
             <label className="field">
@@ -211,16 +279,40 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
               <datalist id="units">{['kali', 'menit', 'gelas', 'halaman', 'langkah', 'km', 'jam'].map((u) => <option key={u} value={u} />)}</datalist>
             </label>
           </div>
+          )}
+          <fieldset className="field">
+            <legend>Pengingat (opsional)</legend>
+            <div className="reminder-list">
+              {reminders.map((r, i) => (
+                <span className="reminder-item" key={i}>
+                  <input type="time" aria-label={`Jam pengingat ${i + 1}`} value={r} onChange={(e) => setReminders((cur) => cur.map((x, j) => (j === i ? e.target.value : x)))} />
+                  <button type="button" className="icon-btn small" aria-label={`Hapus pengingat ${i + 1}`} onClick={() => setReminders((cur) => cur.filter((_, j) => j !== i))}>×</button>
+                </span>
+              ))}
+              {reminders.length < MAX_REMINDERS && (
+                <button type="button" className="chip" onClick={() => setReminders((cur) => [...cur, cur.length ? '20:00' : '07:00'])}>+ Tambah jam</button>
+              )}
+            </div>
+          </fieldset>
           <div className="row-2">
             <label className="field">
-              <span>Pengingat (opsional)</span>
-              <input type="time" value={reminder} onChange={(e) => setReminder(e.target.value)} />
+              <span>Kategori (opsional)</span>
+              <input value={category} onChange={(e) => setCategory(e.target.value)} maxLength={24} list="categories" placeholder="mis. Kesehatan" />
+              <datalist id="categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
             </label>
             <label className="field">
               <span>Mulai tanggal</span>
               <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
             </label>
           </div>
+          {canGoal && (
+            <div className="goal-row">
+              <label className="inline">
+                <input type="checkbox" checked={goalOn} onChange={(e) => setGoalOn(e.target.checked)} /> Jadikan tantangan selama
+              </label>
+              <input type="number" min={1} max={366} value={goalDays} disabled={!goalOn} aria-label="Lama tantangan (hari)" onChange={(e) => setGoalDays(Math.max(1, Math.min(366, Number(e.target.value) || 1)))} /> hari
+            </div>
+          )}
         </details>
         {error && <p className="form-error" role="alert">{error}</p>}
       </form>

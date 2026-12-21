@@ -36,10 +36,25 @@ export function frequencyLabel(f: Frequency) {
       return WEEK_ORDER.filter((d) => f.days.includes(d)).map((d) => DAY_SHORT[d]).join(', ');
     case 'perWeek':
       return `${f.times}× per minggu`;
+    case 'perMonth':
+      return `${f.times}× per bulan`;
+    case 'everyN':
+      return `Setiap ${f.every} hari`;
+    case 'weeklyTotal':
+      return 'Total mingguan';
+    default:
+      return '';
   }
 }
 
+export function habitScheduleLabel(h: Habit) {
+  if (h.kind === 'avoid') return 'Dihindari';
+  if (h.frequency.kind === 'weeklyTotal') return `${fmtNum(h.target)} ${h.unit} per minggu`;
+  return frequencyLabel(h.frequency);
+}
+
 export function progressLabel(h: Habit, value: number) {
+  if (h.frequency.kind === 'weeklyTotal') return `${fmtNum(value)} / ${fmtNum(h.target)} ${h.unit} minggu ini`;
   if (h.target === 1 && (h.unit === 'kali' || h.unit === '')) return value >= 1 ? 'Selesai' : 'Belum';
   return `${fmtNum(value)} / ${fmtNum(h.target)} ${h.unit}`;
 }

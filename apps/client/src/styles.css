@@ -629,3 +629,48 @@ details.more .row-2 + .row-2 { margin-top: 12px; }
 }
 .check-btn { position: relative; }
 @keyframes ripple { 0% { transform: scale(.8); opacity: .6; } 100% { transform: scale(1.35); opacity: 0; } }
+
+/* ---------- v1.3: jenis kebiasaan, catatan, timer ---------- */
+.kind-pick { width: 100%; }
+.kind-pick button { flex: 1; }
+.sub-pick { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.chip.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-strong); font-weight: 650; }
+.reminder-list { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.reminder-item { display: inline-flex; align-items: center; gap: 2px; padding: 2px 2px 2px 0; }
+.goal-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.goal-row input[type='number'] { width: 76px; }
+.note-tag { display: inline-flex; align-items: center; color: var(--accent); flex-shrink: 0; font-size: 15px; }
+.check-btn.clean { color: var(--habit); border-color: color-mix(in srgb, var(--habit) 35%, var(--border)); background: color-mix(in srgb, var(--habit) 8%, var(--surface)); }
+.check-btn.slip { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
+.slip-count { font-weight: 700; font-size: 14px; font-feature-settings: 'tnum'; }
+.habit-row.slipped .habit-sub .lbl { color: var(--danger); }
+.mood-pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.mood { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
+.mood-face { font-size: 28px; line-height: 0; }
+.mood.on { border-color: var(--accent); background: var(--accent-soft); color: color-mix(in srgb, var(--accent) 75%, var(--text)); font-weight: 650; }
+textarea { width: 100%; resize: vertical; min-height: 90px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); }
+.counter { align-self: flex-end; margin-top: 4px; }
+.timer { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 8px 0; }
+.timer-time { font-size: 40px; font-weight: 650; letter-spacing: -0.03em; }
+.btn.big { padding: 12px 28px; font-size: 16px; }
+.notes-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.notes-list li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.notes-list .mood-face { font-size: 22px; color: var(--accent); }
+.challenge { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--accent-soft); margin-bottom: 14px; }
+.challenge .bar { height: 8px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 18%, transparent); overflow: hidden; }
+.challenge .bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.cat-tag { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; flex-shrink: 0; }
+.filter-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.filter-row::-webkit-scrollbar { display: none; }
+.filter-row .chip { flex-shrink: 0; }
+.cat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.cat-list li { display: flex; align-items: center; gap: 10px; }
+.cat-bar { width: 38%; height: 8px; border-radius: 8px; background: var(--ring-track); overflow: hidden; }
+.cat-bar i { display: block; height: 100%; background: var(--primary); border-radius: inherit; }
+.cat-list strong { width: 44px; text-align: right; }
+.badges { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.badges li { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--hairline); opacity: .72; }
+.badges li.earned { opacity: 1; background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.badge-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--surface); color: var(--faint); box-shadow: var(--shadow-sm); }
+.badges li.earned .badge-ic { color: var(--accent); }
+.badges strong { font-size: 14px; }

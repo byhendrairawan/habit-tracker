@@ -1,4 +1,4 @@
-import { type Insight, activeDayStreak, addDays, weekStart, bestActiveDayStreak, completionRate, habitStreak, insights, series, totalCheckIns } from '@habit/core';
+import { type Insight, activeDayStreak, addDays, badges, weekStart, bestActiveDayStreak, completionRate, habitStreak, insights, series, totalCheckIns } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { Heatmap, TrendLine, WeekBars } from '../components/Charts';
 import { Glyph, HabitTile } from '../components/Glyph';
@@ -16,7 +16,7 @@ function insightText(i: Insight): { icon: string; tone: string; title: string; b
     case 'bestWeekday':
       return { icon: 'star', tone: 'var(--accent)', title: `Hari paling produktif: ${DAY_LONG[i.weekday]}`, body: `Rata-rata ${pct(i.rate)} kebiasaan selesai pada hari ${DAY_LONG[i.weekday]}.` };
     case 'topStreak':
-      return { icon: 'flame', tone: '#d0662b', title: `Pertahankan "${i.name}"`, body: `Streak ${i.streak.current} ${i.streak.unit === 'days' ? 'hari' : 'minggu'} berturut-turut. Jangan putus!` };
+      return { icon: 'flame', tone: '#d0662b', title: `Pertahankan "${i.name}"`, body: `Streak ${i.streak.current} ${i.streak.unit === 'days' ? 'hari' : i.streak.unit === 'weeks' ? 'minggu' : 'bulan'} berturut-turut. Jangan putus!` };
     case 'needsAttention':
       return { icon: 'target', tone: 'var(--muted)', title: `"${i.name}" perlu perhatian`, body: `Baru ${pct(i.rate)} dalam 30 hari. Pertimbangkan jadwal atau target yang lebih ringan.` };
   }
@@ -46,7 +46,20 @@ export function Progress() {
   const { habits, idx } = useData();
   const t = useToday();
   const [range, setRange] = useState<30 | 90>(30);
-  const active = useMemo(() => habits.filter((h) => !h.archived), [habits]);
+  const [cat, setCat] = useState('');
+  const cats = useMemo(() => [...new Set(habits.filter((h) => !h.archived).map((h) => h.category).filter((c): c is string => !!c))].sort(), [habits]);
+  const activeCat = cats.includes(cat) ? cat : '';
+  const active = useMemo(() => habits.filter((h) => !h.archived && (!activeCat || h.category === activeCat)), [habits, activeCat]);
+  const byCat = useMemo(() => {
+    if (!cats.length) return [];
+    const from = addDays(t, -(range - 1));
+    const live = habits.filter((h) => !h.archived);
+    const rows = cats.map((c) => ({ c, n: live.filter((h) => h.category === c).length, r: completionRate(live.filter((h) => h.category === c), idx, from, t) }));
+    const none = live.filter((h) => !h.category);
+    if (none.length) rows.push({ c: 'Tanpa kategori', n: none.length, r: completionRate(none, idx, from, t) });
+    return rows;
+  }, [cats, habits, idx, t, range]);
+  const earned = useMemo(() => badges(habits, idx, t), [habits, idx, t]);
   const s = useMemo(() => {
     const rate = completionRate(active, idx, addDays(t, -(range - 1)), t);
     const streaks = active.map((h) => ({ h, s: habitStreak(h, idx, t) }));
@@ -72,6 +85,12 @@ export function Progress() {
           {([30, 90] as const).map((r) => <button key={r} className={range === r ? 'on' : ''} aria-pressed={range === r} onClick={() => setRange(r)}>{r} hari</button>)}
         </div>
       </header>
+      {cats.length > 0 && (
+        <div className="filter-row" role="group" aria-label="Kategori">
+          <button className={`chip${!activeCat ? ' on' : ''}`} aria-pressed={!activeCat} onClick={() => setCat('')}>Semua</button>
+          {cats.map((c) => <button key={c} className={`chip${activeCat === c ? ' on' : ''}`} aria-pressed={activeCat === c} onClick={() => setCat(c)}>{c}</button>)}
+        </div>
+      )}
       <div className="stats-grid">
         <Stat icon="target" value={pct(s.rate)} label={`Penyelesaian ${range} hari`} />
         <Stat icon="flame" value={`${s.activeDays}`} label="Hari aktif beruntun" hint="Hari berturut-turut dengan minimal 75% kebiasaan selesai" />
@@ -100,7 +119,7 @@ export function Progress() {
                   <HabitTile icon={h.icon} color={h.color} size="sm" />
                   <span className="grow">{h.name}</span>
                   <span className="streak-num"><Glyph name="flame" size={16} /> {st.current}</span>
-                  <span className="muted small">terbaik {st.best} {st.unit === 'days' ? 'hr' : 'mg'}</span>
+                  <span className="muted small">terbaik {st.best} {st.unit === 'days' ? 'hr' : st.unit === 'weeks' ? 'mg' : 'bln'}</span>
                 </li>
               ))}
             </ul>
@@ -109,6 +128,32 @@ export function Progress() {
         <div className="card">
           <h3 className="card-title"><Glyph name="star" size={18} /> Insight</h3>
           <InsightList />
+        </div>
+        {byCat.length > 0 && (
+          <div className="card">
+            <h3 className="card-title"><Glyph name="tag" size={18} /> Per kategori · {range} hari</h3>
+            <ul className="cat-list">
+              {byCat.map((r) => (
+                <li key={r.c}>
+                  <span className="grow">{r.c} <span className="muted small">· {r.n}</span></span>
+                  <span className="cat-bar" aria-hidden="true"><i style={{ width: `${Math.round((r.r ?? 0) * 100)}%` }} /></span>
+                  <strong className="num">{pct(r.r)}</strong>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className={`card${byCat.length ? '' : ' span-2'}`}>
+          <h3 className="card-title"><Glyph name="trophy" size={18} /> Lencana · {earned.filter((b) => b.earned).length}/{earned.length}</h3>
+          <ul className="badges">
+            {earned.map((b) => (
+              <li key={b.id} className={b.earned ? 'earned' : ''} title={b.desc}>
+                <span className="badge-ic"><Glyph name={b.icon} size={22} solid={b.earned} /></span>
+                <strong>{b.title}</strong>
+                <span className="muted small">{b.earned ? b.desc : `${Math.round(b.progress * 100)}% · ${b.desc}`}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </section>

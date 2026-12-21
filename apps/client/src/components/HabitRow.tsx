@@ -1,8 +1,11 @@
-import { type Habit, SKIP_VALUE, addDays, checkInId, weekStart } from '@habit/core';
+import { type Habit, SKIP_VALUE, addDays, checkInId, indexCheckIns, isAvoid, periodProgressUntil, weekStart } from '@habit/core';
 import { useEffect, useRef, useState } from 'react';
-import { frequencyLabel, progressLabel } from '../lib/format';
+import { habitScheduleLabel, progressLabel } from '../lib/format';
+import { MOODS, NoteDialog } from './NoteDialog';
+import { TimerDialog, isTimed } from './TimerDialog';
 import { celebrate, haptic } from '../lib/platform';
-import { actions, getState } from '../lib/store';
+import { actions, getState, useStore } from '../lib/store';
+import type { CheckIn } from '@habit/core';
 import { toast } from '../lib/toast';
 import { Glyph, HabitTile } from './Glyph';
 import { Icon } from './Icon';
@@ -25,6 +28,16 @@ function skipsThisWeek(habitId: string, date: string) {
   return n;
 }
 
+/** Check-in satu habit pada minggu yang memuat `date` (untuk total mingguan). */
+function weekCheckins(all: Record<string, CheckIn>, habitId: string, date: string): CheckIn[] {
+  const out: CheckIn[] = [];
+  for (let k = weekStart(date), i = 0; i < 7 && k <= date; i++, k = addDays(k, 1)) {
+    const c = all[checkInId(habitId, k)];
+    if (c) out.push(c);
+  }
+  return out;
+}
+
 /** Ubah nilai lalu tampilkan toast dengan tombol Urungkan. */
 function commit(habit: Habit, date: string, next: number, title: string, icon = 'check') {
   const prev = actions.valueOf(habit.id, date);
@@ -32,13 +45,24 @@ function commit(habit: Habit, date: string, next: number, title: string, icon = 
   toast({ title, icon, ttl: 5000, action: { label: 'Urungkan', run: () => actions.setValue(habit.id, date, prev) } });
 }
 
-export function HabitRow({ habit, value, done, skipped, date, locked, onEdit }: {
+export function HabitRow({ habit, value, done: dayDone, skipped, date, locked, onEdit }: {
   habit: Habit; value: number; done: boolean; skipped?: boolean; date: string; locked?: boolean; onEdit: (h: Habit) => void;
 }) {
-  const multi = habit.target > 1;
+  const avoid = isAvoid(habit);
+  const weekly = habit.frequency.kind === 'weeklyTotal';
+  const checkin = useStore((s) => s.checkins[checkInId(habit.id, date)]);
+  const note = checkin && !checkin.deleted ? checkin.note : undefined;
+  const mood = checkin && !checkin.deleted ? checkin.mood : undefined;
+  // Total minggu ini untuk target mingguan (hanya dihitung bila perlu).
+  const weekTotal = useStore((s) => (weekly ? periodProgressUntil(habit, indexCheckIns(weekCheckins(s.checkins, habit.id, date)), date) : 0));
+  const shownValue = weekly ? weekTotal : value;
+  const done = weekly ? weekTotal >= habit.target : dayDone;
+  const multi = !avoid && habit.target > 1;
   const step = stepFor(habit);
   const [askValue, setAskValue] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [askNote, setAskNote] = useState(false);
+  const [timer, setTimerOpen] = useState(false);
+  const press = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressed = useRef(false);
   // Animasi hanya saat status berubah menjadi selesai, bukan saat daftar pertama kali tampil.
   const [flash, setFlash] = useState(false);
@@ -54,7 +78,7 @@ export function HabitRow({ habit, value, done, skipped, date, locked, onEdit }: 
   }, [done]);
 
   const complete = () => {
-    commit(habit, date, habit.target, `${habit.name} selesai`);
+    commit(habit, date, weekly ? value + Math.max(0, habit.target - weekTotal) : habit.target, `${habit.name} selesai`);
     haptic('success');
     celebrate(habit.id, date);
   };
@@ -65,6 +89,22 @@ export function HabitRow({ habit, value, done, skipped, date, locked, onEdit }: 
       return;
     }
     if (locked) return;
+    if (avoid) {
+      commit(habit, date, value + 1, value ? `${habit.name}: tercatat ${value + 1}× hari ini` : `${habit.name}: kejadian dicatat`, 'alert');
+      haptic();
+      return;
+    }
+    if (weekly) {
+      if (done) {
+        if (value > 0) commit(habit, date, 0, `${habit.name}: isian hari ini dibatalkan`, 'undo');
+        haptic();
+        return;
+      }
+      if (weekTotal + step >= habit.target) return complete();
+      actions.setValue(habit.id, date, value + step);
+      haptic();
+      return;
+    }
     if (done) {
       commit(habit, date, 0, `${habit.name} dibatalkan`, 'undo');
       haptic();
@@ -76,14 +116,14 @@ export function HabitRow({ habit, value, done, skipped, date, locked, onEdit }: 
   };
 
   const clearTimer = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
+    if (press.current) clearTimeout(press.current);
+    press.current = null;
   };
   const onPointerDown = (e: React.PointerEvent) => {
     if (locked || done || !multi || e.button !== 0) return;
     longPressed.current = false;
     clearTimer();
-    timer.current = setTimeout(() => {
+    press.current = setTimeout(() => {
       longPressed.current = true;
       complete();
     }, LONG_PRESS_MS);
@@ -91,17 +131,21 @@ export function HabitRow({ habit, value, done, skipped, date, locked, onEdit }: 
 
   const mainLabel = locked
     ? `${habit.name}: tanggal mendatang`
+    : avoid
+      ? `Catat kejadian ${habit.name}`
     : done
       ? `Batalkan ${habit.name}`
       : multi
         ? `Tambah ${step} ${habit.unit} untuk ${habit.name}`
         : `Tandai ${habit.name} selesai`;
 
-  const canSkip = habit.frequency.kind !== 'perWeek' && !locked;
+  const canSkip = !avoid && !['perWeek', 'perMonth', 'weeklyTotal'].includes(habit.frequency.kind) && !locked;
+  const timed = isTimed(habit) && !locked && !done && !skipped;
+  const slips = avoid ? value : 0;
   const skipsLeft = canSkip && !skipped ? MAX_SKIPS_PER_WEEK - skipsThisWeek(habit.id, date) : 0;
 
   return (
-    <li className={`habit-row${done ? ' is-done' : ''}${flash ? ' flash' : ''}${skipped ? ' is-skipped' : ''}`} style={{ ['--habit' as string]: habit.color }}>
+    <li className={`habit-row${done ? ' is-done' : ''}${avoid ? ' is-avoid' : ''}${slips ? ' slipped' : ''}${flash ? ' flash' : ''}${skipped ? ' is-skipped' : ''}`} style={{ ['--habit' as string]: habit.color }}>
       <button
         className="habit-main"
         onClick={onMain}
@@ -123,17 +167,22 @@ export function HabitRow({ habit, value, done, skipped, date, locked, onEdit }: 
               <span className="skip-tag"><Glyph name="skip" size={13} /> Dilewati hari ini</span>
             ) : (
               <>
-                <span className="lbl">{multi ? progressLabel(habit, value) : frequencyLabel(habit.frequency)}</span>
+                <span className="lbl">{avoid
+                  ? (slips ? `Terjadi ${slips}× hari ini` : locked ? 'Dihindari' : 'Bersih hari ini')
+                  : multi ? progressLabel(habit, shownValue) : habitScheduleLabel(habit)}</span>
               </>
             )}
+            {(note || mood) && <span className="note-tag" title={note ?? 'Suasana hati'}>{mood ? MOODS[mood - 1]!.face : <Icon name="note" size={12} />}</span>}
             {habit.reminder && !skipped && <span className="rem" title={`Pengingat ${habit.reminder}`}><Icon name="bell" size={12} /> {habit.reminder}</span>}
           </span>
         </span>
-        <span className={`check-btn${done ? ' on' : ''}${skipped ? ' skip' : ''}`} aria-hidden="true">
+        <span className={`check-btn${done && !avoid ? ' on' : ''}${avoid ? (slips ? ' slip' : ' clean') : ''}${skipped ? ' skip' : ''}`} aria-hidden="true">
           {skipped ? (
             <Icon name="skip" size={16} />
+          ) : avoid ? (
+            slips ? <span className="slip-count">{slips}×</span> : <Icon name="shield" size={20} />
           ) : multi && !done ? (
-            <ProgressRing value={value / habit.target} size={42} stroke={3.5} color="var(--habit)" track="var(--ring-track)">
+            <ProgressRing value={shownValue / habit.target} size={42} stroke={3.5} color="var(--habit)" track="var(--ring-track)">
               <Icon name="plus" size={16} />
             </ProgressRing>
           ) : (
@@ -142,7 +191,12 @@ export function HabitRow({ habit, value, done, skipped, date, locked, onEdit }: 
         </span>
       </button>
       <div className="habit-actions">
-        {multi && value > 0 && !done && !locked && (
+        {timed && (
+          <button className="icon-btn small" onClick={() => setTimerOpen(true)} aria-label={`Mulai timer ${habit.name}`} title="Mulai timer">
+            <Icon name="play" size={15} />
+          </button>
+        )}
+        {multi && value > 0 && !done && !locked && !timed && (
           <button className="icon-btn small" onClick={() => { actions.setValue(habit.id, date, Math.max(0, value - step)); haptic(); }} aria-label={`Kurangi ${step} ${habit.unit}`}>
             <Icon name="minus" size={16} />
           </button>
@@ -151,6 +205,10 @@ export function HabitRow({ habit, value, done, skipped, date, locked, onEdit }: 
           label={`Pilihan untuk ${habit.name}`}
           items={[
             multi && !done && !locked && { label: 'Tandai selesai', icon: <Icon name="check" size={16} />, run: complete },
+            isTimed(habit) && !done && !locked && !skipped && { label: 'Mulai timer', icon: <Icon name="timer" size={16} />, run: () => setTimerOpen(true) },
+            multi && value > 0 && !done && !locked && { label: `Kurangi ${step} ${habit.unit}`, icon: <Icon name="minus" size={16} />, run: () => actions.setValue(habit.id, date, Math.max(0, value - step)) },
+            avoid && slips > 0 && !locked && { label: 'Hapus catatan kejadian', icon: <Icon name="undo" size={16} />, run: () => commit(habit, date, 0, `${habit.name}: kembali bersih`, 'undo') },
+            !locked && { label: note || mood ? 'Ubah catatan…' : 'Catatan & suasana hati…', icon: <Icon name="note" size={16} />, run: () => setAskNote(true) },
             multi && !locked && { label: 'Atur jumlah…', icon: <Icon name="hash" size={16} />, run: () => setAskValue(true) },
             canSkip && !done && (skipped
               ? { label: 'Batalkan lewati', icon: <Icon name="undo" size={16} />, run: () => commit(habit, date, 0, `${habit.name} tidak lagi dilewati`, 'undo') }
@@ -163,16 +221,32 @@ export function HabitRow({ habit, value, done, skipped, date, locked, onEdit }: 
           ]}
         />
       </div>
-      {askValue && <ValueDialog habit={habit} value={value} onClose={() => setAskValue(false)} onSave={(v) => {
+      {askNote && <NoteDialog habit={habit} date={date} note={note ?? ''} mood={mood ?? null} onClose={() => setAskNote(false)} />}
+      {timer && <TimerDialog habit={habit} already={shownValue} onClose={() => setTimerOpen(false)} onSave={(minutes) => {
+        setTimerOpen(false);
+        const add = habit.unit === 'jam' ? Math.round((minutes / 60) * 100) / 100 : minutes;
+        if (add <= 0) return;
+        if (shownValue + add >= habit.target && !done) {
+          commit(habit, date, value + add, `${habit.name} selesai`);
+          haptic('success');
+          celebrate(habit.id, date);
+        } else commit(habit, date, value + add, `${habit.name}: +${add} ${habit.unit}`, 'timer');
+      }} />}
+      {askValue && <ValueDialog habit={habit} value={value} weekly={weekly} onClose={() => setAskValue(false)} onSave={(v) => {
         setAskValue(false);
-        if (v >= habit.target && !done) return complete();
+        if ((weekly ? weekTotal - value + v : v) >= habit.target && !done) {
+          commit(habit, date, v, `${habit.name} selesai`);
+          haptic('success');
+          celebrate(habit.id, date);
+          return;
+        }
         commit(habit, date, v, `${habit.name}: ${progressLabel(habit, v)}`);
       }} />}
     </li>
   );
 }
 
-function ValueDialog({ habit, value, onClose, onSave }: { habit: Habit; value: number; onClose: () => void; onSave: (v: number) => void }) {
+function ValueDialog({ habit, value, weekly, onClose, onSave }: { habit: Habit; value: number; weekly?: boolean; onClose: () => void; onSave: (v: number) => void }) {
   const [v, setV] = useState(String(value || ''));
   const n = Number(v);
   const ok = v !== '' && Number.isFinite(n) && n >= 0 && n <= 1_000_000;
@@ -184,7 +258,7 @@ function ValueDialog({ habit, value, onClose, onSave }: { habit: Habit; value: n
     >
       <form id="value-form" className="form" onSubmit={(e) => { e.preventDefault(); if (ok) onSave(n); }}>
         <label className="field">
-          <span>Jumlah hari ini (target {habit.target} {habit.unit})</span>
+          <span>Jumlah hari ini (target {habit.target} {habit.unit}{weekly ? ' per minggu' : ''})</span>
           <input type="number" inputMode="decimal" min={0} step="any" value={v} onChange={(e) => setV(e.target.value)} />
         </label>
         <div className="chips-row">
