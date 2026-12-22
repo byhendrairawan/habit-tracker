@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Latar splash Android 12+ mengikuti tema terang/gelap sistem. -->
-    <color name="splash_bg">#F4F1E9</color>
+    <color name="splash_bg">#F5F6F4</color>
 </resources>

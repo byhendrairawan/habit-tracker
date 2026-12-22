@@ -17,11 +17,11 @@ import { APP_VERSION, applyUpdate, checkForUpdate, useUpdate } from '../lib/upda
 
 export { APP_VERSION };
 
-function CardHead({ icon, title, sub }: { icon: string; title: string; sub?: string }) {
+function CardHead({ title, sub }: { title: string; sub?: string }) {
   return (
     <div className="card-head">
-      <span className="ic"><Glyph name={icon} size={20} /></span>
-      <div><h2>{title}</h2>{sub && <p>{sub}</p>}</div>
+      <h2>{title}</h2>
+      {sub && <p>{sub}</p>}
     </div>
   );
 }
@@ -35,7 +35,7 @@ function Row({ title, sub, children }: { title: string; sub?: ReactNode; childre
   );
 }
 
-const FONTS: [FontStyle, string, string][] = [['klasik', 'Klasik', 'Judul serif elegan'], ['modern', 'Modern', 'Sans di semua teks'], ['mudah', 'Mudah dibaca', 'Atkinson Hyperlegible']];
+const FONTS: [FontStyle, string, string][] = [['modern', 'Modern', 'Plus Jakarta Sans'], ['serif', 'Serif', 'Judul Instrument Serif'], ['mudah', 'Mudah dibaca', 'Atkinson Hyperlegible']];
 
 const ACCENTS: [Accent, string][] = [['evergreen', 'Evergreen'], ['terracotta', 'Terakota'], ['ocean', 'Samudra'], ['lavender', 'Lavender'], ['mono', 'Monokrom']];
 
@@ -45,6 +45,8 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   const sync = useStore((s) => s.sync);
   const pending = useStore((s) => s.dirtyHabits.length + s.dirtyCheckins.length);
   const update = useUpdate();
+  // 'klasik' = nilai bawaan versi lama; sekarang tampil sama dengan Modern.
+  const font = settings.fontStyle === 'klasik' ? 'modern' : settings.fontStyle;
   const [msg, setMsg] = useState<string | null>(null);
   const [perm, setPerm] = useState<string>('default');
   const [showDelete, setShowDelete] = useState(false);
@@ -85,16 +87,13 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   return (
     <section className="screen settings">
       <header className="screen-head">
-        <div>
-          <p className="eyebrow">Versi {APP_VERSION} · {platformName()}</p>
-          <h1 className="title">Pengaturan</h1>
-        </div>
+        <h1 className="title">Pengaturan</h1>
       </header>
       {msg && <p className="notice" role="status"><Glyph name="bell" size={18} /> <span className="grow">{msg}</span> <button className="link" onClick={() => setMsg(null)}>Tutup</button></p>}
 
       <div className="settings-grid">
         <div className="card">
-          <CardHead icon="palette" title="Profil & tampilan" sub="Nama sapaan dan tema warna" />
+          <CardHead title="Profil & tampilan" />
           <label className="field">
             <span>Nama panggilan</span>
             <input value={settings.name} maxLength={40} onChange={(e) => actions.setSettings({ name: e.target.value })} placeholder="mis. Hendra" />
@@ -121,7 +120,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
             <legend>Gaya huruf</legend>
             <div className="font-pick">
               {FONTS.map(([k, l, d]) => (
-                <button key={k} className={`font-opt${settings.fontStyle === k ? ' on' : ''}`} data-font-sample={k} aria-pressed={settings.fontStyle === k} onClick={() => actions.setSettings({ fontStyle: k })}>
+                <button key={k} className={`font-opt${font === k ? ' on' : ''}`} data-font-sample={k} aria-pressed={font === k} onClick={() => actions.setSettings({ fontStyle: k })}>
                   <span className="font-aa" aria-hidden="true">Aa</span><strong>{l}</strong><small>{d}</small>
                 </button>
               ))}
@@ -139,11 +138,11 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           <Row title="Hitam pekat (AMOLED)" sub="Latar hitam murni saat tema gelap, lebih hemat baterai di layar OLED">
             <input type="checkbox" className="toggle" aria-label="Hitam pekat (AMOLED)" checked={settings.amoled} onChange={(e) => actions.setSettings({ amoled: e.target.checked })} />
           </Row>
-          <button className="btn ghost desktop-only" onClick={onShortcuts}><Icon name="keyboard" size={16} /> Pintasan keyboard</button>
+          <button className="btn ghost desktop-only" onClick={onShortcuts}>Pintasan keyboard</button>
         </div>
 
         <div className="card">
-          <CardHead icon="bell" title="Notifikasi" sub={perm === 'denied' ? 'Izin ditolak di sistem' : perm === 'unsupported' ? 'Tidak didukung di perangkat ini' : 'Pengingat, ringkasan, dan capaian'} />
+          <CardHead title="Notifikasi" sub={perm === 'denied' ? 'Izin ditolak di sistem' : perm === 'unsupported' ? 'Tidak didukung di perangkat ini' : undefined} />
           <Row title="Pengingat kebiasaan" sub="Pada jam yang diatur di setiap kebiasaan">
             <input type="checkbox" className="toggle" aria-label="Pengingat kebiasaan" checked={settings.reminders} onChange={(e) => void setNotif({ reminders: e.target.checked }, e.target.checked)} />
           </Row>
@@ -163,11 +162,11 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
             <input type="checkbox" className="toggle" aria-label="Rayakan capaian" checked={settings.milestones} onChange={(e) => actions.setSettings({ milestones: e.target.checked })} />
           </Row>
           <p className="muted small">Di Android notifikasi dijadwalkan sistem, jadi tetap muncul saat aplikasi ditutup. Di komputer dan web, notifikasi muncul selama aplikasi terbuka.</p>
-          <button className="btn ghost" onClick={() => void testNotif()} disabled={perm === 'unsupported'}><Glyph name="bell" size={18} /> Kirim notifikasi uji</button>
+          <button className="btn ghost" onClick={() => void testNotif()} disabled={perm === 'unsupported'}>Kirim notifikasi uji</button>
         </div>
 
         <div className="card">
-          <CardHead icon="cloud" title="Akun & sinkronisasi" sub="Satu akun untuk HP, tablet, dan komputer" />
+          <CardHead title="Akun & sinkronisasi" sub="Satu akun untuk HP, tablet, dan komputer" />
           {DEMO ? (
             <p className="notice">Ini prototipe interaktif: data hanya tersimpan di browser ini. Sinkronisasi antar perangkat tersedia di aplikasi Android, Windows, Linux, dan web yang terhubung ke server.</p>
           ) : auth ? (
@@ -195,7 +194,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
         </div>
 
         <div className="card">
-          <CardHead icon="shield" title="Keamanan & kesehatan" sub="Kunci aplikasi dan data dari Health Connect" />
+          <CardHead title="Keamanan & kesehatan" />
           <Row title="Kunci aplikasi" sub={settings.lock ? `Aktif · ${settings.lock.biometric ? 'PIN atau biometrik' : 'PIN'}` : 'Minta PIN saat aplikasi dibuka'}>
             <button className="btn ghost small" onClick={() => setShowLock(true)}><Icon name="lock" size={16} /> {settings.lock ? 'Atur' : 'Aktifkan'}</button>
           </Row>
@@ -207,7 +206,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
 
         <div className="card span-2">
           <div className="about">
-            <Logo size={52} />
+            <Logo size={40} />
             <div className="grow">
               <strong>Habit Tracker</strong>
               <p className="muted small">Versi {APP_VERSION} untuk {platformName()}</p>

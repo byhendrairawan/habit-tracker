@@ -5,14 +5,14 @@ import { Flame } from '../components/Flame';
 import { Glyph, HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
-import { DAY_SHORT, TIME_ICON, TIME_LABEL, habitScheduleLabel, longDate, pct, shortDate } from '../lib/format';
+import { DAY_SHORT, TIME_LABEL, habitScheduleLabel, longDate, pct, shortDate } from '../lib/format';
 import { MOODS } from '../components/NoteDialog';
 import { useData, useToday } from '../lib/hooks';
 import { haptic } from '../lib/platform';
 import { actions, useStore } from '../lib/store';
 import { toast } from '../lib/toast';
 import { Menu } from '../components/Menu';
-import { CatChip, CatFilter, CategoryManager, useCategoryOf, useUsedCategories } from '../components/Categories';
+import { CatFilter, CategoryManager, useUsedCategories } from '../components/Categories';
 import { catKey } from '@habit/core';
 
 export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit) => void }) {
@@ -24,7 +24,6 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
   const [cat, setCat] = useState('');
   const [managing, setManaging] = useState(false);
   const cats = useUsedCategories(habits);
-  const catOf = useCategoryOf();
   const activeCat = cats.some((c) => catKey(c.name) === catKey(cat)) ? cat : '';
   const list = habits.filter((h) => h.archived === showArchived && (!activeCat || (!!h.category && catKey(h.category) === catKey(activeCat))));
   const archivedCount = habits.filter((h) => h.archived).length;
@@ -91,11 +90,11 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
     <section className="screen habits">
       <header className="screen-head">
         <div>
-          <p className="eyebrow">{habits.length - archivedCount} aktif · {archivedCount} diarsipkan</p>
           <h1 className="title">Kebiasaan</h1>
+          <p className="subtitle">{habits.length - archivedCount} aktif{archivedCount ? `, ${archivedCount} diarsipkan` : ''}</p>
         </div>
         <div className="head-actions">
-          <button className="btn ghost" onClick={() => setManaging(true)}><Glyph name="tag" size={17} /> Kategori</button>
+          <button className="btn ghost" onClick={() => setManaging(true)}>Kategori</button>
           <button className="btn primary wide-only" onClick={onAdd}><Icon name="plus" size={18} /> Baru</button>
         </div>
       </header>
@@ -113,7 +112,7 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
             const st = habitStreak(h, idx, t);
             const rate = completionRate([h], idx, addDays(t, -29), t);
             return (
-              <li key={h.id} data-id={h.id} className={`card manage-row${dragId === h.id ? ' dragging' : ''}`} style={{ ['--habit' as string]: h.color }}>
+              <li key={h.id} data-id={h.id} className={`manage-row${dragId === h.id ? ' dragging' : ''}`} style={{ ['--habit' as string]: h.color }}>
                 {!showArchived && !activeCat && (
                   <button className="drag-handle" aria-label={`Urutkan ${h.name} (panah atas/bawah)`} title="Seret untuk mengurutkan"
                     onPointerDown={(e) => startDrag(h, e)} onKeyDown={(e) => onHandleKey(h, i, e)}>
@@ -124,13 +123,11 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
                   <HabitTile icon={h.icon} color={h.color} />
                   <span className="habit-text">
                     <span className="habit-name">{h.name}</span>
-                    <span className="habit-chips">
-                      <span className="hchip"><Glyph name="today" size={13} /> {habitScheduleLabel(h)}</span>
-                      <span className="hchip"><Glyph name={TIME_ICON[h.timeOfDay]} size={13} /> {TIME_LABEL[h.timeOfDay]}</span>
-                      {isAvoid(h) ? <span className="hchip avoid"><Icon name="shield" size={12} /> Dihindari</span>
-                        : h.frequency.kind === 'weeklyTotal' || h.target <= 1 ? null
-                        : <span className="hchip"><Glyph name="target" size={13} /> {h.target} {h.unit}</span>}
-                      {h.category && <CatChip cat={catOf(h.category)!} small />}
+                    <span className="habit-meta">
+                      <span>{habitScheduleLabel(h)}</span>
+                      <span>{TIME_LABEL[h.timeOfDay]}</span>
+                      {isAvoid(h) || h.frequency.kind === 'weeklyTotal' || h.target <= 1 ? null : <span>{h.target} {h.unit}</span>}
+                      {h.category && <span>{h.category}</span>}
                     </span>
                     {!h.archived && <WeekDots habit={h} today={t} />}
                   </span>
@@ -208,7 +205,7 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
       </div>
       {d.ch && (
         <div className="challenge" role="group" aria-label="Tantangan">
-          <strong><Glyph name="trophy" size={16} /> {d.ch.status === 'won' ? 'Tantangan selesai!' : d.ch.status === 'over' ? 'Tantangan berakhir' : `Tantangan hari ke-${d.ch.day} dari ${habit.goalDays}`}</strong>
+          <strong>{d.ch.status === 'won' ? 'Tantangan selesai' : d.ch.status === 'over' ? 'Tantangan berakhir' : `Tantangan hari ke-${d.ch.day} dari ${habit.goalDays}`}</strong>
           <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={d.ch.goal} aria-valuenow={d.ch.done}><i style={{ width: `${(d.ch.done / d.ch.goal) * 100}%` }} /></div>
           <span className="muted small">{d.ch.done} dari {d.ch.goal} hari terjadwal tercapai · berakhir {longDate(d.ch.end)}</span>
         </div>
@@ -219,9 +216,9 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
         <div className="card stat"><strong className="stat-value num">{pct(d.r30)}</strong><span className="muted small">{avoid ? 'Bersih 30 hari' : '30 hari'}</span></div>
         <div className="card stat"><strong className="stat-value num">{pct(d.r90)}</strong><span className="muted small">{avoid ? 'Bersih 90 hari' : '90 hari'}</span></div>
       </div>
-      <h3 className="card-title"><Glyph name="today" size={18} /> Kalender</h3>
+      <h3 className="card-title">Kalender</h3>
       <ActivityCalendar data={d.heat} todayKey={t} />
-      <h3 className="card-title" style={{ marginTop: 16 }}><Glyph name="note" size={18} /> Catatan</h3>
+      <h3 className="card-title" style={{ marginTop: 16 }}>Catatan</h3>
       {notes.length === 0 ? <p className="muted small">Belum ada catatan. Tambahkan lewat menu ⋯ di layar Hari Ini.</p> : (
         <ul className="notes-list">
           {notes.map((c) => (

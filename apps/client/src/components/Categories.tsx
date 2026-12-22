@@ -20,20 +20,6 @@ export function useUsedCategories(habits: Habit[]) {
   return useMemo(() => usedCategories(habits, cats), [habits, cats]);
 }
 
-export function useCategoryOf() {
-  const cats = useCategories();
-  return (name?: string) => categoryOf(name, cats);
-}
-
-/** Lencana kecil: ikon berwarna + nama. */
-export function CatChip({ cat, small }: { cat: Category; small?: boolean }) {
-  return (
-    <span className={`cat-chip${small ? ' small' : ''}`} style={{ ['--cat' as string]: cat.color }}>
-      <Glyph name={cat.icon} size={small ? 13 : 15} solid /> {cat.name}
-    </span>
-  );
-}
-
 /** Ubin ikon kategori. */
 export function CatTile({ cat, size = 32 }: { cat: Pick<Category, 'icon' | 'color'>; size?: number }) {
   return (

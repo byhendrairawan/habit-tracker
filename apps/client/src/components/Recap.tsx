@@ -36,11 +36,11 @@ export const markRecapSeen = (from: DateKey) => {
 };
 
 function closing(rate: number | null) {
-  if (rate === null) return 'Minggu baru, halaman baru.';
-  if (rate >= 0.9) return 'Minggu yang luar biasa. Jaga ritmenya!';
-  if (rate >= 0.7) return 'Konsisten dan stabil. Terus begitu.';
-  if (rate >= 0.4) return 'Fondasinya sudah ada. Minggu ini sedikit lagi.';
-  return 'Tidak apa-apa. Mulai lagi dari satu kebiasaan kecil.';
+  if (rate === null) return 'Minggu itu belum ada catatan.';
+  if (rate >= 0.9) return 'Hampir semua jadwal terpenuhi.';
+  if (rate >= 0.7) return 'Sebagian besar jadwal terpenuhi.';
+  if (rate >= 0.4) return 'Sekitar separuh jadwal terpenuhi.';
+  return 'Banyak yang terlewat. Minggu ini bisa mulai dari satu kebiasaan.';
 }
 
 /**
@@ -150,18 +150,18 @@ function buildSlides(r: WeeklyRecap, habits: ReturnType<typeof useData>['habits'
         ))}
       </div>
       {r.bestDay ? <p className="st-title">Hari terbaik: {DAY_LONG[weekday(r.bestDay.date)]}</p> : <p className="st-title">Belum ada jadwal minggu itu</p>}
-      <p className="st-sub">{r.perfectDays > 0 ? `${r.perfectDays} hari sempurna minggu ini` : r.bestDay ? `${r.bestDay.done} dari ${r.bestDay.due} kebiasaan selesai` : ''}</p>
+      <p className="st-sub">{r.perfectDays > 0 ? `${r.perfectDays} hari sempurna` : r.bestDay ? `${r.bestDay.done} dari ${r.bestDay.due} kebiasaan selesai` : ''}</p>
     </div>,
   ];
   if (r.star) {
     slides.push(
       <div className="st-center" key="c">
-        <p className="st-eyebrow">Kebiasaan bintang</p>
+        <p className="st-eyebrow">Paling konsisten</p>
         <span className="st-tile"><HabitTile icon={r.star.habit.icon} color={r.star.habit.color} size="lg" done /></span>
         <p className="st-title">{r.star.habit.name}</p>
         <p className="st-sub">{Math.round(r.star.rate * 100)}% selesai sepanjang minggu</p>
         {r.needs && (
-          <p className="st-chip">Perlu perhatian: {r.needs.habit.name} ({Math.round(r.needs.rate * 100)}%). Coba kecilkan targetnya.</p>
+          <p className="st-chip">Paling sering terlewat: {r.needs.habit.name} ({Math.round(r.needs.rate * 100)}%)</p>
         )}
       </div>,
     );
@@ -169,7 +169,7 @@ function buildSlides(r: WeeklyRecap, habits: ReturnType<typeof useData>['habits'
   if (r.topStreak || r.grew.length) {
     slides.push(
       <div className="st-center" key="d">
-        <p className="st-eyebrow">Api & kebun</p>
+        <p className="st-eyebrow">Streak dan kebun</p>
         {r.topStreak && (
           <>
             <Flame n={r.topStreak.current * (r.topStreak.unit === 'days' ? 1 : 7)} size={72} />
@@ -185,7 +185,7 @@ function buildSlides(r: WeeklyRecap, habits: ReturnType<typeof useData>['habits'
                 return <span key={g.habit.id} title={`${g.habit.name}: ${g.name}`}><PlantArt level={p.level} color={g.habit.color} size={48} /><small>{g.habit.name}</small></span>;
               })}
             </div>
-            <p className="st-sub">{r.grew.length} tanaman naik tahap minggu ini</p>
+            <p className="st-sub">{r.grew.length} tanaman naik tahap</p>
           </>
         )}
       </div>,

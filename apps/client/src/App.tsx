@@ -180,11 +180,10 @@ export function App() {
       <a href="#main" className="skip">Lewati ke konten</a>
       <aside className="sidebar" aria-label="Navigasi utama">
         <div className="brand">
-          <Logo size={40} />
-          <div><strong>Habit Tracker</strong><span className="muted">Kebiasaan kecil, perubahan besar</span></div>
+          <Logo size={32} />
+          <strong>Habit Tracker</strong>
         </div>
         <button className="btn primary block" onClick={openAdd}><Icon name="plus" size={18} /> Kebiasaan baru <kbd>N</kbd></button>
-        <p className="side-label">Menu</p>
         <nav className="side-nav">
           {ROUTES.map((r, i) => (
             <button key={r.id} className={route === r.id ? 'on' : ''} aria-current={route === r.id ? 'page' : undefined} onClick={() => go(r.id)}>
@@ -211,7 +210,7 @@ export function App() {
 
       <nav className="tabbar" aria-label="Navigasi">
         {ROUTES.slice(0, 2).map((r) => <Tab key={r.id} r={r} on={route === r.id} go={go} />)}
-        <button className="tab-fab" onClick={openAdd} aria-label="Tambah kebiasaan"><Icon name="plus" size={26} /></button>
+        <button className="tab-fab" onClick={openAdd} aria-label="Tambah kebiasaan"><Icon name="plus" size={22} /></button>
         {ROUTES.slice(2).map((r) => <Tab key={r.id} r={r} on={route === r.id} go={go} />)}
       </nav>
 
@@ -243,7 +242,7 @@ function Tab({ r, on, go }: { r: { id: Route; label: string; icon: string }; on:
 }
 
 function SyncBadge({ signedIn, status, onClick }: { signedIn: boolean; status: string; onClick: () => void }) {
-  const label = !signedIn ? 'Lokal saja · masuk untuk sinkron' : status === 'syncing' ? 'Menyinkronkan…' : status === 'offline' ? 'Offline' : status === 'error' ? 'Sinkron gagal' : 'Tersinkron';
+  const label = !signedIn ? 'Hanya di perangkat ini' : status === 'syncing' ? 'Menyinkronkan…' : status === 'offline' ? 'Offline' : status === 'error' ? 'Sinkron gagal' : 'Tersinkron';
   return (
     <button className={`sync-badge ${signedIn ? status : 'local'}`} onClick={onClick}>
       <i aria-hidden="true" /> {label}
@@ -257,9 +256,9 @@ function Toasts() {
     <div className="toasts" role="status" aria-live="polite">
       {list.map((t) => (
         <div key={t.id} className={`toast ${t.tone ?? 'green'}`}>
-          <span className="ic"><Glyph name={t.icon ?? 'check'} size={20} /></span>
+          <Glyph name={t.icon ?? 'check'} size={20} />
           <div><strong>{t.title}</strong>{t.body && <span>{t.body}</span>}</div>
-          {t.action && <button className="btn primary" onClick={() => { t.action!.run(); dismiss(t.id); }}>{t.action.label}</button>}
+          {t.action && <button className="btn" onClick={() => { t.action!.run(); dismiss(t.id); }}>{t.action.label}</button>}
           <button className="icon-btn small" onClick={() => dismiss(t.id)} aria-label="Tutup notifikasi"><Icon name="close" size={16} /></button>
         </div>
       ))}
