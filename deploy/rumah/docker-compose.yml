@@ -1,0 +1,23 @@
+# Komputer sendiri + Cloudflare Tunnel: gratis, HTTPS, tanpa buka port router.
+# HP hanya bisa sinkron saat komputer ini menyala (data tetap aman di HP, sinkron menyusul).
+# Pakai: cp .env.example .env, isi JWT_SECRET dan TUNNEL_TOKEN, lalu: docker compose up -d --build
+services:
+  habit:
+    build: ../..
+    restart: unless-stopped
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Isi JWT_SECRET minimal 32 karakter}
+    volumes:
+      - habit-data:/data
+    ports:
+      - "127.0.0.1:8787:8787"
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Isi TUNNEL_TOKEN dari dasbor Cloudflare Zero Trust}
+    depends_on:
+      - habit
+volumes:
+  habit-data:

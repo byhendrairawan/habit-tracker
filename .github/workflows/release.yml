@@ -40,7 +40,7 @@ jobs:
       - name: Build web + sync ke proyek Android
         run: npm run build -w @habit/client && cd apps/client && npx cap sync android
         env:
-          VITE_DEFAULT_SERVER: ${{ vars.DEFAULT_SERVER_URL }}
+          VITE_DEFAULT_SERVER: ${{ vars.DEFAULT_SERVER_URL || 'https://habit-tracker-sync.vercel.app' }}
       - name: Siapkan keystore (opsional, dari secret ANDROID_KEYSTORE_BASE64)
         env: { KEYSTORE_B64: '${{ secrets.ANDROID_KEYSTORE_BASE64 }}' }
         run: |
@@ -84,7 +84,7 @@ jobs:
       - run: npm ci
       - run: npm run build -w @habit/client
         env:
-          VITE_DEFAULT_SERVER: ${{ vars.DEFAULT_SERVER_URL }}
+          VITE_DEFAULT_SERVER: ${{ vars.DEFAULT_SERVER_URL || 'https://habit-tracker-sync.vercel.app' }}
       - run: npm run ${{ matrix.script }} -w @habit/desktop
         env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
       - uses: actions/upload-artifact@v4

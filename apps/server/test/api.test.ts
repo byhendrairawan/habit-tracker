@@ -1,6 +1,7 @@
 import type { CheckIn, Habit } from '@habit/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
+import { TEST_DB, resetDb } from './db';
 
 type App = Awaited<ReturnType<typeof buildApp>>;
 let app: App;
@@ -23,7 +24,8 @@ const sync = (token: string, payload: object) =>
   app.inject({ method: 'POST', url: '/api/sync', headers: { authorization: `Bearer ${token}` }, payload });
 
 beforeEach(async () => {
-  app = await buildApp({ dbPath: ':memory:', jwtSecret: 'x'.repeat(32), authRateLimit: 1000 });
+  await resetDb();
+  app = await buildApp({ dbPath: TEST_DB, jwtSecret: 'x'.repeat(32), authRateLimit: 1000 });
 });
 afterEach(() => app.close());
 
@@ -54,7 +56,7 @@ describe('auth', () => {
     expect(await verifyPassword('rahasia124', h)).toBe(false);
   });
   it('rate limit login aktif', async () => {
-    const strict = await buildApp({ dbPath: ':memory:', jwtSecret: 'y'.repeat(32), authRateLimit: 3 });
+    const strict = await buildApp({ dbPath: TEST_DB, jwtSecret: 'y'.repeat(32), authRateLimit: 3 });
     const codes: number[] = [];
     for (let i = 0; i < 5; i++)
       codes.push((await strict.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'x@y.zz', password: 'abcdefgh' } })).statusCode);
@@ -147,13 +149,13 @@ describe('v1.3.0', () => {
     old.exec(`CREATE TABLE schema_version (v INTEGER NOT NULL); INSERT INTO schema_version VALUES (1);
       CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL);
       CREATE TABLE checkins (user_id TEXT, id TEXT, habit_id TEXT, date TEXT, value REAL, updated_at INTEGER, deleted INTEGER, seq INTEGER, PRIMARY KEY (user_id, id));`);
-    old.close();
+    await old.close();
     const { openDb } = await import('../src/db');
-    const db = openDb(file);
-    const cols = (db.prepare('PRAGMA table_info(checkins)').all() as { name: string }[]).map((c) => c.name);
+    const db = await openDb(file);
+    const cols = ((await db.all('PRAGMA table_info(checkins)')) as { name: string }[]).map((c) => c.name);
     expect(cols).toContain('note');
     expect(cols).toContain('mood');
-    db.close();
+    await db.close();
   });
 });
 
@@ -207,7 +209,7 @@ describe('pembaruan aplikasi', () => {
   it('/api/app/latest mengembalikan versi dan hanya tautan https', async () => {
     await app.close();
     app = await buildApp({
-      dbPath: ':memory:', jwtSecret: 'x'.repeat(32),
+      dbPath: TEST_DB, jwtSecret: 'x'.repeat(32),
       release: { notes: 'Desain baru', url: 'javascript:alert(1)', downloads: { android: 'https://contoh.id/app.apk', windows: 'http://tidak-aman/app.exe' } },
     });
     const r = await app.inject({ method: 'GET', url: '/api/app/latest' });
