@@ -1,6 +1,6 @@
 {
   "name": "@habit/server",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,7 +15,7 @@
     "@fastify/helmet": "^13.0.0",
     "@fastify/rate-limit": "^11.0.0",
     "@fastify/static": "^11.0.0",
-    "@habit/core": "1.6.0",
+    "@habit/core": "1.6.1",
     "fastify": "^5.6.0",
     "jose": "^6.1.0",
     "postgres": "^3.4.11"

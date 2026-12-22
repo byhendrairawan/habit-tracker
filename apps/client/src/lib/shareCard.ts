@@ -51,6 +51,14 @@ function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
 }
 
 /** Gambar kartu rekap 1080×1350 (rasio 4:5, pas untuk Instagram/WhatsApp). */
+/** Potong teks dengan elipsis agar muat; `maxWidth` milik canvas justru memipihkan hurufnya. */
+function fit(ctx: CanvasRenderingContext2D, text: string, max: number) {
+  if (ctx.measureText(text).width <= max) return text;
+  const c = [...text];
+  while (c.length && ctx.measureText(`${c.join('')}…`).width > max) c.pop();
+  return `${c.join('').trimEnd()}…`;
+}
+
 export async function drawRecap(recap: Recap & { name: string }): Promise<HTMLCanvasElement> {
   await fontsReady();
   const W = 1080;
@@ -71,7 +79,7 @@ export async function drawRecap(recap: Recap & { name: string }): Promise<HTMLCa
   const b = new Date(`${recap.to}T00:00:00`);
   ctx.fillStyle = INK;
   ctx.font = `600 56px ${SANS}`;
-  ctx.fillText(recap.name ? `${recap.range} hari ${recap.name}` : `${recap.range} hari terakhir`, pad, 160, W - pad * 2);
+  ctx.fillText(fit(ctx, recap.name ? `${recap.range} hari ${recap.name}` : `${recap.range} hari terakhir`, W - pad * 2), pad, 160);
   ctx.fillStyle = INK_2;
   ctx.font = `400 32px ${SANS}`;
   ctx.fillText(`${shortDate(recap.from)} – ${b.getDate()} ${MONTHS[b.getMonth()]} ${b.getFullYear()}`, pad, 212);
@@ -132,7 +140,7 @@ export async function drawRecap(recap: Recap & { name: string }): Promise<HTMLCa
     ctx.fill();
     ctx.fillStyle = INK;
     ctx.font = `500 36px ${SANS}`;
-    ctx.fillText(t.name, pad + 44, y, 620);
+    ctx.fillText(fit(ctx, t.name, 620), pad + 44, y);
     ctx.textAlign = 'right';
     ctx.fillStyle = INK;
     ctx.fillText(`${t.streak} ${t.unit}`, W - pad, y);

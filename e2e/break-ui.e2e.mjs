@@ -1,0 +1,93 @@
+// Uji ketahanan tampilan: tiap layar dibuka dengan data terburuk (e2e/worst-case.mjs), daftar kosong,
+// dan 300 kebiasaan. Gagal bila halaman bergeser ke samping, isi keluar layar, atau penanda hilang.
+// Tidak perlu akun. Jalankan: BASE_URL=http://localhost:8787 CHROME_PATH=/usr/bin/google-chrome node e2e/break-ui.e2e.mjs
+import assert from 'node:assert/strict';
+import puppeteer from 'puppeteer-core';
+import { worstCase } from './worst-case.mjs';
+
+const BASE = new URL('/', process.env.BASE_URL ?? 'http://localhost:8787/').href;
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const log = (m) => console.log(`✓ ${m}`);
+const problems = [];
+
+const SCREENS = [['hari-ini', '^(?!Kebiasaan|Progres|Pengaturan)'], ['kebiasaan', '^Kebiasaan'], ['progres', '^Progres'], ['pengaturan', '^Pengaturan']];
+const SIZES = [
+  ['HP 320', { width: 320, height: 700 }, {}],
+  ['HP 390', { width: 390, height: 844 }, {}],
+  ['HP 320 huruf besar', { width: 320, height: 700 }, { textSize: 'l', theme: 'dark', groupBy: 'category' }],
+  ['komputer 1280', { width: 1280, height: 850 }, {}],
+];
+
+async function open(viewport, state) {
+  const ctx = await browser.createBrowserContext();
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  await page.setViewport(viewport);
+  await page.evaluateOnNewDocument((s) => localStorage.setItem('habit-tracker:v1', s), JSON.stringify(state));
+  return { page, ctx, errors };
+}
+
+/** Elemen yang keluar dari layar. Isi wadah yang memang bisa digeser (kebun, peta setahun) dilewati. */
+const outside = (page) => page.evaluate(() => {
+  const w = document.documentElement.clientWidth;
+  const found = [];
+  if (document.documentElement.scrollWidth > w) found.push(`halaman selebar ${document.documentElement.scrollWidth}px di layar ${w}px`);
+  const inScroller = (el) => {
+    for (let x = el.parentElement; x && x !== document.body; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX) && x.scrollWidth > x.clientWidth) return true;
+    return false;
+  };
+  for (const el of document.querySelectorAll('#root *')) {
+    if (el.closest('.skip-link, .visually-hidden, .sr-only') || (el.closest('svg') && el.tagName !== 'svg')) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width && getComputedStyle(el).visibility !== 'hidden' && (r.right > w + 1 || r.left < -1) && !inScroller(el)) found.push(`${el.tagName.toLowerCase()}.${el.getAttribute('class') ?? ''} di ${Math.round(r.left)}..${Math.round(r.right)}`);
+  }
+  return [...new Set(found)].slice(0, 5);
+});
+
+async function visit(page, label) {
+  for (const [hash, title] of SCREENS) {
+    await page.goto(`${BASE}#${hash}`, { waitUntil: 'load' });
+    await page.waitForFunction((t) => new RegExp(t).test(document.querySelector('h1')?.textContent.trim() || '-'), { timeout: 15_000 }, title);
+    await new Promise((r) => setTimeout(r, 400));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${label}-${hash}.png`.replaceAll(' ', '_') });
+    for (const f of await outside(page)) problems.push(`${label} · ${hash}: ${f}`);
+  }
+}
+
+try {
+  for (const [label, viewport, settings] of SIZES) {
+    const { page, ctx, errors } = await open(viewport, worstCase({ settings }));
+    await visit(page, label);
+    await page.goto(`${BASE}#hari-ini`, { waitUntil: 'load' });
+    await page.waitForSelector('.habit-row');
+    const marks = await page.evaluate(() => {
+      const skip = document.querySelector('.check-btn.skip')?.getBoundingClientRect();
+      return { skipVisible: !!skip && skip.left >= 0 && skip.right <= innerWidth && skip.width >= 24, rawIcon: document.querySelector('#root').textContent.includes('telescope') };
+    });
+    if (!marks.skipVisible) problems.push(`${label}: penanda "dilewati" tidak terlihat`);
+    if (marks.rawIcon) problems.push(`${label}: kunci ikon tak dikenal tampil sebagai teks`);
+    assert.deepEqual(errors, [], `${label}: galat halaman`);
+    await ctx.close();
+    log(`data terburuk diperiksa di ${label}`);
+  }
+
+  const phone = SIZES[0][1];
+  const empty = await open(phone, { ...worstCase(), habits: {}, checkins: {} });
+  await visit(empty.page, 'daftar kosong');
+  assert.deepEqual(empty.errors, [], 'daftar kosong: galat halaman');
+  log('daftar kosong diperiksa');
+
+  const many = await open(phone, worstCase({ rows: 300 }));
+  await visit(many.page, '300 kebiasaan');
+  await many.page.goto(`${BASE}#hari-ini`, { waitUntil: 'load' });
+  await many.page.waitForFunction(() => document.querySelectorAll('.habit-row').length >= 300, { timeout: 15_000 });
+  assert.deepEqual(many.errors, [], '300 kebiasaan: galat halaman');
+  log('300 kebiasaan diperiksa');
+
+  assert.deepEqual(problems, [], 'tampilan rusak');
+  console.log('Tampilan tahan data terburuk.');
+} finally {
+  await browser.close();
+}

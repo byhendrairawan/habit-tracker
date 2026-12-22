@@ -58,6 +58,8 @@ describe('kontras warna', () => {
           ['warna utama di kartu (ikon/garis)', p.primary!, p.surface!, 3],
           ['aksen di kartu', p.accent!, p.surface!, 3],
           ['bahaya di kartu', p.danger!, p.surface!, 4.5],
+          ['tanggal di kalender, tingkat 3', p['on-heat-3']!, p['heat-3']!, 4.5],
+          ['tanggal di kalender, tingkat 4', m === 'light' ? '#fff' : p['on-primary']!, p['heat-4']!, 4.5],
         ];
         for (const [n, f, b] of checks) expect(/^#[0-9a-f]{3,6}$/i.test(f) && /^#[0-9a-f]{3,6}$/i.test(b), n).toBe(true);
         const bad = checks.filter(([, f, b, min]) => ratio(f, b) < min).map(([n, f, b, min]) => `${n}: ${ratio(f, b).toFixed(2)} < ${min} (${f} / ${b})`);

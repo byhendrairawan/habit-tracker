@@ -5,7 +5,7 @@ import { Flame } from '../components/Flame';
 import { Glyph, HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
-import { DAY_SHORT, TIME_LABEL, habitScheduleLabel, longDate, pct, shortDate } from '../lib/format';
+import { DAY_SHORT, TIME_LABEL, fmtNum, fullDate, habitScheduleLabel, longDate, pct, shortDate } from '../lib/format';
 import { MOODS } from '../components/NoteDialog';
 import { useData, useToday } from '../lib/hooks';
 import { haptic } from '../lib/platform';
@@ -126,7 +126,7 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
                     <span className="habit-meta">
                       <span>{habitScheduleLabel(h)}</span>
                       <span>{TIME_LABEL[h.timeOfDay]}</span>
-                      {isAvoid(h) || h.frequency.kind === 'weeklyTotal' || h.target <= 1 ? null : <span>{h.target} {h.unit}</span>}
+                      {isAvoid(h) || h.frequency.kind === 'weeklyTotal' || h.target <= 1 ? null : <span>{fmtNum(h.target)} {h.unit}</span>}
                       {h.category && <span>{h.category}</span>}
                     </span>
                     {!h.archived && <WeekDots habit={h} today={t} />}
@@ -200,7 +200,7 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
         <HabitTile icon={habit.icon} color={habit.color} size="lg" />
         <div>
           <strong>{habit.name}</strong>
-          <p className="muted small">{habitScheduleLabel(habit)}{avoid || habit.frequency.kind === 'weeklyTotal' ? '' : ` · target ${habit.target} ${habit.unit}`}{habit.category ? ` · ${habit.category}` : ''} · mulai {habit.startDate}</p>
+          <p className="muted small">{habitScheduleLabel(habit)}{avoid || habit.frequency.kind === 'weeklyTotal' ? '' : ` · target ${fmtNum(habit.target)} ${habit.unit}`}{habit.category ? ` · ${habit.category}` : ''} · mulai {fullDate(habit.startDate)}</p>
         </div>
       </div>
       {d.ch && (

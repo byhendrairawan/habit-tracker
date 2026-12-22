@@ -7,7 +7,6 @@ export const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', '
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 export const TIME_LABEL: Record<TimeOfDay, string> = { morning: 'Pagi', afternoon: 'Siang', evening: 'Malam', anytime: 'Kapan saja' };
-export const TIME_ICON: Record<TimeOfDay, string> = { morning: 'morning', afternoon: 'afternoon', evening: 'evening', anytime: 'anytime' };
 
 export function longDate(k: DateKey) {
   const d = fromKey(k);
@@ -17,6 +16,12 @@ export function longDate(k: DateKey) {
 export function shortDate(k: DateKey) {
   const d = fromKey(k);
   return `${d.getDate()} ${MONTHS[d.getMonth()]!.slice(0, 3)}`;
+}
+
+/** Tanggal lengkap tanpa hari: "17 November 2025". */
+export function fullDate(k: DateKey) {
+  const d = fromKey(k);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 /** Judul layar Hari Ini: "Selasa, 22 Desember" (tahunnya sudah tampil di strip tanggal). */
@@ -58,13 +63,23 @@ export function progressLabel(h: Habit, value: number) {
   return `${fmtNum(value)}/${fmtNum(h.target)} ${h.unit}`;
 }
 
-export const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+/** Nama warna palet, untuk label pembaca layar. */
+export const COLOR_NAME: Record<string, string> = { '#1e6b47': 'zamrud', '#2f6fb0': 'safir', '#6d55c7': 'kecubung', '#c2415d': 'garnet', '#cf6a2c': 'tembaga', '#b7802f': 'emas', '#14857a': 'toska', '#56657a': 'batu tulis', '#d0662b': 'terakota' };
+
+const NUM = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
+/** Angka gaya Indonesia: 100.000 dan 0,25. */
+export const fmtNum = (n: number) => NUM.format(n);
+/** Potong nama panjang di tengah kalimat. */
+export const clip = (s: string, max = 24) => {
+  const c = [...s];
+  return c.length > max ? `${c.slice(0, max - 1).join('').trimEnd()}…` : s;
+};
 export const pct = (r: number | null) => (r === null ? '–' : `${Math.round(r * 100)}%`);
 
 /** Keterangan di bawah angka hari ini: kebiasaan mana yang belum selesai. */
 export function remainingLine(names: string[], total: number) {
   if (total === 0) return 'Tidak ada kebiasaan terjadwal.';
   if (!names.length) return `Semua ${total} kebiasaan selesai.`;
-  if (names.length <= 2) return `Belum: ${names.join(' dan ')}.`;
-  return `Belum: ${names.slice(0, 2).join(', ')}, dan ${names.length - 2} lagi.`;
+  if (names.length <= 2) return `Belum: ${names.map((n) => clip(n)).join(' dan ')}.`;
+  return `Belum: ${names.slice(0, 2).map((n) => clip(n)).join(', ')}, dan ${names.length - 2} lagi.`;
 }
