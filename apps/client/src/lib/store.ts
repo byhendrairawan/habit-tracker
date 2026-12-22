@@ -5,7 +5,8 @@ export type Theme = 'system' | 'light' | 'dark';
 export type Accent = 'evergreen' | 'terracotta' | 'ocean' | 'lavender' | 'mono';
 export type SyncStatus = 'idle' | 'syncing' | 'ok' | 'error' | 'offline';
 export type GroupBy = 'time' | 'category';
-export type FontStyle = 'klasik' | 'modern' | 'mudah';
+/** 'klasik' adalah nilai bawaan sebelum v1.6 dan kini tampil sama dengan 'modern'. */
+export type FontStyle = 'klasik' | 'modern' | 'serif' | 'mudah';
 export type TextSize = 's' | 'm' | 'l';
 export type BackupFreq = 'off' | 'daily' | 'weekly';
 
@@ -102,7 +103,7 @@ function initial(): State {
     auth: null,
     settings: {
       name: '', theme: 'system', reminders: false, server: DEFAULT_SERVER, dailySummary: false, summaryTime: '20:00', milestones: true, updateCheck: true,
-      sound: false, accent: 'evergreen', amoled: false, groupBy: 'time', fontStyle: 'klasik', textSize: 'm', backup: 'daily', lock: null, onboarded: false,
+      sound: false, accent: 'evergreen', amoled: false, groupBy: 'time', fontStyle: 'modern', textSize: 'm', backup: 'daily', lock: null, onboarded: false,
     },
     sync: { status: 'idle', lastSyncAt: null, error: null },
     selectedDate: today(),

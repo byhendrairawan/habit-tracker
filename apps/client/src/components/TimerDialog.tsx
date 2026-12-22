@@ -174,7 +174,7 @@ export function TimerDialog({ habit, already, onClose, onSave }: { habit: Habit;
             <button className="btn ghost big focus-save" onClick={save}>Simpan {saveMin} menit</button>
           )}
         </div>
-        <p className="focus-hint">Layar dijaga tetap menyala selama timer berjalan. Waktu yang sudah berjalan bisa disimpan kapan saja (minimal 1 menit).</p>
+        <p className="focus-hint">Layar tetap menyala selama timer berjalan. Waktu bisa disimpan setelah 1 menit.</p>
       </div>
     </div>
   );

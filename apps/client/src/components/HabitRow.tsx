@@ -7,7 +7,7 @@ import { celebrate, haptic } from '../lib/platform';
 import { actions, getState, useStore } from '../lib/store';
 import type { CheckIn } from '@habit/core';
 import { toast } from '../lib/toast';
-import { Glyph, HabitTile } from './Glyph';
+import { HabitTile } from './Glyph';
 import { Icon } from './Icon';
 import { Menu } from './Menu';
 import { Modal } from './Modal';
@@ -142,7 +142,7 @@ export function HabitRow({ habit, value, done: dayDone, skipped, date, locked, o
   const canSkip = !avoid && !['perWeek', 'perMonth', 'weeklyTotal'].includes(habit.frequency.kind) && !locked;
   const timed = isTimed(habit) && !locked && !done && !skipped;
   const slips = avoid ? value : 0;
-  // Isian latar baris seperti air dalam gelas: progres untuk target bertingkat, penuh saat selesai.
+  // Garis progres di dasar baris: sebagian untuk target bertingkat, penuh (lalu hilang) saat selesai.
   const fill = avoid || skipped ? 0 : done ? 100 : multi ? Math.round(Math.min(1, Math.max(0, shownValue / habit.target)) * 100) : 0;
   const skipsLeft = canSkip && !skipped ? MAX_SKIPS_PER_WEEK - skipsThisWeek(habit.id, date) : 0;
 
@@ -161,12 +161,12 @@ export function HabitRow({ habit, value, done: dayDone, skipped, date, locked, o
         aria-label={mainLabel}
         title={locked ? 'Tidak bisa mengisi tanggal mendatang' : multi && !done ? `${mainLabel} · tekan lama untuk langsung selesai` : mainLabel}
       >
-        <HabitTile icon={habit.icon} color={habit.color} done={done} />
+        <HabitTile icon={habit.icon} color={habit.color} />
         <span className="habit-text">
           <span className="habit-name">{habit.name}</span>
           <span className="habit-sub">
             {skipped ? (
-              <span className="skip-tag"><Glyph name="skip" size={13} /> Dilewati hari ini</span>
+              <span className="lbl">Dilewati hari ini</span>
             ) : (
               <>
                 <span className="lbl">{avoid
@@ -175,7 +175,7 @@ export function HabitRow({ habit, value, done: dayDone, skipped, date, locked, o
               </>
             )}
             {(note || mood) && <span className="note-tag" title={note ?? 'Suasana hati'}>{mood ? MOODS[mood - 1]!.face : <Icon name="note" size={12} />}</span>}
-            {habit.reminder && !skipped && <span className="rem" title={`Pengingat ${habit.reminder}`}><Icon name="bell" size={12} /> {habit.reminder}</span>}
+            {habit.reminder && !skipped && <span className="rem" title={`Pengingat ${habit.reminder}`}><Icon name="bell" size={13} /> {habit.reminder}</span>}
           </span>
         </span>
         <span className={`check-btn${done && !avoid ? ' on' : ''}${avoid ? (slips ? ' slip' : ' clean') : ''}${skipped ? ' skip' : ''}`} aria-hidden="true">
@@ -184,7 +184,7 @@ export function HabitRow({ habit, value, done: dayDone, skipped, date, locked, o
           ) : avoid ? (
             slips ? <span className="slip-count">{slips}×</span> : <Icon name="shield" size={20} />
           ) : multi && !done ? (
-            <ProgressRing value={shownValue / habit.target} size={42} stroke={3.5} color="var(--habit)" track="var(--ring-track)">
+            <ProgressRing value={shownValue / habit.target} size={40} stroke={3} color="var(--habit)" track="var(--ring-track)">
               <Icon name="plus" size={16} />
             </ProgressRing>
           ) : (

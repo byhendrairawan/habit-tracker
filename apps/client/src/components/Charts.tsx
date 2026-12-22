@@ -1,5 +1,5 @@
 import { type DayScore, fromKey, weekday } from '@habit/core';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DAY_LONG, DAY_SHORT, MONTHS, shortDate } from '../lib/format';
 import { Icon } from './Icon';
 
@@ -35,7 +35,6 @@ export function movingAverage(data: DayScore[], window = 7): (number | null)[] {
 
 /** Tren: garis utama = rata-rata 7 hari, titik samar = nilai harian. */
 export function TrendLine({ data, height = 120 }: { data: DayScore[]; height?: number }) {
-  const gid = `tg${useId().replace(/:/g, '')}`;
   const w = 600;
   const h = height;
   const x = (i: number) => (data.length > 1 ? (i / (data.length - 1)) * w : w / 2);
@@ -51,16 +50,10 @@ export function TrendLine({ data, height = 120 }: { data: DayScore[]; height?: n
   return (
     <figure className="trend-fig">
       <svg className="trend" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label={`Tren ${data.length} hari, rata-rata ${Math.round(avg * 100)}%${last !== null ? `, rata-rata 7 hari terakhir ${Math.round(last * 100)}%` : ''}`}>
-        <defs>
-          <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="var(--primary)" stopOpacity=".22" />
-            <stop offset="1" stopColor="var(--primary)" stopOpacity="0" />
-          </linearGradient>
-        </defs>
         {[0, 0.5, 1].map((g) => (
           <line key={g} x1="0" x2={w} y1={y(g)} y2={y(g)} className="grid" vectorEffect="non-scaling-stroke" />
         ))}
-        {area && <path d={area} fill={`url(#${gid})`} />}
+        {area && <path d={area} className="trend-area" />}
         {dots && <path d={dots} className="trend-dots" vectorEffect="non-scaling-stroke" />}
         {path && <path d={path} className="trend-line" vectorEffect="non-scaling-stroke" />}
       </svg>

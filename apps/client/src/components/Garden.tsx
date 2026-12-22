@@ -1,7 +1,8 @@
 import { type Habit, type Plant, PLANT_STAGES, plantOf } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { useData, useToday } from '../lib/hooks';
-import { type Sky, useSky } from '../lib/sky';
+import { useSky } from '../lib/sky';
+import { SkyArt } from './Sky';
 
 /** Ilustrasi tanaman per tahap (0 biji … 5 pohon berbunga). Bunga memakai warna kebiasaan. */
 export function PlantArt({ level, color, wilted, size = 64 }: { level: number; color: string; wilted?: boolean; size?: number }) {
@@ -56,7 +57,7 @@ export function PlantArt({ level, color, wilted, size = 64 }: { level: number; c
             <path d="M22 21a10 10 0 0 1 10-7M38 16a8 8 0 0 1 8 4" stroke="var(--leaf-3)" strokeWidth="2.2" strokeLinecap="round" fill="none" opacity=".8" />
             {level === 5 &&
               [[22, 28], [34, 18], [44, 30], [28, 36], [40, 40], [16, 40], [31, 27], [47, 22]].map(([x, y], i) => (
-                <g key={i} className="bloom" style={{ ['--d' as string]: `${i * 0.35}s` }}>
+                <g key={i}>
                   <circle cx={x} cy={y} r="2.8" fill={color} />
                   <circle cx={x} cy={y} r="1" fill="#fff6dc" />
                 </g>
@@ -68,19 +69,26 @@ export function PlantArt({ level, color, wilted, size = 64 }: { level: number; c
   );
 }
 
-const SKY_GLOW: Record<Sky, string> = { dawn: 'sun-low', day: 'sun', dusk: 'sun-low', night: 'moon' };
-
 export function plantHint(h: Habit, p: Plant): string {
   if (p.wilted) return `${h.name} sedang layu. Selesaikan lagi agar segar kembali.`;
-  if (p.toNext === null) return `${h.name} sudah ${p.name.toLowerCase()}. Pertahankan!`;
+  if (p.toNext === null) return `${h.name} sudah ${p.name.toLowerCase()}.`;
   return `${h.name}: ${p.name.toLowerCase()} · ${p.toNext} poin lagi menjadi ${PLANT_STAGES[p.level + 1]!.name.toLowerCase()}.`;
+}
+
+/** Keterangan satu tanaman (dipakai di bawah kebun Hari Ini). */
+export function PlantNote({ id }: { id: string }) {
+  const { habits, idx } = useData();
+  const t = useToday();
+  const h = habits.find((x) => x.id === id);
+  return h ? <p className="garden-foot" aria-live="polite">{plantHint(h, plantOf(h, idx, t))}</p> : null;
 }
 
 /**
  * Kebun kebiasaan: satu tanaman per kebiasaan aktif, tumbuh mengikuti konsistensi
  * dan layu (tidak pernah mati) saat terlewat. Langit mengikuti jam.
+ * `bare`: hanya tanaman dan tanah, untuk ditaruh di atas langit milik induknya.
  */
-export function Garden({ big }: { big?: boolean }) {
+export function Garden({ big, bare, picked, onPick }: { big?: boolean; bare?: boolean; picked?: string | null; onPick?: (id: string | null) => void }) {
   const { habits, idx } = useData();
   const t = useToday();
   const sky = useSky();
@@ -88,15 +96,16 @@ export function Garden({ big }: { big?: boolean }) {
     () => habits.filter((h) => !h.archived).map((h) => ({ h, p: plantOf(h, idx, t) })),
     [habits, idx, t],
   );
-  const [sel, setSel] = useState<string | null>(null);
+  const [own, setOwn] = useState<string | null>(null);
+  const sel = onPick ? picked ?? null : own;
+  const setSel = onPick ?? setOwn;
   if (!plants.length) return null;
-  const picked = plants.find((x) => x.h.id === sel);
+  const chosen = plants.find((x) => x.h.id === sel);
   const grown = plants.filter((x) => x.p.level >= 3).length;
   return (
-    <div className={`garden${big ? ' big' : ''}`} data-sky={sky}>
+    <div className={`garden${big ? ' big' : ''}${bare ? ' bare' : ''}`} data-sky={sky}>
       <div className="garden-scene">
-        <span className={`garden-orb ${SKY_GLOW[sky]}`} aria-hidden="true" />
-        {sky === 'night' && <span className="garden-stars" aria-hidden="true" />}
+        {!bare && <SkyArt sky={sky} />}
         <ul className="garden-bed" aria-label="Tanaman kebiasaan">
           {plants.map(({ h, p }) => (
             <li key={h.id}>
@@ -106,7 +115,6 @@ export function Garden({ big }: { big?: boolean }) {
                 aria-pressed={sel === h.id}
                 aria-label={`${h.name}: ${p.name}${p.wilted ? ', layu' : ''}`}
                 title={plantHint(h, p)}
-                style={{ ['--habit' as string]: h.color }}
               >
                 <PlantArt level={p.level} color={h.color} wilted={p.wilted} size={big ? 64 : 54} />
                 <span className="plant-name">{h.name}</span>
@@ -116,9 +124,11 @@ export function Garden({ big }: { big?: boolean }) {
         </ul>
         <div className="garden-ground" aria-hidden="true" />
       </div>
-      <p className="garden-foot" aria-live="polite">
-        {picked ? plantHint(picked.h, picked.p) : `${grown} dari ${plants.length} tanaman sudah rimbun. Ketuk tanaman untuk melihat tahapnya.`}
-      </p>
+      {!bare && (
+        <p className="garden-foot" aria-live="polite">
+          {chosen ? plantHint(chosen.h, chosen.p) : `${grown} dari ${plants.length} tanaman sudah rimbun. Ketuk tanaman untuk melihat tahapnya.`}
+        </p>
+      )}
     </div>
   );
 }

@@ -60,9 +60,9 @@ export async function requestNotificationPermission(): Promise<boolean> {
 
 const label = (h: Habit) => HABIT_GLYPHS[habitGlyphKey(h.icon) ?? '']?.label ?? '';
 const reminderBody = (h: Habit) =>
-  isAvoid(h) ? 'Tetap bersih hari ini. Kamu bisa!'
+  isAvoid(h) ? 'Hari ini tetap dihindari.'
   : h.frequency.kind === 'weeklyTotal' ? `Target minggu ini: ${h.target} ${h.unit}.`
-  : h.target > 1 ? `Target hari ini: ${h.target} ${h.unit}.` : 'Waktunya menjalankan kebiasaanmu.';
+  : h.target > 1 ? `Target hari ini: ${h.target} ${h.unit}.` : 'Belum dicentang hari ini.';
 
 /** Perlu diingatkan sekarang? Belum selesai, tidak dilewati, dan masih terjadwal hari ini. */
 function needsReminder(s: Pick<State, 'habits' | 'checkins'>, habitId: string, k: string) {
@@ -306,7 +306,7 @@ export function celebrate(habitId: string, date: string) {
     celebrated.add(key);
     const unit = st.unit === 'days' ? 'hari' : 'minggu';
     chime();
-    toast({ title: `${st.current} ${unit} beruntun!`, body: `"${h.name}" terus terjaga. Luar biasa.`, icon: 'flame', tone: 'gold' });
+    toast({ title: `${h.name}: ${st.current} ${unit} beruntun`, icon: 'flame', tone: 'gold' });
     return;
   }
   const active = Object.values(s.habits).filter((x) => !x.deleted && !x.archived);

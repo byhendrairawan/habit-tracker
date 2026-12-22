@@ -77,7 +77,7 @@ const LEGACY: Record<string, string> = {
 export const habitGlyphKey = (v: string) => (HABIT_GLYPHS[v] ? v : LEGACY[v] ?? null);
 export const HABIT_GLYPH_KEYS = Object.keys(HABIT_GLYPHS);
 
-export function Glyph({ name, size = 22, className, solid, strokeWidth = 1.6 }: {
+export function Glyph({ name, size = 22, className, solid, strokeWidth = 1.5 }: {
   name: string; size?: number; className?: string; solid?: boolean; strokeWidth?: number;
 }) {
   const g = UI_GLYPHS[name] ?? HABIT_GLYPHS[habitGlyphKey(name) ?? ''];
@@ -96,7 +96,7 @@ export function Glyph({ name, size = 22, className, solid, strokeWidth = 1.6 }: 
 
 /** Ubin ikon kebiasaan: latar gradasi lembut sewarna kebiasaan. */
 export function HabitTile({ icon, color, size = 'md', done }: { icon: string; color: string; size?: 'sm' | 'md' | 'lg'; done?: boolean }) {
-  const px = size === 'sm' ? 18 : size === 'lg' ? 30 : 24;
+  const px = size === 'sm' ? 18 : size === 'lg' ? 28 : 20;
   return (
     <span className={`tile tile-${size}${done ? ' tile-done' : ''}`} style={{ ['--habit' as string]: color }} aria-hidden="true">
       <Glyph name={icon} size={px} solid={done} />

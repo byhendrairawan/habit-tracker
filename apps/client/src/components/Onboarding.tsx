@@ -1,10 +1,10 @@
 import { type Category, liveCategories, today } from '@habit/core';
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { type HabitInput, actions, getState, useStore } from '../lib/store';
 import { CatTile } from './Categories';
+import { PlantArt } from './Garden';
 import { HabitTile } from './Glyph';
 import { Icon } from './Icon';
-import { Logo } from './Art';
 
 const h = (name: string, icon: string, color: string, target = 1, unit = 'kali', timeOfDay: HabitInput['timeOfDay'] = 'anytime', reminder: string | null = null, extra: Partial<HabitInput> = {}): HabitInput => ({
   name, icon, color, frequency: { kind: 'daily' }, target, unit, timeOfDay, reminder, startDate: '', ...extra,
@@ -62,9 +62,8 @@ export function Onboarding({ onSignIn }: { onSignIn: () => void }) {
         {step === 0 && (
           <section className="onboard-step">
             <EmptyGarden />
-            <Logo size={44} />
-            <h1 className="onboard-title">Kebiasaan kecil, perubahan besar</h1>
-            <p className="muted">Catat kebiasaan harian, lihat kebunmu tumbuh, dan sinkronkan ke HP serta komputer.</p>
+            <h1 className="onboard-title">Satu tanaman untuk tiap kebiasaan</h1>
+            <p className="muted">Tanamannya tumbuh setiap kali kebiasaan dicentang dan layu kalau terlewat.</p>
             <label className="field">
               <span>Mau dipanggil siapa?</span>
               <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="mis. Hendra" autoFocus onKeyDown={(e) => e.key === 'Enter' && setStep(1)} />
@@ -78,11 +77,11 @@ export function Onboarding({ onSignIn }: { onSignIn: () => void }) {
         {step === 1 && (
           <section className="onboard-step">
             <h1 className="onboard-title">Apa yang ingin kamu tingkatkan?</h1>
-            <p className="muted">Pilih satu atau beberapa area. Kami siapkan kebiasaan awal yang ringan.</p>
+            <p className="muted">Pilih satu atau beberapa. Langkah berikutnya menampilkan contoh kebiasaannya.</p>
             <div className="onboard-cats" role="group" aria-label="Area hidup">
               {cats.map((c: Category) => (
                 <button key={c.id} className={`onboard-cat${picked.includes(c.id) ? ' on' : ''}`} style={{ ['--cat' as string]: c.color }} aria-pressed={picked.includes(c.id)} onClick={() => toggleCat(c.id)}>
-                  <CatTile cat={c} size={40} />
+                  <CatTile cat={c} size={32} />
                   <span>{c.name}</span>
                   {picked.includes(c.id) && <i className="tick" aria-hidden="true"><Icon name="check" size={12} strokeWidth={3} /></i>}
                 </button>
@@ -104,7 +103,7 @@ export function Onboarding({ onSignIn }: { onSignIn: () => void }) {
                 <li key={s.key}>
                   <label className={sel.has(s.key) ? 'on' : ''}>
                     <input type="checkbox" checked={sel.has(s.key)} onChange={() => toggle(s.key)} />
-                    <HabitTile icon={s.t.icon} color={s.t.color} size="sm" done={sel.has(s.key)} />
+                    <HabitTile icon={s.t.icon} color={s.t.color} size="sm" />
                     <span className="grow"><strong>{s.t.name}</strong><span className="muted small">{s.cat.name}{s.t.target > 1 ? ` · ${s.t.target} ${s.t.unit}` : ''}</span></span>
                   </label>
                 </li>
@@ -123,41 +122,11 @@ export function Onboarding({ onSignIn }: { onSignIn: () => void }) {
   );
 }
 
-/** Ilustrasi keadaan kosong bergaya kebun: bedeng tanah, tiga tunas, matahari, dan kupu-kupu. */
-export function EmptyGarden({ small }: { small?: boolean }) {
-  const uid = useId().replace(/:/g, '');
+/** Ilustrasi keadaan kosong: empat tahap tanaman dari kebun, dari biji sampai semak. */
+export function EmptyGarden() {
   return (
-    <svg className={`empty-art garden-art${small ? ' small' : ''}`} width={small ? 150 : 220} height={small ? 96 : 140} viewBox="0 0 220 140" aria-hidden="true" focusable="false">
-      <defs>
-        <radialGradient id={`eg-sun${uid}`} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(160 40) scale(60)">
-          <stop stopColor="var(--accent)" stopOpacity=".55" />
-          <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={`eg-soil${uid}`} x1="0" y1="100" x2="0" y2="140" gradientUnits="userSpaceOnUse">
-          <stop stopColor="var(--primary-deep)" stopOpacity=".55" />
-          <stop offset="1" stopColor="var(--primary-deep)" stopOpacity=".85" />
-        </linearGradient>
-      </defs>
-      <circle cx="160" cy="40" r="60" fill={`url(#eg-sun${uid})`} />
-      <circle cx="160" cy="40" r="15" fill="var(--accent)" opacity=".85" />
-      <path d="M14 108c30-10 62-12 96-10s64 6 96 0v32H14z" fill={`url(#eg-soil${uid})`} />
-      <path d="M14 108c30-10 62-12 96-10s64 6 96 0" fill="none" stroke="var(--primary)" strokeOpacity=".5" strokeWidth="2" />
-      {[[52, 102, 0.8], [110, 98, 1.15], [166, 102, 0.9]].map(([x, y, k], i) => (
-        <g key={i} transform={`translate(${x} ${y}) scale(${k})`}>
-          {/* Animasi di grup dalam agar tidak menimpa transform posisi. */}
-          <g className="eg-sprout" style={{ ['--d' as string]: `${i * 0.25}s` }}>
-            <path d="M0 0V-26" stroke="var(--primary-deep)" strokeWidth="2.6" strokeLinecap="round" />
-            <path d="M0-14c0-10-7-16-19-16 0 10 7 16 19 16z" fill="var(--primary)" />
-            <path d="M0-20c0-9 6-14 17-14 0 9-6 14-17 14z" fill="var(--primary-strong)" />
-          </g>
-        </g>
-      ))}
-      <g transform="translate(78 46)"><g className="eg-fly">
-        <path d="M0 0c-6-8-14-6-12 0s8 6 12 0zM0 0c6-8 14-6 12 0s-8 6-12 0z" fill="var(--accent)" opacity=".8" />
-        <path d="M0-3v7" stroke="var(--primary-deep)" strokeWidth="1.4" strokeLinecap="round" />
-      </g></g>
-      <circle cx="30" cy="56" r="2.5" fill="var(--accent)" opacity=".6" />
-      <circle cx="196" cy="88" r="2" fill="var(--primary)" opacity=".4" />
-    </svg>
+    <span className="empty-art garden" aria-hidden="true">
+      {[0, 1, 2, 3].map((level) => <PlantArt key={level} level={level} color="var(--primary)" size={56} />)}
+    </span>
   );
 }

@@ -7,7 +7,7 @@ import { Garden } from '../components/Garden';
 import { Medal, TIER_LABEL, tierOf } from '../components/Medal';
 import { RecapStory } from '../components/Recap';
 import { toast } from '../lib/toast';
-import { Glyph, HabitTile } from '../components/Glyph';
+import { HabitTile } from '../components/Glyph';
 import { DAY_LONG, pct } from '../lib/format';
 import { ShareDialog } from '../components/ShareDialog';
 import { Icon } from '../components/Icon';
@@ -52,7 +52,7 @@ function useFreshBadges(earnedIds: string[], titles: Record<string, string>) {
     }
     if (!nw.length) return;
     setFresh(nw);
-    for (const id of nw) toast({ title: `Lencana baru: ${titles[id]}`, body: `Medali ${TIER_LABEL[tierOf(id)].toLowerCase()} untukmu.`, icon: 'trophy', tone: 'gold' });
+    for (const id of nw) toast({ title: `Lencana baru: ${titles[id]}`, body: `Medali ${TIER_LABEL[tierOf(id)].toLowerCase()}`, icon: 'trophy', tone: 'gold' });
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return fresh;
 }
@@ -89,7 +89,7 @@ export function Progress() {
     const withDelta = byCat.filter((r) => r.delta !== null && r.delta !== 0);
     if (!withDelta.length) return null;
     const best = [...withDelta].sort((a, b) => b.delta! - a.delta!)[0]!;
-    return best.delta! > 0 ? `${best.cat.name} naik ${best.delta} poin minggu ini` : `${best.cat.name} turun ${-best.delta!} poin minggu ini`;
+    return best.delta! > 0 ? `${best.cat.name} naik ${best.delta} poin dibanding 7 hari sebelumnya.` : `${best.cat.name} turun ${-best.delta!} poin dibanding 7 hari sebelumnya.`;
   }, [byCat]);
   const earned = useMemo(() => badges(habits, idx, t), [habits, idx, t]);
   const fresh = useFreshBadges(earned.filter((b) => b.earned).map((b) => b.id), Object.fromEntries(earned.map((b) => [b.id, b.title])));
@@ -133,10 +133,7 @@ export function Progress() {
   return (
     <section className="screen progress">
       <header className="screen-head">
-        <div>
-          <p className="eyebrow">Statistik</p>
-          <h1 className="title">Progres</h1>
-        </div>
+        <h1 className="title">Progres</h1>
         <div className="head-actions">
           {hasRecap && <button className="btn ghost" onClick={() => setRecap(true)}><Icon name="book" size={16} /> Rekap mingguan</button>}
           <button className="btn ghost" onClick={() => setSharing(true)} disabled={!habits.length}><Icon name="share" size={16} /> Bagikan</button>
@@ -152,47 +149,47 @@ export function Progress() {
 
       <section className="p-section" aria-label="Ringkasan" {...sec('ringkasan')}>
         <div className="stats-grid">
-          <Stat icon="target" value={s.rate === null ? null : Math.round(s.rate * 100)} suffix="%" label={`Penyelesaian ${range} hari`} />
-          <Stat icon="flame" value={s.activeDays} label="Hari aktif beruntun" hint="Hari berturut-turut dengan minimal 75% kebiasaan selesai" />
-          <Stat icon="trophy" value={s.bestActiveDays} label="Rekor hari aktif" hint="Rekor hari aktif beruntun terpanjang" />
-          <Stat icon="check" value={s.total} label="Total check-in" />
+          <Stat value={s.rate === null ? null : Math.round(s.rate * 100)} suffix="%" label={`Penyelesaian ${range} hari`} />
+          <Stat value={s.activeDays} label="Hari aktif beruntun" hint="Hari berturut-turut dengan minimal 75% kebiasaan selesai" />
+          <Stat value={s.bestActiveDays} label="Rekor hari aktif" hint="Rekor hari aktif beruntun terpanjang" />
+          <Stat value={s.total} label="Total check-in" />
         </div>
         <div className="card">
-          <h3 className="card-title"><Glyph name="star" size={18} /> Insight</h3>
+          <h3 className="card-title">Catatan minggu ini</h3>
           <InsightList />
         </div>
       </section>
 
       <section className="p-section charts-grid" aria-label="Grafik" {...sec('grafik')}>
         <div className="card">
-          <h3 className="card-title"><Glyph name="progress" size={18} /> 7 hari terakhir</h3>
+          <h3 className="card-title">7 hari terakhir</h3>
           <WeekBars data={s.week} />
         </div>
         <div className="card">
-          <h3 className="card-title"><Glyph name="trendUp" size={18} /> Tren {range} hari</h3>
+          <h3 className="card-title">Tren {range} hari</h3>
           <TrendLine data={s.trend} />
         </div>
         <div className="card span-2">
-          <h3 className="card-title"><Glyph name="today" size={18} /> Kalender aktivitas</h3>
+          <h3 className="card-title">Kalender aktivitas</h3>
           <ActivityCalendar data={s.heat} todayKey={t} onPick={setDay} />
         </div>
         {byCat.length > 0 && (
           <div className="card span-2">
-            <h3 className="card-title"><Glyph name="tag" size={18} /> Per kategori · {range} hari</h3>
-            {catInsight && <p className="cat-insight"><Glyph name={catInsight.includes('naik') ? 'trendUp' : 'trendDown'} size={16} /> {catInsight}</p>}
+            <h3 className="card-title">Per kategori, {range} hari</h3>
+            {catInsight && <p className="cat-insight">{catInsight}</p>}
             <ul className="cat-cards">
               {byCat.map((r) => (
                 <li key={r.cat.id} style={{ ['--cat' as string]: r.cat.color }}>
                   <button className={`cat-card${catKey(activeCat) === catKey(r.cat.name) ? ' on' : ''}`} onClick={() => setCat(catKey(activeCat) === catKey(r.cat.name) ? '' : r.cat.name)}
                     aria-pressed={catKey(activeCat) === catKey(r.cat.name)} aria-label={`${r.cat.name}: ${pct(r.r)} dalam ${range} hari`}>
-                    <ProgressRing value={r.r ?? 0} size={58} stroke={6} color={r.cat.color}>
+                    <ProgressRing value={r.r ?? 0} size={52} stroke={4} color="var(--cat-ink)">
                       <CatTile cat={r.cat} size={30} />
                     </ProgressRing>
                     <span className="cat-card-text">
                       <strong>{r.cat.name}</strong>
                       <span className="muted small">{r.n} kebiasaan</span>
                       <span className="cat-card-num"><b className="num">{pct(r.r)}</b>
-                        {r.delta !== null && r.delta !== 0 && <span className={`delta ${r.delta > 0 ? 'up' : 'down'}`}>{r.delta > 0 ? '▲' : '▼'} {Math.abs(r.delta)}</span>}
+                        {r.delta !== null && r.delta !== 0 && <span className={`delta ${r.delta > 0 ? 'up' : 'down'}`}>{r.delta > 0 ? '+' : '−'}{Math.abs(r.delta)} poin</span>}
                       </span>
                     </span>
                     <Sparkline data={r.spark} color={r.cat.color} width={68} />
@@ -206,11 +203,11 @@ export function Progress() {
 
       <section className="p-section charts-grid" aria-label="Kebiasaan" {...sec('kebiasaan')}>
         <div className="card garden-card">
-          <h3 className="card-title"><Glyph name="grow" size={18} /> Kebun kebiasaan</h3>
+          <h3 className="card-title">Kebun kebiasaan</h3>
           <Garden big />
         </div>
         <div className="card">
-          <h3 className="card-title"><Flame n={Math.max(0, ...s.streaks.map((x) => x.s.current))} size={18} /> Streak per kebiasaan</h3>
+          <h3 className="card-title">Streak per kebiasaan</h3>
           {s.streaks.length === 0 ? <p className="muted small">Belum ada kebiasaan aktif.</p> : (
             <ul className="streak-list">
               {s.streaks.map(({ h, s: st }) => (
@@ -228,7 +225,7 @@ export function Progress() {
 
       <section className="p-section" aria-label="Lencana" {...sec('lencana')}>
         <div className="card">
-          <h3 className="card-title"><Glyph name="trophy" size={18} /> Lencana · {earned.filter((b) => b.earned).length}/{earned.length}</h3>
+          <h3 className="card-title">Lencana <span className="count">{earned.filter((b) => b.earned).length} dari {earned.length}</span></h3>
           <ul className="medals">
             {[...earned].sort((a, b) => Number(b.earned) - Number(a.earned)).map((b) => (
               <li key={b.id} className={b.earned ? 'earned' : 'locked'} title={b.desc}>
@@ -247,10 +244,9 @@ export function Progress() {
   );
 }
 
-function Stat({ icon, value, suffix = '', label, hint }: { icon: string; value: number | null; suffix?: string; label: string; hint?: string }) {
+function Stat({ value, suffix = '', label, hint }: { value: number | null; suffix?: string; label: string; hint?: string }) {
   return (
     <div className="card stat" title={hint}>
-      <span className={`stat-icon${icon === 'flame' || icon === 'trophy' ? ' gold' : ''}`}>{icon === 'flame' ? <Flame n={value ?? 0} size={22} /> : <Glyph name={icon} size={20} />}</span>
       <strong className="stat-value num">{value === null ? '–' : <CountUp value={value} suffix={suffix} />}</strong>
       <span className="muted small">{label}</span>
     </div>

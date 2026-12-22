@@ -21,7 +21,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="Hari ini"
-                android:textColor="#F6E3B8"
+                android:textColor="#F3F7F2"
                 android:textSize="16sp"
                 android:textStyle="bold" />
             <TextView
@@ -168,7 +168,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:text="Semua beres untuk hari ini."
+        android:text="Semua selesai hari ini."
         android:textColor="#CCF3F7F2"
         android:textSize="13sp"
         android:visibility="gone" />

@@ -19,7 +19,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('id-I
 type Pending = { title: string; data: BackupData; source: string };
 
 /** Kartu "Data": cadangan otomatis, titik pemulihan server, ekspor, dan impor. */
-export function DataCard({ CardHead }: { CardHead: (p: { icon: string; title: string; sub?: string }) => React.ReactElement }) {
+export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: string }) => React.ReactElement }) {
   const freq = useStore((s) => s.settings.backup);
   const last = useStore((s) => s.lastBackupAt);
   const auth = useStore((s) => s.auth);
@@ -139,7 +139,7 @@ export function DataCard({ CardHead }: { CardHead: (p: { icon: string; title: st
 
   return (
     <div className="card span-2 data-card">
-      <CardHead icon="database" title="Cadangan & data" sub="Tersimpan di perangkat, bisa dipakai tanpa internet" />
+      <CardHead title="Cadangan & data" sub="Tersimpan di perangkat, bisa dipakai tanpa internet" />
       <div className="data-cols">
         <section>
           <h3 className="sub-title">Cadangan otomatis</h3>

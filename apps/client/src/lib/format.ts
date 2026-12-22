@@ -19,11 +19,10 @@ export function shortDate(k: DateKey) {
   return `${d.getDate()} ${MONTHS[d.getMonth()]!.slice(0, 3)}`;
 }
 
-export function greeting(hour = new Date().getHours()) {
-  if (hour < 11) return 'Selamat pagi';
-  if (hour < 15) return 'Selamat siang';
-  if (hour < 18) return 'Selamat sore';
-  return 'Selamat malam';
+/** Judul layar Hari Ini: "Selasa, 22 Desember" (tahunnya sudah tampil di strip tanggal). */
+export function dayTitle(k: DateKey) {
+  const d = fromKey(k);
+  return `${DAY_LONG[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 
 export function frequencyLabel(f: Frequency) {
@@ -62,10 +61,10 @@ export function progressLabel(h: Habit, value: number) {
 export const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 export const pct = (r: number | null) => (r === null ? '–' : `${Math.round(r * 100)}%`);
 
-export function motivation(ratio: number, total: number) {
-  if (total === 0) return 'Tidak ada jadwal hari ini. Nikmati harimu!';
-  if (ratio >= 1) return 'Semua kebiasaan hari ini selesai. Nikmati sisa harimu.';
-  if (ratio >= 0.5) return 'Lebih dari separuh jalan, lanjutkan!';
-  if (ratio > 0) return 'Awal yang baik. Satu per satu saja.';
-  return 'Mulai dari yang paling mudah.';
+/** Keterangan di bawah angka hari ini: kebiasaan mana yang belum selesai. */
+export function remainingLine(names: string[], total: number) {
+  if (total === 0) return 'Tidak ada kebiasaan terjadwal.';
+  if (!names.length) return `Semua ${total} kebiasaan selesai.`;
+  if (names.length <= 2) return `Belum: ${names.join(' dan ')}.`;
+  return `Belum: ${names.slice(0, 2).join(', ')}, dan ${names.length - 2} lagi.`;
 }
