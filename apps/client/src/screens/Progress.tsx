@@ -155,27 +155,27 @@ export function Progress() {
           <Stat value={s.total} label="Total check-in" />
         </div>
         <div className="card">
-          <h3 className="card-title">Catatan minggu ini</h3>
+          <h2 className="card-title">Catatan minggu ini</h2>
           <InsightList />
         </div>
       </section>
 
       <section className="p-section charts-grid" aria-label="Grafik" {...sec('grafik')}>
         <div className="card">
-          <h3 className="card-title">7 hari terakhir</h3>
+          <h2 className="card-title">7 hari terakhir</h2>
           <WeekBars data={s.week} />
         </div>
         <div className="card">
-          <h3 className="card-title">Tren {range} hari</h3>
+          <h2 className="card-title">Tren {range} hari</h2>
           <TrendLine data={s.trend} />
         </div>
         <div className="card span-2">
-          <h3 className="card-title">Kalender aktivitas</h3>
+          <h2 className="card-title">Kalender aktivitas</h2>
           <ActivityCalendar data={s.heat} todayKey={t} onPick={setDay} />
         </div>
         {byCat.length > 0 && (
           <div className="card span-2">
-            <h3 className="card-title">Per kategori, {range} hari</h3>
+            <h2 className="card-title">Per kategori, {range} hari</h2>
             {catInsight && <p className="cat-insight">{catInsight}</p>}
             <ul className="cat-cards">
               {byCat.map((r) => (
@@ -203,11 +203,11 @@ export function Progress() {
 
       <section className="p-section charts-grid" aria-label="Kebiasaan" {...sec('kebiasaan')}>
         <div className="card garden-card">
-          <h3 className="card-title">Kebun kebiasaan</h3>
+          <h2 className="card-title">Kebun kebiasaan</h2>
           <Garden big />
         </div>
         <div className="card">
-          <h3 className="card-title">Streak per kebiasaan</h3>
+          <h2 className="card-title">Streak per kebiasaan</h2>
           {s.streaks.length === 0 ? <p className="muted small">Belum ada kebiasaan aktif.</p> : (
             <ul className="streak-list">
               {s.streaks.map(({ h, s: st }) => (
@@ -225,7 +225,7 @@ export function Progress() {
 
       <section className="p-section" aria-label="Lencana" {...sec('lencana')}>
         <div className="card">
-          <h3 className="card-title">Lencana <span className="count">{earned.filter((b) => b.earned).length} dari {earned.length}</span></h3>
+          <h2 className="card-title">Lencana <span className="count">{earned.filter((b) => b.earned).length} dari {earned.length}</span></h2>
           <ul className="medals">
             {[...earned].sort((a, b) => Number(b.earned) - Number(a.earned)).map((b) => (
               <li key={b.id} className={b.earned ? 'earned' : 'locked'} title={b.desc}>

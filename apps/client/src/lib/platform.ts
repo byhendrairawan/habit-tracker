@@ -2,6 +2,7 @@ import { type Habit, addDays, checkInId, dayScore, habitStreak, indexCheckIns, i
 import { Capacitor } from '@capacitor/core';
 import type { LocalNotificationSchema } from '@capacitor/local-notifications';
 import { HABIT_GLYPHS, habitGlyphKey } from '../components/Glyph';
+import { fmtNum } from './format';
 import { type State, getState } from './store';
 import { toast } from './toast';
 
@@ -61,8 +62,8 @@ export async function requestNotificationPermission(): Promise<boolean> {
 const label = (h: Habit) => HABIT_GLYPHS[habitGlyphKey(h.icon) ?? '']?.label ?? '';
 const reminderBody = (h: Habit) =>
   isAvoid(h) ? 'Hari ini tetap dihindari.'
-  : h.frequency.kind === 'weeklyTotal' ? `Target minggu ini: ${h.target} ${h.unit}.`
-  : h.target > 1 ? `Target hari ini: ${h.target} ${h.unit}.` : 'Belum dicentang hari ini.';
+  : h.frequency.kind === 'weeklyTotal' ? `Target minggu ini: ${fmtNum(h.target)} ${h.unit}.`
+  : h.target > 1 ? `Target hari ini: ${fmtNum(h.target)} ${h.unit}.` : 'Belum dicentang hari ini.';
 
 /** Perlu diingatkan sekarang? Belum selesai, tidak dilewati, dan masih terjadwal hari ini. */
 function needsReminder(s: Pick<State, 'habits' | 'checkins'>, habitId: string, k: string) {

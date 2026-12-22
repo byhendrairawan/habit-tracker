@@ -157,11 +157,11 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
         </div>
         <aside className="today-side">
           <div className="card">
-            <h3 className="card-title">Catatan minggu ini</h3>
+            <h2 className="card-title">Catatan minggu ini</h2>
             <InsightList />
           </div>
           <div className="card kbd-hint desktop-only">
-            <h3 className="card-title">Pintasan</h3>
+            <h2 className="card-title">Pintasan</h2>
             <p className="muted small"><kbd>N</kbd> baru · klik kebiasaan untuk mencentang · <kbd>←</kbd><kbd>→</kbd> ganti hari · <kbd>T</kbd> hari ini · <kbd>1</kbd>–<kbd>4</kbd> menu · <kbd>?</kbd> bantuan</p>
           </div>
         </aside>

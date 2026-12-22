@@ -3,7 +3,7 @@ import { type FormEvent, useState } from 'react';
 import { CategoryManager, CategoryPicker } from './Categories';
 import { healthAvailable, requestHealth } from '../lib/health';
 import { toast } from '../lib/toast';
-import { DAY_SHORT, TIME_LABEL, WEEK_ORDER } from '../lib/format';
+import { COLOR_NAME, DAY_SHORT, TIME_LABEL, WEEK_ORDER, fmtNum } from '../lib/format';
 import { type HabitInput, actions } from '../lib/store';
 import { Glyph, HABIT_GLYPHS, HABIT_GLYPH_KEYS, HabitTile, habitGlyphKey } from './Glyph';
 import { Icon } from './Icon';
@@ -12,7 +12,6 @@ import { Modal } from './Modal';
 export const ICONS = HABIT_GLYPH_KEYS;
 /** Palet permata: zamrud, safir, kecubung, garnet, tembaga, emas, toska, batu tulis. */
 export const COLORS = ['#1e6b47', '#2f6fb0', '#6d55c7', '#c2415d', '#cf6a2c', '#b7802f', '#14857a', '#56657a'];
-const COLOR_NAME: Record<string, string> = { '#1e6b47': 'zamrud', '#2f6fb0': 'safir', '#6d55c7': 'kecubung', '#c2415d': 'garnet', '#cf6a2c': 'tembaga', '#b7802f': 'emas', '#14857a': 'toska', '#56657a': 'batu tulis' };
 
 export const TEMPLATES: HabitInput[] = [
   { name: 'Minum air', icon: 'water', color: '#2f6fb0', frequency: { kind: 'daily' }, target: 8, unit: 'gelas', timeOfDay: 'anytime', reminder: null, startDate: '' },
@@ -31,6 +30,13 @@ const MAX_REMINDERS = 5;
 
 /** Kata kunci nama -> ikon, untuk menyarankan ikon otomatis saat mengetik nama. */
 const ICON_HINTS: [string, string[]][] = [
+  ['smoke', ['rokok', 'merokok', 'vape']],
+  ['sweet', ['gula', 'manis', 'permen', 'soda', 'ngemil']],
+  ['cook', ['masak', 'memasak']],
+  ['shower', ['mandi']],
+  ['pet', ['kucing', 'anjing', 'hewan']],
+  ['family', ['keluarga', 'orang tua', 'anak', 'istri', 'suami']],
+  ['game', ['gim', 'game', 'ngegame']],
   ['water', ['minum', 'air', 'water']],
   ['meditate', ['meditasi', 'napas', 'nafas', 'yoga', 'mindful']],
   ['run', ['lari', 'jogging', 'run']],
@@ -58,6 +64,7 @@ const ICON_HINTS: [string, string[]][] = [
   ['art', ['gambar', 'lukis', 'seni', 'desain', 'sketsa']],
   ['sun', ['bangun', 'matahari', 'jemur']],
   ['smile', ['senyum', 'mood']],
+  ['home', ['rumah']],
 ];
 
 export function suggestIcon(name: string): string | null {
@@ -275,7 +282,7 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
           <summary>
             <span>Opsi lain</span>
             <span className="muted small">{[
-              !avoid && `Target ${target || '–'} ${unit || 'kali'}${kind === 'weeklyTotal' ? '/minggu' : ''}`,
+              !avoid && `Target ${target ? fmtNum(Number(target)) : '–'} ${unit || 'kali'}${kind === 'weeklyTotal' ? '/minggu' : ''}`,
               cleanReminders.length ? `pengingat ${cleanReminders.join(', ')}` : '',
               category, health && !avoid ? `otomatis: ${HEALTH_INFO[health].label.toLowerCase()}` : '', goalOn && canGoal ? `tantangan ${goalDays} hari` : '',
             ].filter(Boolean).join(' · ')}</span>

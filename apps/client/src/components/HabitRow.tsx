@@ -1,6 +1,6 @@
 import { type Habit, SKIP_VALUE, addDays, checkInId, indexCheckIns, isAvoid, periodProgressUntil, weekStart } from '@habit/core';
 import { useEffect, useRef, useState } from 'react';
-import { habitScheduleLabel, progressLabel } from '../lib/format';
+import { fmtNum, habitScheduleLabel, progressLabel } from '../lib/format';
 import { MOODS, NoteDialog } from './NoteDialog';
 import { TimerDialog, isTimed } from './TimerDialog';
 import { celebrate, haptic } from '../lib/platform';
@@ -170,7 +170,7 @@ export function HabitRow({ habit, value, done: dayDone, skipped, date, locked, o
             ) : (
               <>
                 <span className="lbl">{avoid
-                  ? (slips ? `Terjadi ${slips}× hari ini` : locked ? 'Dihindari' : 'Bersih hari ini')
+                  ? (slips ? `Terjadi ${fmtNum(slips)}× hari ini` : locked ? 'Dihindari' : 'Bersih hari ini')
                   : multi ? progressLabel(habit, shownValue) : habitScheduleLabel(habit)}</span>
               </>
             )}
@@ -182,7 +182,7 @@ export function HabitRow({ habit, value, done: dayDone, skipped, date, locked, o
           {skipped ? (
             <Icon name="skip" size={16} />
           ) : avoid ? (
-            slips ? <span className="slip-count">{slips}×</span> : <Icon name="shield" size={20} />
+            slips ? <span className="slip-count">{slips > 99 ? '99+' : `${slips}×`}</span> : <Icon name="shield" size={20} />
           ) : multi && !done ? (
             <ProgressRing value={shownValue / habit.target} size={40} stroke={3} color="var(--habit)" track="var(--ring-track)">
               <Icon name="plus" size={16} />
@@ -199,7 +199,7 @@ export function HabitRow({ habit, value, done: dayDone, skipped, date, locked, o
           </button>
         )}
         {multi && value > 0 && !done && !locked && !timed && (
-          <button className="icon-btn small" onClick={() => { actions.setValue(habit.id, date, Math.max(0, value - step)); haptic(); }} aria-label={`Kurangi ${step} ${habit.unit}`}>
+          <button className="icon-btn small minus-btn" onClick={() => { actions.setValue(habit.id, date, Math.max(0, value - step)); haptic(); }} aria-label={`Kurangi ${step} ${habit.unit}`}>
             <Icon name="minus" size={16} />
           </button>
         )}
@@ -260,13 +260,13 @@ function ValueDialog({ habit, value, weekly, onClose, onSave }: { habit: Habit; 
     >
       <form id="value-form" className="form" onSubmit={(e) => { e.preventDefault(); if (ok) onSave(n); }}>
         <label className="field">
-          <span>Jumlah hari ini (target {habit.target} {habit.unit}{weekly ? ' per minggu' : ''})</span>
+          <span>Jumlah hari ini (target {fmtNum(habit.target)} {habit.unit}{weekly ? ' per minggu' : ''})</span>
           <input type="number" inputMode="decimal" min={0} step="any" value={v} onChange={(e) => setV(e.target.value)} />
         </label>
         <div className="chips-row">
           {[0.25, 0.5, 1].map((f) => {
             const x = Math.round(habit.target * f * 100) / 100;
-            return <button type="button" key={f} className="chip" onClick={() => setV(String(x))}>{x} {habit.unit}</button>;
+            return <button type="button" key={f} className="chip" onClick={() => setV(String(x))}>{fmtNum(x)} {habit.unit}</button>;
           })}
         </div>
       </form>

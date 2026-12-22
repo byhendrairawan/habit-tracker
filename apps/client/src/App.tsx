@@ -177,7 +177,7 @@ export function App() {
   return (
     <>
     <div className="app" inert={locked || undefined}>
-      <a href="#main" className="skip">Lewati ke konten</a>
+      <a href="#main" className="skip-link">Lewati ke konten</a>
       <aside className="sidebar" aria-label="Navigasi utama">
         <div className="brand">
           <Logo size={32} />

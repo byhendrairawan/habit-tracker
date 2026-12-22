@@ -1,3 +1,4 @@
+import { fmtNum } from '../lib/format';
 import { useCountUp } from '../lib/hooks';
 
 /** Tingkat api streak: padam, menyala, besar (7+), emas (30+), biru (100+). */
@@ -35,5 +36,5 @@ export function Flame({ n, size = 18, title }: { n: number; size?: number; title
 /** Angka dengan animasi hitung naik. `decimals` untuk pembulatan tampilan. */
 export function CountUp({ value, suffix = '', decimals = 0 }: { value: number; suffix?: string; decimals?: number }) {
   const v = useCountUp(value);
-  return <>{v.toFixed(decimals)}{suffix}</>;
+  return <>{fmtNum(Number(v.toFixed(decimals)))}{suffix}</>;
 }

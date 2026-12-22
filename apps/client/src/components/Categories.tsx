@@ -1,6 +1,7 @@
 import { type Category, type Habit, catKey, categoryOf, liveCategories, usedCategories } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { actions, useStore } from '../lib/store';
+import { COLOR_NAME } from '../lib/format';
 import { toast } from '../lib/toast';
 import { Glyph, HABIT_GLYPHS, HABIT_GLYPH_KEYS } from './Glyph';
 import { Icon } from './Icon';
@@ -174,7 +175,7 @@ function CategoryEditor({ initial, isNew, onClose }: { initial: Category; isNew?
         <fieldset className="field">
           <legend>Warna</legend>
           <div className="swatches">
-            {CAT_COLORS.map((c) => <button type="button" key={c} className={`swatch${c === color ? ' on' : ''}`} style={{ background: c }} onClick={() => setColor(c)} aria-pressed={c === color} aria-label={`Warna ${c}`} />)}
+            {CAT_COLORS.map((c) => <button type="button" key={c} className={`swatch${c === color ? ' on' : ''}`} style={{ background: c }} onClick={() => setColor(c)} aria-pressed={c === color} aria-label={`Warna ${COLOR_NAME[c] ?? c}`} />)}
           </div>
         </fieldset>
         {error && <p className="form-error" role="alert">{error}</p>}
