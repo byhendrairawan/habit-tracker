@@ -50,9 +50,13 @@ docker compose up -d    # server + web (set JWT_SECRET)
 
 ### Rilis
 
-Repo ini privat, jadi pemasang diterbitkan di repo publik [habit-tracker-unduhan](https://github.com/byhendrairawan/habit-tracker-unduhan), tempat aplikasi mengambil pembaruannya. Workflow di repo itu (salinannya di `deploy/unduhan/`) mengambil kode dari sini dengan `SOURCE_TOKEN`, membangun semua paket, lalu merilisnya. Jalankan workflow **Rilis** di sana dengan nomor versi; workflow **Uji** memasang dan memperbarui paket sungguhan di Windows dan Linux.
+Repo ini privat, jadi pemasang diterbitkan di repo publik [habit-tracker-unduhan](https://github.com/byhendrairawan/habit-tracker-unduhan), tempat aplikasi mengambil pembaruannya. Repo itu hanya menerima isi pemasang yang sudah jadi (tanpa peta sumber) dan tidak memerlukan token maupun secret.
 
-Secret di repo unduhan: `SOURCE_TOKEN` (fine-grained, hanya repo ini, Contents: Read-only), `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`. APK ditandatangani dengan kunci dari secret itu (alias `habit`). Bila kunci hilang atau diganti, APK lama harus dicopot satu kali; ini berlaku untuk APK sampai v1.7.0. Peta sumber (`*.map`) dihapus sebelum paket dibuat.
+1. `deploy/unduhan/apk.sh <versi> HabitTracker.apk` membangun dan menandatangani APK (kunci alias `habit` lewat env).
+2. `node deploy/unduhan/kemas.mjs <folder> HabitTracker.apk` menyiapkan paket; dorong isi folder itu sebagai cabang `paket` di repo unduhan.
+3. Jalankan workflow **Rilis** di sana dengan nomor versi. Workflow menguji pembaruan sungguhan di Windows dan Linux, membangun pemasang, lalu menerbitkannya bila `terbitkan` dinyalakan.
+
+Bila `deploy/unduhan/.github` berubah, salin juga ke `main` di repo unduhan. Bila kunci APK hilang atau diganti, APK lama harus dicopot satu kali; ini berlaku untuk APK sampai v1.7.0.
 
 ## Konfigurasi server
 

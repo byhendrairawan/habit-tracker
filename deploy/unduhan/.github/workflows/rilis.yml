@@ -1,58 +1,46 @@
 name: Rilis
-# Membangun pemasang dari repo kode yang privat dan menerbitkannya di repo ini.
-# Hanya dijalankan manual oleh pemilik repo, sehingga secret tidak terbuka untuk pull request.
+# Menguji, membangun, dan menerbitkan pemasang dari cabang `paket` (dibuat deploy/unduhan/kemas.mjs di repo kode).
+# Tidak memakai secret apa pun. APK sudah ditandatangani sebelum masuk ke cabang `paket`.
 on:
   workflow_dispatch:
     inputs:
-      versi: { description: 'Nomor versi, mis. 1.8.0 (harus sama dengan package.json)', required: true }
-      ref: { description: 'Cabang atau commit kode', required: false, default: main }
+      versi: { description: 'Nomor versi, mis. 1.8.0', required: true }
       catatan: { description: 'Catatan rilis', required: false }
-      terbitkan: { description: 'Terbitkan rilis (matikan untuk percobaan)', type: boolean, default: true }
+      terbitkan: { description: 'Terbitkan rilis (matikan untuk uji saja)', type: boolean, default: false }
 
 permissions:
   contents: read
 
-env:
-  VITE_DEFAULT_SERVER: https://habit-tracker-sync.vercel.app
-
 jobs:
-  android:
-    runs-on: ubuntu-latest
+  uji:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, windows-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-        with:
-          repository: byhendrairawan/habit-tracker
-          ref: ${{ inputs.ref || 'main' }}
-          token: ${{ secrets.SOURCE_TOKEN }}
-          persist-credentials: false
+        with: { ref: paket, persist-credentials: false }
       - uses: actions/setup-node@v4
-        with: { node-version: 24 }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
-      - name: Cocokkan versi
-        env: { V: '${{ inputs.versi }}' }
-        run: test "$V" = "$(node -p "require('./package.json').version")"
+        with: { node-version: 24, cache: npm }
       - run: npm ci
-        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
-      - run: npm run build -w @habit/client && find apps/client/dist -name '*.map' -delete && cd apps/client && npx cap sync android
-      - name: Bangun APK bertanda tangan
-        working-directory: apps/client/android
-        env:
-          V: ${{ inputs.versi }}
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - run: node e2e/desktop-update.mjs build
+      - name: Linux memperbarui diri
+        if: runner.os == 'Linux'
+        run: ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a node e2e/desktop-update.mjs run
+      - name: Ambil pemasang v1.7.0
+        if: runner.os == 'Windows'
+        uses: actions/checkout@v4
+        with: { ref: uji-v1.7.0, path: lama, persist-credentials: false }
+      - name: Windows dipasang di atas v1.7.0 yang berjalan, lalu memperbarui diri
+        if: runner.os == 'Windows'
+        shell: bash
         run: |
-          if [ -z "$KEYSTORE_B64" ]; then echo "::error::Secret ANDROID_KEYSTORE_BASE64 belum diisi"; exit 1; fi
-          printf %s "$KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/kunci.p12"
-          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/kunci.p12" VERSION_NAME="$V"
-          IFS=. read -r MA MI PA <<< "$V"; export VERSION_CODE=$((MA*10000+MI*100+PA))
-          chmod +x gradlew && ./gradlew assembleDebug
-          mkdir -p "$GITHUB_WORKSPACE/out" && cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/out/HabitTracker.apk"
-          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$GITHUB_WORKSPACE/out/HabitTracker.apk" | grep SHA-256
-      - uses: actions/upload-artifact@v4
-        with: { name: android, path: out/* }
+          cat lama/setup.part* > lama/setup.exe
+          pip install -q pywinauto
+          OLD_SETUP="$(cygpath -w "$PWD/lama/setup.exe")" node e2e/desktop-update.mjs run
 
-  desktop:
+  bangun:
     strategy:
       matrix:
         include:
@@ -61,19 +49,19 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          repository: byhendrairawan/habit-tracker
-          ref: ${{ inputs.ref || 'main' }}
-          token: ${{ secrets.SOURCE_TOKEN }}
-          persist-credentials: false
+        with: { ref: paket, persist-credentials: false }
       - uses: actions/setup-node@v4
-        with: { node-version: 24 }
+        with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npm run build -w @habit/client
+      - name: Cocokkan versi
+        shell: bash
+        env: { V: '${{ inputs.versi }}' }
+        run: test "$V" = "$(node -p "require('./package.json').version")"
       - run: npm run ${{ matrix.script }} -w @habit/desktop
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.os }}
+          if-no-files-found: error
           path: |
             apps/desktop/release/*.exe
             apps/desktop/release/*.AppImage
@@ -83,12 +71,23 @@ jobs:
 
   terbitkan:
     if: inputs.terbitkan
-    needs: [android, desktop]
+    needs: [uji, bangun]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
+      - uses: actions/checkout@v4
+        with: { ref: paket, persist-credentials: false }
       - uses: actions/download-artifact@v4
         with: { path: artifacts, merge-multiple: true }
+      - name: Periksa APK
+        env: { V: '${{ inputs.versi }}' }
+        run: |
+          T="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$T/apksigner" verify --print-certs HabitTracker.apk | tee sig.txt
+          grep -qi 26fef78260d23c1db19a1db22b0f3be451a91d2ec8925a458c8092abafc25e8c sig.txt
+          "$T/aapt2" dump badging HabitTracker.apk > badge.txt; head -1 badge.txt
+          grep -qF "versionName='$V'" badge.txt
+          cp HabitTracker.apk artifacts/
       - name: Terbitkan setelah semua berkas terunggah
         env:
           GH_TOKEN: ${{ github.token }}
@@ -97,6 +96,6 @@ jobs:
           CATATAN: ${{ inputs.catatan }}
         run: |
           ls -la artifacts
-          test -f artifacts/latest.yml && test -f artifacts/latest-linux.yml && test -f artifacts/HabitTracker.apk
-          gh release create "v$V" artifacts/* --draft --title "v$V" --notes "${CATATAN:-Versi $V}"
+          test -f artifacts/latest.yml && test -f artifacts/latest-linux.yml
+          gh release create "v$V" artifacts/* --draft --target main --title "v$V" --notes "${CATATAN:-Versi $V}"
           gh release edit "v$V" --draft=false --latest
