@@ -1,0 +1,101 @@
+name: Rilis
+# Menguji, membangun, dan menerbitkan pemasang dari cabang `paket` (dibuat deploy/unduhan/kemas.mjs di repo kode).
+# Tidak memakai secret apa pun. APK sudah ditandatangani sebelum masuk ke cabang `paket`.
+on:
+  workflow_dispatch:
+    inputs:
+      versi: { description: 'Nomor versi, mis. 1.8.0', required: true }
+      catatan: { description: 'Catatan rilis', required: false }
+      terbitkan: { description: 'Terbitkan rilis (matikan untuk uji saja)', type: boolean, default: false }
+
+permissions:
+  contents: read
+
+jobs:
+  uji:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, windows-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: paket, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: node e2e/desktop-update.mjs build
+      - name: Linux memperbarui diri
+        if: runner.os == 'Linux'
+        run: ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a node e2e/desktop-update.mjs run
+      - name: Ambil pemasang v1.7.0
+        if: runner.os == 'Windows'
+        uses: actions/checkout@v4
+        with: { ref: uji-v1.7.0, path: lama, persist-credentials: false }
+      - name: Windows dipasang di atas v1.7.0 yang berjalan, lalu memperbarui diri
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cat lama/setup.part* > lama/setup.exe
+          pip install -q pywinauto
+          OLD_SETUP="$(cygpath -w "$PWD/lama/setup.exe")" node e2e/desktop-update.mjs run
+
+  bangun:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, script: 'dist:linux' }
+          - { os: windows-latest, script: 'dist:win' }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: paket, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Cocokkan versi
+        shell: bash
+        env: { V: '${{ inputs.versi }}' }
+        run: test "$V" = "$(node -p "require('./package.json').version")"
+      - run: npm run ${{ matrix.script }} -w @habit/desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/*.deb
+            apps/desktop/release/*.blockmap
+            apps/desktop/release/latest*.yml
+
+  terbitkan:
+    if: inputs.terbitkan
+    needs: [uji, bangun]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: paket, persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts, merge-multiple: true }
+      - name: Periksa APK
+        env: { V: '${{ inputs.versi }}' }
+        run: |
+          T="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$T/apksigner" verify --print-certs HabitTracker.apk | tee sig.txt
+          grep -qi 26fef78260d23c1db19a1db22b0f3be451a91d2ec8925a458c8092abafc25e8c sig.txt
+          "$T/aapt2" dump badging HabitTracker.apk > badge.txt; head -1 badge.txt
+          grep -qF "versionName='$V'" badge.txt
+          cp HabitTracker.apk artifacts/
+      - name: Terbitkan setelah semua berkas terunggah
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          V: ${{ inputs.versi }}
+          CATATAN: ${{ inputs.catatan }}
+        run: |
+          ls -la artifacts
+          test -f artifacts/latest.yml && test -f artifacts/latest-linux.yml
+          gh release create "v$V" artifacts/* --draft --target main --title "v$V" --notes "${CATATAN:-Versi $V}"
+          gh release edit "v$V" --draft=false --latest

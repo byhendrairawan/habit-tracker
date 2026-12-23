@@ -14,8 +14,8 @@ android {
         applicationId "id.habittracker.app"
         minSdkVersion rootProject.ext.minSdkVersion
         // Diisi CI dari tag rilis (mis. v1.2.3 -> 10203); default untuk build lokal.
-        versionCode = (System.getenv("VERSION_CODE") ?: "10700").toInteger()
-        versionName = System.getenv("VERSION_NAME") ?: "1.7.0"
+        versionCode = (System.getenv("VERSION_CODE") ?: "10800").toInteger()
+        versionName = System.getenv("VERSION_NAME") ?: "1.8.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -23,26 +23,23 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // Tanda tangan rilis dari environment (secret CI). Tanpa secret, hanya APK debug yang dibuat.
-    // Kunci debug tetap di repo privat: tanpa ini CI membuat kunci baru tiap build dan Android menolak
-    // memasang versi baru di atas versi lama. Jangan dipakai bila repo dibuka untuk umum.
+    // Kunci tanda tangan diberikan lewat env saat merilis (deploy/unduhan/apk.sh), tidak pernah di repo.
+    // Paket debug yang dibagikan memakai kunci yang sama agar versi baru bisa dipasang di atas versi lama.
+    // Tanpa env itu (build lokal, PR) dipakai kunci debug bawaan Android di mesin itu.
     signingConfigs {
-        debug {
-            storeFile file("debug.keystore")
-            storePassword "android"
-            keyAlias "androiddebugkey"
-            keyPassword "android"
-        }
         release {
             if (System.getenv("ANDROID_KEYSTORE_PATH")) {
                 storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("ANDROID_KEY_ALIAS")
-                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                keyAlias "habit"
+                keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
             }
         }
     }
     buildTypes {
+        debug {
+            if (System.getenv("ANDROID_KEYSTORE_PATH")) signingConfig signingConfigs.release
+        }
         release {
             if (System.getenv("ANDROID_KEYSTORE_PATH")) signingConfig signingConfigs.release
             minifyEnabled true

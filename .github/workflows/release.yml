@@ -1,100 +1,17 @@
-name: Release
-# Buat tag (mis. git tag v1.0.0 && git push --tags) untuk membangun semua paket rilis.
+name: Image server
+# Pemasang Android, Windows, dan Linux dirilis dari repo habit-tracker-unduhan (lihat deploy/unduhan).
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag rilis yang dibuat (mis. v1.0.0). Kosongkan untuk build tanpa rilis.'
+        description: 'Versi image (mis. v1.8.0). Kosongkan untuk image dengan nama cabang.'
         required: false
 
 permissions:
-  contents: write
+  contents: read
   packages: write
 
 jobs:
-  web:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
-        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
-      - run: npm test && npm run build
-      - run: cd apps/client/dist && zip -r ../../../habit-tracker-web.zip .
-      - uses: actions/upload-artifact@v4
-        with: { name: web, path: habit-tracker-web.zip }
-
-  android:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
-      - run: npm ci
-        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
-      - name: Build web + sync ke proyek Android
-        run: npm run build -w @habit/client && cd apps/client && npx cap sync android
-        env:
-          VITE_DEFAULT_SERVER: ${{ vars.DEFAULT_SERVER_URL || 'https://habit-tracker-sync.vercel.app' }}
-      - name: Siapkan keystore (opsional, dari secret ANDROID_KEYSTORE_BASE64)
-        env: { KEYSTORE_B64: '${{ secrets.ANDROID_KEYSTORE_BASE64 }}' }
-        run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-          fi
-      - name: Gradle build
-        working-directory: apps/client/android
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          INPUT_TAG: ${{ inputs.tag }}
-        run: |
-          V="${INPUT_TAG:-$GITHUB_REF_NAME}"; V="${V#v}"; if [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            IFS=. read MA MI PA <<< "$V"; export VERSION_NAME=$V VERSION_CODE=$((MA*10000+MI*100+PA)); fi
-          chmod +x gradlew
-          ./gradlew assembleDebug
-          if [ -n "$ANDROID_KEYSTORE_PATH" ]; then ./gradlew assembleRelease bundleRelease; fi
-          mkdir -p ../../../out
-          cp app/build/outputs/apk/debug/app-debug.apk ../../../out/HabitTracker-debug.apk
-          cp app/build/outputs/apk/release/*.apk ../../../out/HabitTracker.apk 2>/dev/null || true
-          cp app/build/outputs/bundle/release/*.aab ../../../out/HabitTracker.aab 2>/dev/null || true
-      - uses: actions/upload-artifact@v4
-        with: { name: android, path: out/* }
-
-  desktop:
-    strategy:
-      matrix:
-        include:
-          - os: ubuntu-latest
-            script: dist:linux
-          - os: windows-latest
-            script: dist:win
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: npm run build -w @habit/client
-        env:
-          VITE_DEFAULT_SERVER: ${{ vars.DEFAULT_SERVER_URL || 'https://habit-tracker-sync.vercel.app' }}
-      - run: npm run ${{ matrix.script }} -w @habit/desktop
-        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: desktop-${{ matrix.os }}
-          path: |
-            apps/desktop/release/*.exe
-            apps/desktop/release/*.AppImage
-            apps/desktop/release/*.deb
-
   docker:
     runs-on: ubuntu-latest
     steps:
@@ -103,7 +20,7 @@ jobs:
         with: { registry: ghcr.io, username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}' }
       - id: meta
         env:
-          REL: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+          REL: ${{ inputs.tag }}
           REF: ${{ github.ref_name }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
@@ -120,22 +37,3 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
 
-  publish:
-    if: startsWith(github.ref, 'refs/tags/') || inputs.tag != ''
-    needs: [web, android, desktop, docker]
-    runs-on: ubuntu-latest
-    steps:
-      # Hanya artefak paket (bukan catatan build Docker *.dockerbuild yang tidak bisa diekstrak).
-      - uses: actions/download-artifact@v4
-        with: { name: web, path: artifacts }
-      - uses: actions/download-artifact@v4
-        with: { name: android, path: artifacts }
-      - uses: actions/download-artifact@v4
-        with: { pattern: 'desktop-*', path: artifacts, merge-multiple: true }
-      - run: ls -la artifacts
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: artifacts/*
-          generate_release_notes: true
-          tag_name: ${{ inputs.tag || github.ref_name }}
-          target_commitish: ${{ github.sha }}

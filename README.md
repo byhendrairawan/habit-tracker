@@ -48,11 +48,15 @@ npm run android:apk     # butuh Android SDK + JDK 21
 docker compose up -d    # server + web (set JWT_SECRET)
 ```
 
-Atau dorong tag `vX.Y.Z` ke GitHub: workflow **Release** membangun semua paket dan melampirkannya ke GitHub Release.
-Aplikasi Android/desktop hasil rilis langsung mengarah ke server online `https://habit-tracker-sync.vercel.app` (ganti lewat variabel repo `DEFAULT_SERVER_URL`), dan secret
-`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` untuk APK/AAB bertanda tangan.
+### Rilis
 
-`HabitTracker-debug.apk` ditandatangani dengan kunci tetap `apps/client/android/app/debug.keystore`, sehingga versi baru bisa dipasang di atas versi lama. Sandinya umum (`android`), jadi ganti kunci bila repo ini dibuka untuk umum. APK sebelum v1.7.0 memakai kunci lain dan harus dicopot satu kali.
+Repo ini privat, jadi pemasang diterbitkan di repo publik [habit-tracker-unduhan](https://github.com/byhendrairawan/habit-tracker-unduhan), tempat aplikasi mengambil pembaruannya. Repo itu hanya menerima isi pemasang yang sudah jadi (tanpa peta sumber) dan tidak memerlukan token maupun secret.
+
+1. `deploy/unduhan/apk.sh <versi> HabitTracker.apk` membangun dan menandatangani APK (kunci alias `habit` lewat env).
+2. `node deploy/unduhan/kemas.mjs <folder> HabitTracker.apk` menyiapkan paket; dorong isi folder itu sebagai cabang `paket` di repo unduhan.
+3. Jalankan workflow **Rilis** di sana dengan nomor versi. Workflow menguji pembaruan sungguhan di Windows dan Linux, membangun pemasang, lalu menerbitkannya bila `terbitkan` dinyalakan.
+
+Bila `deploy/unduhan/.github` berubah, salin juga ke `main` di repo unduhan. Bila kunci APK hilang atau diganti, APK lama harus dicopot satu kali; ini berlaku untuk APK sampai v1.7.0.
 
 ## Konfigurasi server
 
@@ -69,7 +73,14 @@ Aplikasi Android/desktop hasil rilis langsung mengarah ke server online `https:/
 
 ### Pembaruan di aplikasi
 
-Aplikasi memeriksa `GET /api/app/latest` saat dibuka dan setiap 12 jam. Server melaporkan versinya sendiri, jadi cukup deploy server versi baru bersama rilis. Versi web langsung memuat ulang ke versi terbaru; aplikasi Android, Windows, dan Linux membuka tautan unduhan di atas.
+Aplikasi memeriksa versi baru saat dibuka dan setiap 6 jam (Pengaturan › Perbarui otomatis).
+
+- **Windows** (terpasang "hanya untuk saya") dan **AppImage**: rilis GitHub diunduh di latar belakang, dipasang saat jendela tersembunyi, komputer tidak dipakai 5 menit, atau aplikasi ditutup, lalu dibuka lagi. Tidak pernah memutus dialog, tulisan, atau pengingat yang segera berbunyi.
+- **Windows "semua pengguna"** dan **.deb**: diunduh sendiri, tetapi sistem meminta izin admin, jadi dipasang lewat tombol *Pasang*.
+- **Android**: APK diunduh sendiri. Android 12+ memasangnya saat aplikasi di latar belakang setelah izin "pasang aplikasi tidak dikenal" diberikan satu kali; versi lebih lama menampilkan dialog sistem.
+- **Web**: memuat ulang; versi dibaca dari `GET /api/app/latest`, jadi deploy server bersama rilis.
+
+Rilis harus memuat `latest.yml`, `latest-linux.yml`, dan `*.blockmap` (dibuat workflow **Rilis**). Uji: `node e2e/desktop-update.mjs build`, lalu `run`.
 
 ### Notifikasi
 

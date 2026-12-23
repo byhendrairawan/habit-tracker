@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { HABIT_GLYPHS, habitGlyphKey } from '../src/components/Glyph';
-import { celebrate } from '../src/lib/platform';
+import { celebrate, type DesktopUpdateState, isBusy } from '../src/lib/platform';
 import { actions, getState, resetStore } from '../src/lib/store';
 import { APP_VERSION, checkForUpdate, newer } from '../src/lib/update';
 import { today } from '@habit/core';
@@ -45,6 +45,45 @@ describe('pembaruan', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ version: APP_VERSION }) }));
     const s = await checkForUpdate();
     expect(s.status).toBe('current');
+  });
+});
+
+describe('pembaruan otomatis desktop', () => {
+  afterEach(() => { delete (window as unknown as { habitDesktop?: unknown }).habitDesktop; });
+
+  it('mengunduh sendiri lalu memasang lewat proses utama', async () => {
+    let push: (s: DesktopUpdateState) => void = () => undefined;
+    const install = vi.fn().mockResolvedValue(true);
+    (window as unknown as { habitDesktop: unknown }).habitDesktop = {
+      update: {
+        get: async () => ({ supported: true, mode: 'auto', status: 'idle' }),
+        check: async () => ({ supported: true, mode: 'auto', status: 'checking' }),
+        install, setAuto: vi.fn(), onState: (fn: typeof push) => { push = fn; },
+      },
+    };
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Windows Electron/45');
+    render(<App />);
+    await act(async () => { await checkForUpdate(); });
+    act(() => push({ supported: true, mode: 'auto', status: 'downloading', version: '98.0.0', progress: 40 }));
+    expect(screen.queryByText('Pasang versi 98.0.0')).toBeNull();
+    act(() => push({ supported: true, mode: 'auto', status: 'ready', version: '98.0.0' }));
+    expect(screen.getByText('Dipasang sendiri saat aplikasi tidak dipakai.')).toBeTruthy();
+    await act(async () => { screen.getByText('Pasang versi 98.0.0').click(); });
+    expect(install).toHaveBeenCalledOnce();
+    act(() => push({ supported: true, status: 'current' }));
+    vi.restoreAllMocks();
+  });
+
+  it('tidak dimulai ulang saat ada dialog atau tulisan yang belum disimpan', () => {
+    document.body.innerHTML = '<div role="dialog" class="lock-screen"></div>';
+    expect(isBusy()).toBe(false);
+    document.body.innerHTML = '<div role="dialog"></div>';
+    expect(isBusy()).toBe(true);
+    document.body.innerHTML = '<input value="Minum">';
+    expect(isBusy()).toBe(false);
+    document.querySelector('input')!.focus();
+    expect(isBusy()).toBe(true);
+    document.body.innerHTML = '';
   });
 });
 

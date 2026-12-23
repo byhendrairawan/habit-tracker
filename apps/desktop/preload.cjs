@@ -14,6 +14,17 @@ contextBridge.exposeInMainWorld('habitDesktop', {
   setTray: (o) => ipcRenderer.send('tray', o),
   setAutostart: (on) => ipcRenderer.send('autostart', !!on),
   getAutostart: () => ipcRenderer.invoke('autostart:get'),
+  /** Pembaruan otomatis (lihat updater.cjs). */
+  update: {
+    get: () => ipcRenderer.invoke('update:get'),
+    check: () => ipcRenderer.invoke('update:check'),
+    install: () => ipcRenderer.invoke('update:install'),
+    setAuto: (on) => ipcRenderer.send('update:auto', !!on),
+    onState: (fn) => {
+      ipcRenderer.removeAllListeners('update-state');
+      ipcRenderer.on('update-state', (_e, s) => fn(s));
+    },
+  },
   /** Cadangan otomatis di folder Dokumen/Habit Tracker/Cadangan. */
   backup: {
     list: () => ipcRenderer.invoke('backup:list'),

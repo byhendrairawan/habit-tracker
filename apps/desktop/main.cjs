@@ -4,11 +4,15 @@ const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, sess
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { createUpdater } = require('./updater.cjs');
 
-if (!app.requestSingleInstanceLock()) app.quit();
+// `--quit` dipakai pemasang Windows: minta aplikasi yang sedang berjalan menyimpan data lalu keluar.
+const primary = app.requestSingleInstanceLock();
+if (!primary || process.argv.includes('--quit')) app.exit(0);
 
 const ICON = path.join(__dirname, 'build', 'icon.png');
-const startHidden = process.argv.includes('--hidden');
+let startHidden = process.argv.includes('--hidden');
+let updater = null;
 let win;
 let tray = null;
 let quitting = false;
@@ -130,6 +134,13 @@ function notify({ title, body, habitId }) {
   if (habitId) setTimeout(() => notes.delete(n), 10 * 60_000);
 }
 
+/** Setelah pembaruan otomatis, kembalikan jendela seperti sebelumnya: tersembunyi, diperkecil, atau tanpa merebut fokus. */
+function takeReopen() {
+  const { reopen, ...rest } = readPrefs();
+  if (reopen) writePrefs(rest);
+  return reopen;
+}
+
 /* ---------- Tray ---------- */
 function buildTrayMenu() {
   const items = trayState.items.slice(0, 12);
@@ -157,6 +168,7 @@ function buildTrayMenu() {
       },
     },
     { type: 'separator' },
+    ...(updater?.get().status === 'ready' ? [{ label: `Pasang versi ${updater.get().version}`, click: () => updater.install() }] : []),
     {
       label: 'Keluar',
       click: () => {
@@ -236,7 +248,20 @@ ipcMain.handle('backup:open', () => {
 });
 ipcMain.handle('backup:dir', () => backupDir());
 
-app.on('second-instance', show);
+/* ---------- Pembaruan otomatis ---------- */
+ipcMain.handle('update:get', () => updater?.get() ?? { supported: false });
+ipcMain.handle('update:check', () => updater?.check() ?? { supported: false });
+ipcMain.handle('update:install', () => updater?.install() ?? false);
+ipcMain.on('update:auto', (_e, on) => updater?.setAuto(!!on));
+
+app.on('second-instance', (_e, argv) => {
+  if (argv.includes('--quit')) {
+    quitting = true;
+    app.quit();
+    return;
+  }
+  show();
+});
 app.on('before-quit', () => {
   quitting = true;
 });
@@ -253,9 +278,25 @@ app.whenReady().then(() => {
   );
   const prefs = readPrefs();
   trayHinted = !!prefs.trayHinted;
+  const reopen = takeReopen();
+  if (reopen) startHidden = reopen !== 'focus';
+  // AppImage bisa berganti nama saat diperbarui: tulis ulang alamat "jalankan saat komputer menyala".
+  if (process.env.APPIMAGE && getAutostart()) setAutostart(true);
+  updater = createUpdater({
+    getWindow: () => win,
+    readPrefs,
+    writePrefs,
+    beforeQuit: () => { quitting = true; },
+    onState: (s) => {
+      if (win && !win.isDestroyed()) win.webContents.send('update-state', s);
+      if (s.status === 'ready') updateTray();
+    },
+  });
   if (prefs.tray !== false) createTray();
   createWindow();
-  if (!tray && startHidden) show();
+  if (reopen === 'minimized') win.minimize();
+  else if (reopen === 'inactive') win.showInactive();
+  else if (!tray && startHidden) show();
   app.on('activate', () => (win ? show() : createWindow(true)));
   app.on('before-quit', () => writePrefs({ ...readPrefs(), trayHinted }));
 });

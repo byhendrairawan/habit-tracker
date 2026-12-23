@@ -191,8 +191,8 @@ export function App() {
         </nav>
         <SideToday todayKey={todayKey} onClick={() => { setState({ selectedDate: todayKey }, false); go('today'); }} />
         <div className="side-foot">
-          {update.status === 'available' && (
-            <button className="update-badge" onClick={() => void applyUpdate(update.info)}><Glyph name="update" size={18} /> Versi {update.info.version} tersedia</button>
+          {(update.status === 'available' || update.status === 'ready') && (
+            <button className="update-badge" onClick={() => void applyUpdate(update.info)}><Glyph name="update" size={18} /> {update.status === 'ready' ? `Pasang versi ${update.info.version}` : `Versi ${update.info.version} tersedia`}</button>
           )}
           <SyncBadge signedIn={auth} status={syncStatus} onClick={() => go('settings')} />
         </div>

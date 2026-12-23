@@ -37,6 +37,8 @@
                 android:resource="@xml/habit_widget_info" />
         </receiver>
 
+        <receiver android:name=".AppUpdateReceiver" android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -51,6 +53,9 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Memasang versi baru dari dalam aplikasi; di Android 12+ tanpa dialog bila izinnya sudah diberikan. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Kamera hanya untuk memindai QR pemasangan perangkat (opsional). -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
