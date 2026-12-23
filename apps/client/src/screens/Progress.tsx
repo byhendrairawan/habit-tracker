@@ -16,6 +16,7 @@ import { CatFilter, CatTile, useUsedCategories } from '../components/Categories'
 import { InsightList } from '../components/Insights';
 import { ProgressRing } from '../components/ProgressRing';
 import { Sparkline } from '../components/Charts';
+import { Journal } from '../components/Journal';
 import { catKey } from '@habit/core';
 
 export { InsightList };
@@ -24,6 +25,7 @@ const TABS = [
   { id: 'ringkasan', label: 'Ringkasan' },
   { id: 'grafik', label: 'Grafik' },
   { id: 'kebiasaan', label: 'Kebiasaan' },
+  { id: 'jurnal', label: 'Jurnal' },
   { id: 'lencana', label: 'Lencana' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
@@ -135,8 +137,8 @@ export function Progress() {
       <header className="screen-head">
         <h1 className="title">Progres</h1>
         <div className="head-actions">
-          {hasRecap && <button className="btn ghost" onClick={() => setRecap(true)}><Icon name="book" size={16} /> Rekap mingguan</button>}
-          <button className="btn ghost" onClick={() => setSharing(true)} disabled={!habits.length}><Icon name="share" size={16} /> Bagikan</button>
+          {hasRecap && <button className="btn ghost" onClick={() => setRecap(true)}><Icon name="book" size={18} /> <span>Rekap mingguan</span></button>}
+          <button className="btn ghost" onClick={() => setSharing(true)} disabled={!habits.length}><Icon name="share" size={18} /> <span>Bagikan</span></button>
           <div className="segmented small" role="group" aria-label="Rentang">
             {([30, 90] as const).map((r) => <button key={r} className={range === r ? 'on' : ''} aria-pressed={range === r} onClick={() => setRange(r)}>{r} hari</button>)}
           </div>
@@ -171,7 +173,7 @@ export function Progress() {
         </div>
         <div className="card span-2">
           <h2 className="card-title">Kalender aktivitas</h2>
-          <ActivityCalendar data={s.heat} todayKey={t} onPick={setDay} />
+          <ActivityCalendar data={s.heat} todayKey={t} onPick={setDay} summary />
         </div>
         {byCat.length > 0 && (
           <div className="card span-2">
@@ -220,6 +222,13 @@ export function Progress() {
               ))}
             </ul>
           )}
+        </div>
+      </section>
+
+      <section className="p-section" aria-label="Jurnal" {...sec('jurnal')}>
+        <div className="card">
+          <h2 className="card-title">Jurnal dan suasana hati</h2>
+          <Journal habits={active} />
         </div>
       </section>
 

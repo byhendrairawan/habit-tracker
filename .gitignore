@@ -8,6 +8,8 @@ data/
 .env
 coverage/
 *.keystore
+# Kunci tetap untuk APK debug (disetujui pemilik repo): agar versi baru bisa dipasang di atas versi lama.
+!apps/client/android/app/debug.keystore
 *.jks
 apps/client/android/app/src/main/assets/public/
 dist-standalone/

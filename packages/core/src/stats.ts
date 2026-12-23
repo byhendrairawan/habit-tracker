@@ -1,5 +1,5 @@
-import { addDays, diffDays, rangeKeys, today, weekday } from './dates';
-import { type CheckInIndex, countsOn, isAvoid, isDoneOn, isDueOn, isSkippedOn, periodOf, periodProgressUntil, valueOn } from './schedule';
+import { addDays, diffDays, rangeKeys, today, weekStart, weekday } from './dates';
+import { type CheckInIndex, countsOn, isAvoid, isDoneOn, isDueOn, isSkippedOn, perHabit, periodOf, periodProgressUntil, periodQuota, valueOn } from './schedule';
 import type { DateKey, Habit } from './types';
 
 const MAX_LOOKBACK_DAYS = 3650;
@@ -14,24 +14,33 @@ const nextPeriod = (unit: 'weeks' | 'months', start: DateKey, end: (d: DateKey) 
 const prevPeriod = (unit: 'weeks' | 'months', start: DateKey, startOf: (d: DateKey) => DateKey) => (unit === 'weeks' ? addDays(start, -7) : startOf(addDays(start, -1)));
 
 /** Streak per habit. Hari ini yang belum selesai tidak memutus streak. */
-export function habitStreak(h: Habit, idx: CheckInIndex, todayKey: DateKey): Streak {
+export const habitStreak = perHabit(computeStreak);
+
+function computeStreak(h: Habit, idx: CheckInIndex, todayKey: DateKey): Streak {
   const p = periodOf(h);
   if (p) {
-    const met = (ps: DateKey) => periodProgressUntil(h, idx, p.end(ps)) >= p.quota - 1e-9;
+    /** null = periode netral (seluruhnya dilewati). */
+    const met = (ps: DateKey) => {
+      const need = periodQuota(h, idx, ps);
+      const n = periodProgressUntil(h, idx, p.end(ps));
+      return need <= 0 && n <= 0 ? null : n >= need - 1e-9;
+    };
     const first = p.start(h.startDate);
     const cur = p.start(todayKey);
     let best = 0;
     let run = 0;
     for (let w = first; w <= cur; w = nextPeriod(p.unit, w, p.end)) {
-      if (met(w)) best = Math.max(best, ++run);
-      else if (w !== cur) run = 0;
+      const ok = met(w);
+      if (ok) best = Math.max(best, ++run);
+      else if (ok === false && w !== cur) run = 0;
     }
     let current = 0;
     let w = cur;
     if (!met(w)) w = prevPeriod(p.unit, w, p.start);
     for (; w >= first; w = prevPeriod(p.unit, w, p.start)) {
-      if (met(w)) current++;
-      else break;
+      const ok = met(w);
+      if (ok) current++;
+      else if (ok === false) break;
     }
     return { current, best: Math.max(best, current), unit: p.unit };
   }
@@ -115,14 +124,16 @@ export function completionRate(habits: Habit[], idx: CheckInIndex, from: DateKey
         const b = pe > to ? to : pe;
         const len = diffDays(pe, ps) + 1;
         const span = diffDays(b, a) + 1;
+        const quota = periodQuota(h, idx, ps);
+        if (quota <= 0) continue;
         let n = 0;
         for (let k = a; k <= b; k = addDays(k, 1)) n += p.sum ? valueOn(idx, h.id, k) : isDoneOn(h, idx, k) ? 1 : 0;
         if (p.sum) {
           const pDue = span / len;
           due += pDue;
-          done += Math.min(n / p.quota, pDue);
+          done += Math.min(n / quota, pDue);
         } else {
-          const pDue = (p.quota * span) / len;
+          const pDue = (quota * span) / len;
           due += pDue;
           done += Math.min(n, pDue);
         }
@@ -257,6 +268,66 @@ export function insights(habits: Habit[], idx: CheckInIndex, todayKey: DateKey):
   }
   if (worst) out.push(worst);
   return out;
+}
+
+/** Rekap jumlah untuk kebiasaan berhitung (gelas, menit, km): total, rata-rata per hari yang diisi, terbanyak, dan per minggu. */
+export interface VolumeStats {
+  total: number;
+  days: number;
+  average: number;
+  max: { date: DateKey; value: number } | null;
+  weeks: { from: DateKey; value: number }[];
+}
+
+export function volumeStats(h: Habit, idx: CheckInIndex, todayKey: DateKey, weeks = 12): VolumeStats {
+  let total = 0;
+  let days = 0;
+  let max: VolumeStats['max'] = null;
+  const first = addDays(weekStart(todayKey), -7 * (weeks - 1));
+  const buckets = Array.from({ length: weeks }, (_, i) => ({ from: addDays(first, i * 7), value: 0 }));
+  for (const c of idx.get(h.id)?.values() ?? []) {
+    if (c.value <= 0 || c.date > todayKey) continue;
+    total += c.value;
+    days++;
+    if (!max || c.value > max.value) max = { date: c.date, value: c.value };
+    const b = buckets[Math.floor(diffDays(c.date, first) / 7)];
+    if (b) b.value += c.value;
+  }
+  return { total, days, average: days ? total / days : 0, max, weeks: buckets };
+}
+
+/** Suasana hati per hari (rata-rata semua catatan hari itu) dan kaitannya dengan penyelesaian. */
+export interface MoodStats {
+  days: { date: DateKey; mood: number }[];
+  average: number | null;
+  /** Rata-rata penyelesaian pada hari bersuasana baik (>= 4) dan kurang (<= 2); null bila datanya kurang dari 3 hari. */
+  goodRate: number | null;
+  lowRate: number | null;
+}
+
+export function moodStats(habits: Habit[], idx: CheckInIndex, from: DateKey, to: DateKey): MoodStats {
+  const by = new Map<DateKey, { sum: number; n: number }>();
+  for (const h of habits) {
+    if (h.deleted) continue;
+    for (const c of idx.get(h.id)?.values() ?? []) {
+      if (!c.mood || c.date < from || c.date > to) continue;
+      const m = by.get(c.date) ?? { sum: 0, n: 0 };
+      m.sum += c.mood;
+      m.n++;
+      by.set(c.date, m);
+    }
+  }
+  const days = [...by].map(([date, m]) => ({ date, mood: m.sum / m.n })).sort((a, b) => (a.date < b.date ? -1 : 1));
+  const rate = (pick: (m: number) => boolean) => {
+    const rs = days.filter((d) => pick(d.mood)).map((d) => dayScore(habits, idx, d.date, to)).filter((s) => s.due > 0);
+    return rs.length < 3 ? null : rs.reduce((a, s) => a + s.done / s.due, 0) / rs.length;
+  };
+  return {
+    days,
+    average: days.length ? days.reduce((a, d) => a + d.mood, 0) / days.length : null,
+    goodRate: rate((m) => m >= 4),
+    lowRate: rate((m) => m <= 2),
+  };
 }
 
 /** Lencana pencapaian, dihitung dari data (tidak disimpan). */

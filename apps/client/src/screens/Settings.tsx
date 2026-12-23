@@ -92,6 +92,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
       {msg && <p className="notice" role="status"><Glyph name="bell" size={18} /> <span className="grow">{msg}</span> <button className="link" onClick={() => setMsg(null)}>Tutup</button></p>}
 
       <div className="settings-grid">
+        <div className="settings-col">
         <div className="card">
           <CardHead title="Profil & tampilan" />
           <label className="field">
@@ -140,31 +141,16 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           </Row>
           <button className="btn ghost desktop-only" onClick={onShortcuts}>Pintasan keyboard</button>
         </div>
-
         <div className="card">
-          <CardHead title="Notifikasi" sub={perm === 'denied' ? 'Izin ditolak di sistem' : perm === 'unsupported' ? 'Tidak didukung di perangkat ini' : undefined} />
-          <Row title="Pengingat kebiasaan" sub="Pada jam yang diatur di setiap kebiasaan">
-            <input type="checkbox" className="toggle" aria-label="Pengingat kebiasaan" checked={settings.reminders} onChange={(e) => void setNotif({ reminders: e.target.checked }, e.target.checked)} />
+          <CardHead title="Keamanan & kesehatan" />
+          <Row title="Kunci aplikasi" sub={settings.lock ? `Aktif · ${settings.lock.biometric ? 'PIN atau biometrik' : 'PIN'}` : 'Minta PIN saat aplikasi dibuka'}>
+            <button className="btn ghost small" onClick={() => setShowLock(true)}><Icon name="lock" size={16} /> {settings.lock ? 'Atur' : 'Aktifkan'}</button>
           </Row>
-          <Row title="Ringkasan harian" sub="Sisa kebiasaan yang belum dicentang">
-            <input type="time" aria-label="Jam ringkasan" value={settings.summaryTime} disabled={!settings.dailySummary} onChange={(e) => e.target.value && actions.setSettings({ summaryTime: e.target.value })} />
-            <input type="checkbox" className="toggle" aria-label="Ringkasan harian" checked={settings.dailySummary} onChange={(e) => void setNotif({ dailySummary: e.target.checked }, e.target.checked)} />
-          </Row>
-          {desk?.setAutostart && (
-            <Row title="Jalankan saat komputer menyala" sub="Tetap di system tray agar pengingat muncul walau jendela ditutup">
-              <input type="checkbox" className="toggle" aria-label="Jalankan saat komputer menyala" checked={!!autostart} onChange={(e) => { desk.setAutostart!(e.target.checked); setAutostart(e.target.checked); }} />
-            </Row>
-          )}
-          <Row title="Suara centang" sub="Bunyi lembut saat mencentang kebiasaan">
-            <input type="checkbox" className="toggle" aria-label="Suara centang" checked={settings.sound} onChange={(e) => actions.setSettings({ sound: e.target.checked })} />
-          </Row>
-          <Row title="Rayakan capaian" sub="Streak 3, 7, 30, 100 hari dan hari sempurna">
-            <input type="checkbox" className="toggle" aria-label="Rayakan capaian" checked={settings.milestones} onChange={(e) => actions.setSettings({ milestones: e.target.checked })} />
-          </Row>
-          <p className="muted small">Di Android notifikasi dijadwalkan sistem, jadi tetap muncul saat aplikasi ditutup. Di komputer dan web, notifikasi muncul selama aplikasi terbuka.</p>
-          <button className="btn ghost" onClick={() => void testNotif()} disabled={perm === 'unsupported'}>Kirim notifikasi uji</button>
+          {healthAvailable() && <HealthRow />}
+          {!healthAvailable() && <p className="muted small">Check-in otomatis dari langkah, tidur, dan olahraga tersedia di aplikasi Android lewat Health Connect.</p>}
         </div>
-
+        </div>
+        <div className="settings-col">
         <div className="card">
           <CardHead title="Akun & sinkronisasi" sub="Satu akun untuk HP, tablet, dan komputer" />
           {DEMO ? (
@@ -192,14 +178,29 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
             <AuthForm defaultServer={settings.server} />
           )}
         </div>
-
         <div className="card">
-          <CardHead title="Keamanan & kesehatan" />
-          <Row title="Kunci aplikasi" sub={settings.lock ? `Aktif · ${settings.lock.biometric ? 'PIN atau biometrik' : 'PIN'}` : 'Minta PIN saat aplikasi dibuka'}>
-            <button className="btn ghost small" onClick={() => setShowLock(true)}><Icon name="lock" size={16} /> {settings.lock ? 'Atur' : 'Aktifkan'}</button>
+          <CardHead title="Notifikasi" sub={perm === 'denied' ? 'Izin ditolak di sistem' : perm === 'unsupported' ? 'Tidak didukung di perangkat ini' : undefined} />
+          <Row title="Pengingat kebiasaan" sub="Pada jam yang diatur di setiap kebiasaan">
+            <input type="checkbox" className="toggle" aria-label="Pengingat kebiasaan" checked={settings.reminders} onChange={(e) => void setNotif({ reminders: e.target.checked }, e.target.checked)} />
           </Row>
-          {healthAvailable() && <HealthRow />}
-          {!healthAvailable() && <p className="muted small">Check-in otomatis dari langkah, tidur, dan olahraga tersedia di aplikasi Android lewat Health Connect.</p>}
+          <Row title="Ringkasan harian" sub="Sisa kebiasaan yang belum dicentang">
+            <input type="time" aria-label="Jam ringkasan" value={settings.summaryTime} disabled={!settings.dailySummary} onChange={(e) => e.target.value && actions.setSettings({ summaryTime: e.target.value })} />
+            <input type="checkbox" className="toggle" aria-label="Ringkasan harian" checked={settings.dailySummary} onChange={(e) => void setNotif({ dailySummary: e.target.checked }, e.target.checked)} />
+          </Row>
+          {desk?.setAutostart && (
+            <Row title="Jalankan saat komputer menyala" sub="Tetap di system tray agar pengingat muncul walau jendela ditutup">
+              <input type="checkbox" className="toggle" aria-label="Jalankan saat komputer menyala" checked={!!autostart} onChange={(e) => { desk.setAutostart!(e.target.checked); setAutostart(e.target.checked); }} />
+            </Row>
+          )}
+          <Row title="Suara centang" sub="Bunyi lembut saat mencentang kebiasaan">
+            <input type="checkbox" className="toggle" aria-label="Suara centang" checked={settings.sound} onChange={(e) => actions.setSettings({ sound: e.target.checked })} />
+          </Row>
+          <Row title="Rayakan capaian" sub="Streak 3, 7, 30, 100 hari dan hari sempurna">
+            <input type="checkbox" className="toggle" aria-label="Rayakan capaian" checked={settings.milestones} onChange={(e) => actions.setSettings({ milestones: e.target.checked })} />
+          </Row>
+          <p className="muted small">Di Android notifikasi dijadwalkan sistem, jadi tetap muncul saat aplikasi ditutup. Di komputer dan web, notifikasi muncul selama aplikasi terbuka.</p>
+          <button className="btn ghost" onClick={() => void testNotif()} disabled={perm === 'unsupported'}>Kirim notifikasi uji</button>
+        </div>
         </div>
 
         <DataCard CardHead={CardHead} />

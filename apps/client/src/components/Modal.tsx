@@ -2,14 +2,25 @@ import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 import { Icon } from './Icon';
 
 /** Dialog yang sedang terbuka, paling atas di akhir: hanya dialog teratas yang menanggapi Esc/Tab. */
-const stack: object[] = [];
+const stack: { close: () => void }[] = [];
+
+/** Tutup lapisan teratas (menu atau dialog) untuk tombol Kembali Android. false = tidak ada yang terbuka. */
+export function closeTopLayer(): boolean {
+  if (document.querySelector('[role="menu"]')) {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    return true;
+  }
+  const top = stack[stack.length - 1];
+  top?.close();
+  return !!top;
+}
 
 /** Fokus awal, kunci Tab di dalam dialog, Esc untuk tutup, lalu kembalikan fokus saat ditutup. */
 export function useFocusTrap(ref: RefObject<HTMLElement | null>, onClose: () => void) {
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
-    const token = {};
+    const token = { close: () => close.current() };
     stack.push(token);
     const prev = document.activeElement as HTMLElement | null;
     const first = ref.current?.querySelector<HTMLElement>('input, select, textarea, button:not(.modal-x)');

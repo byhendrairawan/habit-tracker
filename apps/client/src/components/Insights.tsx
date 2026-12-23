@@ -1,5 +1,5 @@
 import { type Insight, insights } from '@habit/core';
-import { useMemo } from 'react';
+import { useDeferredValue, useMemo } from 'react';
 import { DAY_LONG, pct } from '../lib/format';
 import { useData, useToday } from '../lib/hooks';
 
@@ -21,7 +21,8 @@ function insightText(i: Insight): { title: string; body: string } {
 }
 
 export function InsightList() {
-  const { habits, idx } = useData();
+  // Dihitung setelah centang tergambar, supaya ketukan terasa langsung.
+  const { habits, idx } = useDeferredValue(useData());
   const t = useToday();
   const list = useMemo(() => insights(habits, idx, t), [habits, idx, t]);
   if (!list.length) return <p className="muted small">Terisi setelah beberapa hari pencatatan.</p>;

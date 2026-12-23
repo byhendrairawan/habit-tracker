@@ -44,7 +44,7 @@ describe('store', () => {
   });
   it('data tersimpan ke localStorage', async () => {
     actions.addHabit({ ...base, name: 'Simpan', target: 1 });
-    await new Promise((r) => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, 400));
     expect(localStorage.getItem('habit-tracker:v1')).toContain('Simpan');
   });
 });

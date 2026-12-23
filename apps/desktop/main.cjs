@@ -71,7 +71,7 @@ function createWindow(forceShow = false) {
     minHeight: 560,
     show: forceShow || !startHidden,
     title: 'Habit Tracker',
-    backgroundColor: '#f6f4ee',
+    backgroundColor: '#f5f6f4',
     icon: ICON,
     autoHideMenuBar: true,
     webPreferences: {

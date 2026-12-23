@@ -1,37 +1,35 @@
 import { type DateKey, addDays, fromKey, weekStart, weekday } from '@habit/core';
 import { useRef } from 'react';
-import { DAY_SHORT, MONTHS } from '../lib/format';
+import { DAY_SHORT } from '../lib/format';
 import { Icon } from './Icon';
+
+/** Tombol kalender: lompat ke tanggal mana pun. */
+export function DatePick({ selected, todayKey, onSelect }: { selected: DateKey; todayKey: DateKey; onSelect: (d: DateKey) => void }) {
+  const picker = useRef<HTMLInputElement>(null);
+  const open = () => {
+    const el = picker.current;
+    if (!el) return;
+    try { el.showPicker(); } catch { el.focus(); el.click(); }
+  };
+  return (
+    <span className="date-pick">
+      <button className="icon-btn" onClick={open} aria-label="Pilih tanggal dari kalender" title="Pilih tanggal"><Icon name="today" size={22} /></button>
+      <input
+        ref={picker} type="date" className="visually-hidden" tabIndex={-1} aria-hidden="true" value={selected} max={todayKey}
+        onChange={(e) => e.target.value && onSelect(e.target.value)}
+      />
+    </span>
+  );
+}
 
 export function DateStrip({ selected, todayKey, ratioFor, onSelect }: {
   selected: DateKey; todayKey: DateKey; ratioFor: (d: DateKey) => number | null; onSelect: (d: DateKey) => void;
 }) {
   const start = weekStart(selected);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
-  const a = fromKey(days[0]!);
-  const b = fromKey(days[6]!);
-  const month = a.getMonth() === b.getMonth()
-    ? `${MONTHS[a.getMonth()]} ${a.getFullYear()}`
-    : `${MONTHS[a.getMonth()]!.slice(0, 3)}${a.getFullYear() !== b.getFullYear() ? ` ${a.getFullYear()}` : ''} – ${MONTHS[b.getMonth()]!.slice(0, 3)} ${b.getFullYear()}`;
-  const picker = useRef<HTMLInputElement>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
-  const openPicker = () => {
-    const el = picker.current;
-    if (!el) return;
-    try { el.showPicker(); } catch { el.focus(); el.click(); }
-  };
   return (
     <div className="date-nav">
-    <div className="month-row">
-      <span className="month-label" aria-live="polite">{month}</span>
-      <button className="chip small" onClick={openPicker} aria-label="Pilih tanggal dari kalender">
-        <Icon name="today" size={15} /> Kalender
-      </button>
-      <input
-        ref={picker} type="date" className="visually-hidden" tabIndex={-1} aria-hidden="true" value={selected} max={todayKey}
-        onChange={(e) => e.target.value && onSelect(e.target.value)}
-      />
-    </div>
     <div className="date-strip" role="group" aria-label="Pilih tanggal"
       onPointerDown={(e) => { if (e.pointerType !== 'mouse') swipe.current = { x: e.clientX, y: e.clientY }; }}
       onPointerUp={(e) => {

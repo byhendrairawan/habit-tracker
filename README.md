@@ -17,7 +17,7 @@ packages/core   Logika domain murni: jadwal, streak, statistik, validasi, aturan
 apps/client     Antarmuka React responsif (HP, tablet, desktop) + proyek Android (Capacitor)
 apps/server     REST API: autentikasi, sinkronisasi, ekspor, hapus akun; juga menyajikan web
 apps/desktop    Pembungkus Electron untuk Windows & Linux
-e2e             Uji end-to-end HP ↔ komputer: sinkron, fitur, pemasangan QR & cadangan (Chrome headless)
+e2e             Uji end-to-end HP ↔ komputer: sinkron, fitur, pemasangan QR & cadangan, tampilan minggu & libur (Chrome headless)
 docs            Dokumen SDLC
 ```
 
@@ -52,6 +52,8 @@ Atau dorong tag `vX.Y.Z` ke GitHub: workflow **Release** membangun semua paket d
 Aplikasi Android/desktop hasil rilis langsung mengarah ke server online `https://habit-tracker-sync.vercel.app` (ganti lewat variabel repo `DEFAULT_SERVER_URL`), dan secret
 `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` untuk APK/AAB bertanda tangan.
 
+`HabitTracker-debug.apk` ditandatangani dengan kunci tetap `apps/client/android/app/debug.keystore`, sehingga versi baru bisa dipasang di atas versi lama. Sandinya umum (`android`), jadi ganti kunci bila repo ini dibuka untuk umum. APK sebelum v1.7.0 memakai kunci lain dan harus dicopot satu kali.
+
 ## Konfigurasi server
 
 | Variabel | Keterangan |
@@ -82,6 +84,13 @@ Aplikasi Android butuh server **HTTPS** (WebView Capacitor memblokir HTTP biasa)
 Cara memasang server online (Vercel + Supabase gratis, Fly.io, VPS, atau komputer sendiri): [docs/DEPLOY.md](docs/DEPLOY.md).
 
 Dokumentasi lengkap: lihat folder `docs/`.
+
+### Catatan harian (v1.7)
+
+- **Tampilan minggu** di Hari Ini: isi beberapa hari sekaligus dari satu tabel.
+- **Libur** 1 sampai 60 hari: kebiasaan terjadwal yang belum diisi ditandai dilewati, jadi streak tidak terputus.
+- **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
+- **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
 ### Perangkat, cadangan, dan keamanan (v1.5)
 

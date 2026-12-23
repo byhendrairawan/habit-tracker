@@ -1,4 +1,4 @@
-import { mergeInto } from '@habit/core';
+import { mergeInto, validateCategory, validateCheckIn, validateHabit } from '@habit/core';
 import { ApiError, api } from './api';
 import { actions, getState, isCounter, setChangeHandler, setState } from './store';
 
@@ -22,53 +22,97 @@ export function syncNow(): Promise<void> {
   return running;
 }
 
+/** Catatan per permintaan: jauh di bawah batas server (5.000 catatan, 5 MB). */
+export const BATCH = 2000;
+
 async function run() {
+  // Data awal yang besar dikirim bertahap; berhenti bila satu putaran tidak mengurangi antrean.
+  for (let left = Infinity; ; ) {
+    const n = await pushPull();
+    if (n === null || n === 0 || n >= left) return;
+    left = n;
+  }
+}
+
+/** Satu putaran kirim dan terima. Mengembalikan sisa antrean, atau null bila gagal / tidak masuk. */
+async function pushPull(): Promise<number | null> {
   const s = getState();
-  if (!s.auth) return;
+  if (!s.auth) return null;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     setState((st) => ({ sync: { ...st.sync, status: 'offline' } }), false);
-    return;
+    return null;
   }
-  const habits = s.dirtyHabits.map((id) => s.habits[id]).filter((h) => h !== undefined);
-  const checkins = s.dirtyCheckins.map((id) => s.checkins[id]).filter((c) => c !== undefined)
+  // Catatan yang tidak lolos validasi membuat server menolak seluruh permintaan. Lepaskan dari antrean
+  // (tetap tersimpan di perangkat) agar satu catatan rusak tidak menghentikan sinkron selamanya.
+  const bad = new Set<string>();
+  const take = <T>(ids: string[], map: Record<string, T>, check: (r: T) => string | null, max: number) => {
+    const out: T[] = [];
+    for (const id of ids) {
+      if (out.length >= max) break;
+      const r = map[id];
+      if (r === undefined || check(r)) bad.add(id);
+      else out.push(r);
+    }
+    return out;
+  };
+  const habits = take(s.dirtyHabits, s.habits, validateHabit, BATCH);
+  const categories = take(s.dirtyCategories, s.categories, validateCategory, BATCH);
+  const checkins = take(s.dirtyCheckins, s.checkins, validateCheckIn, Math.max(1, BATCH - habits.length - categories.length))
     .map((c) => (s.bases[c.id] !== undefined && c.value >= 0 && isCounter(s.habits[c.habitId]) ? { ...c, base: s.bases[c.id] } : c));
-  const categories = s.dirtyCategories.map((id) => s.categories[id]).filter((c) => c !== undefined);
   const prefs = s.prefsDirty && s.prefsUpdatedAt > 0 ? [actions.prefsDoc()] : [];
   const sent = new Map<string, number>([...habits, ...checkins, ...categories].map((r) => [r.id, r.updatedAt]));
   const sentPrefs = s.prefsUpdatedAt;
-  setState((st) => ({ sync: { ...st.sync, status: 'syncing' } }), false);
+  if (s.sync.status !== 'syncing') setState((st) => ({ sync: { ...st.sync, status: 'syncing' } }), false);
   try {
     const res = await api.sync(s.auth.server, s.auth.token, { cursor: s.cursor, habits, checkins, categories, prefs });
+    const cats = res.categories ?? [];
+    const quiet = !sent.size && !bad.size && !prefs.length && !res.habits.length && !res.checkins.length && !cats.length && res.cursor === s.cursor;
     setState((st) => {
-      const hs = { ...st.habits };
-      const cs = { ...st.checkins };
-      const ks = { ...st.categories };
-      const replaced = new Set([...mergeInto(hs, res.habits), ...mergeInto(cs, res.checkins), ...mergeInto(ks, res.categories ?? [])]);
-      const stillDirty = (id: string, rec: { updatedAt: number } | undefined) =>
-        !replaced.has(id) && (!sent.has(id) || rec?.updatedAt !== sent.get(id));
-      const dirtyCheckins = st.dirtyCheckins.filter((id) => stillDirty(id, cs[id]));
-      const bases = Object.fromEntries(Object.entries(st.bases).filter(([id]) => dirtyCheckins.includes(id)));
+      const sync = { status: 'ok' as const, lastSyncAt: Date.now(), error: null };
+      if (quiet) return { sync };
+      // Salin hanya bagian yang berubah: referensi yang sama berarti layar tidak perlu menghitung ulang.
+      const replaced = new Set<string>();
+      const merge = <T extends { id: string; updatedAt: number; deleted: boolean }>(cur: Record<string, T>, inc: T[]) => {
+        if (!inc.length) return cur;
+        const next = { ...cur };
+        const ids = mergeInto(next, inc);
+        if (!ids.length) return cur;
+        for (const id of ids) replaced.add(id);
+        return next;
+      };
+      const hs = merge(st.habits, res.habits);
+      const cs = merge(st.checkins, res.checkins);
+      const ks = merge(st.categories, cats);
+      const still = (ids: string[], map: Record<string, { updatedAt: number }>) => {
+        const out = ids.filter((id) => !bad.has(id) && !replaced.has(id) && (!sent.has(id) || map[id]?.updatedAt !== sent.get(id)));
+        return out.length === ids.length ? ids : out;
+      };
+      const dirtyCheckins = still(st.dirtyCheckins, cs);
+      const waiting = new Set(dirtyCheckins);
       return {
         habits: hs,
         checkins: cs,
         categories: ks,
         cursor: res.cursor,
-        dirtyHabits: st.dirtyHabits.filter((id) => stillDirty(id, hs[id])),
+        dirtyHabits: still(st.dirtyHabits, hs),
         dirtyCheckins,
-        dirtyCategories: st.dirtyCategories.filter((id) => stillDirty(id, ks[id])),
-        bases,
+        dirtyCategories: still(st.dirtyCategories, ks),
+        bases: Object.fromEntries(Object.entries(st.bases).filter(([id]) => waiting.has(id))),
         prefsDirty: st.prefsDirty && st.prefsUpdatedAt !== sentPrefs,
-        sync: { status: 'ok', lastSyncAt: Date.now(), error: null },
+        sync,
       };
-    });
+    }, !quiet);
     for (const p of res.prefs ?? []) actions.applyRemotePrefs(p);
+    const st = getState();
+    return st.dirtyHabits.length + st.dirtyCheckins.length + st.dirtyCategories.length;
   } catch (e) {
     const err = e instanceof ApiError ? e : new ApiError(0, String(e));
     if (err.status === 401) {
       setState((st) => ({ auth: null, sync: { ...st.sync, status: 'error', error: 'Sesi berakhir, silakan masuk lagi' } }));
-      return;
+      return null;
     }
     setState((st) => ({ sync: { ...st.sync, status: err.status === 0 ? 'offline' : 'error', error: err.message } }), false);
+    return null;
   }
 }
 
@@ -93,6 +137,12 @@ export async function signedIn(server: string, token: string, email: string) {
 }
 
 export function signOut(clearData: boolean) {
+  const auth = getState().auth;
+  // Cabut sesi perangkat ini di server juga (bila terhubung), agar token lama tidak bisa dipakai lagi.
+  if (auth) void api.sessions(auth.server, auth.token)
+    .then(({ sessions }) => sessions.find((x) => x.current))
+    .then((cur) => cur && api.revokeSession(auth.server, auth.token, cur.id))
+    .catch(() => undefined);
   setState({ auth: null, cursor: 0, bases: {}, sync: { status: 'idle', lastSyncAt: null, error: null } });
   if (clearData) actions.clearLocal();
 }
@@ -104,7 +154,8 @@ export function startAutoSync(intervalMs = 60_000) {
   const onVis = () => document.visibilityState === 'visible' && tick();
   window.addEventListener('online', tick);
   document.addEventListener('visibilitychange', onVis);
-  const timer = setInterval(tick, intervalMs);
+  // Saat jendela tersembunyi tidak perlu menanyai server; begitu terlihat lagi langsung sinkron.
+  const timer = setInterval(() => document.visibilityState !== 'hidden' && tick(), intervalMs);
   tick();
   return () => {
     setChangeHandler(null);

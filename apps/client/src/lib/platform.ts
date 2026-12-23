@@ -1,7 +1,8 @@
-import { type Habit, addDays, checkInId, dayScore, habitStreak, indexCheckIns, isAvoid, isDoneOn, isDueOn, periodMet, periodOf, plantOf, stageOf, periodProgressUntil, remindersOf, today, valueOn } from '@habit/core';
+import { type Habit, addDays, checkInId, dayScore, habitStreak, type CheckInIndex, countsOn, isAvoid, isDoneOn, isDueOn, isScheduled, periodMet, periodOf, plantOf, stageOf, periodProgressUntil, remindersOf, today, valueOn, weekday } from '@habit/core';
 import { Capacitor } from '@capacitor/core';
 import type { LocalNotificationSchema } from '@capacitor/local-notifications';
 import { HABIT_GLYPHS, habitGlyphKey } from '../components/Glyph';
+import { indexOf } from './data';
 import { fmtNum } from './format';
 import { type State, getState } from './store';
 import { toast } from './toast';
@@ -50,6 +51,7 @@ export async function notificationPermission(): Promise<'granted' | 'denied' | '
 
 export async function requestNotificationPermission(): Promise<boolean> {
   if (isNative()) {
+    lastPlan = '';
     const { LocalNotifications } = await import('@capacitor/local-notifications');
     const r = await LocalNotifications.requestPermissions();
     return r.display === 'granted';
@@ -69,7 +71,7 @@ const reminderBody = (h: Habit) =>
 function needsReminder(s: Pick<State, 'habits' | 'checkins'>, habitId: string, k: string) {
   const cur = s.habits[habitId];
   if (!cur || cur.deleted || cur.archived) return false;
-  const idx = indexCheckIns(Object.values(s.checkins));
+  const idx = indexOf(s.checkins);
   if (!isDueOn(cur, idx, k)) return false;
   const c = s.checkins[checkInId(cur.id, k)];
   if (c && !c.deleted && c.value < 0) return false; // dilewati
@@ -81,7 +83,7 @@ const hm = (s: string) => s.split(':').map(Number) as [number, number];
 
 function summaryText(state: Pick<State, 'habits' | 'checkins'>, date: string) {
   const habits = Object.values(state.habits).filter((h) => !h.deleted && !h.archived);
-  const idx = indexCheckIns(Object.values(state.checkins));
+  const idx = indexOf(state.checkins);
   const s = dayScore(habits, idx, date);
   const left = s.due - s.done;
   return { left, due: s.due, body: left > 0 ? `Masih ada ${left} dari ${s.due} kebiasaan yang belum dicentang hari ini.` : '' };
@@ -124,16 +126,15 @@ interface DesktopBridge {
 }
 export const desktopBridge = (): DesktopBridge | undefined => (typeof window !== 'undefined' ? (window as unknown as { habitDesktop?: DesktopBridge }).habitDesktop : undefined);
 
-/** Jalankan aksi dari tombol notifikasi / menu tray: selesai hari ini atau tunda 15 menit. */
-export function handleReminderAction(action: string, habitId: string | undefined) {
+/** Jalankan aksi dari tombol notifikasi / menu tray / widget: selesai pada `k` (bawaan hari ini) atau tunda 15 menit. */
+export function handleReminderAction(action: string, habitId: string | undefined, k = today()) {
   if (!habitId) return;
   const s = getState();
   const h = s.habits[habitId];
   if (!h || h.deleted) return;
-  const k = today();
   if (action === 'done') {
     if (isAvoid(h)) return;
-    const idx = indexCheckIns(Object.values(s.checkins));
+    const idx = indexOf(s.checkins);
     if (h.frequency.kind === 'weeklyTotal') {
       if (!periodMet(h, idx, k)) actionsRef?.setValue(h.id, k, valueOn(idx, h.id, k) + Math.max(0, h.target - periodProgressUntil(h, idx, k)));
     } else if (!isDoneOn(h, idx, k)) actionsRef?.setValue(h.id, k, h.target);
@@ -185,6 +186,57 @@ export function initReminderActions(actions: { setValue: (habitId: string, date:
 
 
 let webTimer: ReturnType<typeof setTimeout> | null = null;
+/** Jadwal terakhir yang dipasang di Android; jadwal yang sama tidak dipasang ulang. */
+let lastPlan = '';
+/** Android membatasi alarm per aplikasi (500); sisakan ruang untuk ringkasan dan tunda. */
+const MAX_ALARMS = 450;
+
+const at = (d: string, hour: number, minute: number) => {
+  const x = new Date(`${d}T00:00:00`);
+  x.setHours(hour, minute, 0, 0);
+  return x;
+};
+
+/**
+ * Pengingat yang dipasang ke sistem Android. Hari yang sudah selesai atau dilewati (termasuk libur) tidak
+ * diingatkan: pengingat berulang untuk hari itu diganti pengingat sekali jalan pada minggu berikutnya.
+ */
+export function planReminders(habits: Habit[], idx: CheckInIndex, T: string, nowMs: number, simple = false): LocalNotificationSchema[] {
+  const out = habits.flatMap((h) =>
+    remindersOf(h).flatMap((time, r): LocalNotificationSchema[] => {
+      const [hour, minute] = hm(time);
+      const base = { title: h.name, body: reminderBody(h), actionTypeId: ACTION_TYPE, extra: { habitId: h.id }, ...(label(h) ? { summaryText: label(h) } : {}) };
+      const once = (d: string, slot: number) => ({ ...base, id: notifId(h.id, r, slot), schedule: { at: at(d, hour, minute), allowWhileIdle: true } });
+      if (!repeatable(h)) {
+        // Jadwal fleksibel: kirim sekali per hari yang benar-benar terjadwal, 14 hari ke depan.
+        return Array.from({ length: 14 }, (_, i) => i)
+          .filter((i) => {
+            const d = addDays(T, i);
+            if (at(d, hour, minute).getTime() <= nowMs || !isDueOn(h, idx, d) || !countsOn(h, idx, d)) return false;
+            return i > 0 || isAvoid(h) || (h.frequency.kind === 'weeklyTotal' ? !periodMet(h, idx, d) : !isDoneOn(h, idx, d));
+          })
+          .map((i) => once(addDays(T, i), 10 + i));
+      }
+      // Capacitor: weekday 1 = Minggu
+      const weekly = (wd: number) => ({ ...base, id: notifId(h.id, r, wd + 1), schedule: { on: { weekday: wd + 1, hour, minute }, allowWhileIdle: true } });
+      const daily = { ...base, id: notifId(h.id, r, 0), schedule: { on: { hour, minute }, allowWhileIdle: true } };
+      const usual = h.frequency.kind === 'weekdays' ? h.frequency.days.map(weekly) : [daily];
+      if (simple) return usual;
+      const needed = (d: string) => countsOn(h, idx, d) && (isAvoid(h) || !isDoneOn(h, idx, d));
+      const week = Array.from({ length: 7 }, (_, i) => addDays(T, i))
+        .filter((d) => h.frequency.kind !== 'weekdays' || h.frequency.days.includes(weekday(d)))
+        // Jam yang sudah lewat hari ini berarti kemunculan berikutnya minggu depan.
+        .map((d) => (at(d, hour, minute).getTime() <= nowMs ? addDays(d, 7) : d));
+      if (week.every(needed)) return usual;
+      return week.flatMap((d): LocalNotificationSchema[] => {
+        if (needed(d)) return [weekly(weekday(d))];
+        for (let k = addDays(d, 7), n = 0; n < 8; n++, k = addDays(k, 7)) if (isScheduled(h, k) && needed(k)) return [once(k, 10 + weekday(d))];
+        return [];
+      });
+    }),
+  );
+  return !simple && out.length > MAX_ALARMS ? planReminders(habits, idx, T, nowMs, true) : out;
+}
 
 /**
  * Jadwalkan ulang semua notifikasi.
@@ -198,51 +250,37 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
   const T = today();
 
   if (isNative()) {
-    const { LocalNotifications } = await import('@capacitor/local-notifications');
-    const pending = await LocalNotifications.getPending();
-    const ours = pending.notifications.filter((n) => n.id !== TEST_ID && !(n.id >= SNOOZE_ID && n.id < SNOOZE_ID + 100_000));
-    if (ours.length) await LocalNotifications.cancel({ notifications: ours.map((n) => ({ id: n.id })) });
-    await registerActions();
-    const idx = indexCheckIns(Object.values(state.checkins));
-    const notifications: LocalNotificationSchema[] = withReminder.flatMap((h) =>
-      remindersOf(h).flatMap((time, r) => {
-        const [hour, minute] = hm(time);
-        const base = { title: h.name, body: reminderBody(h), actionTypeId: ACTION_TYPE, extra: { habitId: h.id }, ...(label(h) ? { summaryText: label(h) } : {}) };
-        if (repeatable(h)) {
-          const days = h.frequency.kind === 'weekdays' ? h.frequency.days : [-1];
-          // Capacitor: weekday 1 = Minggu
-          return days.map((d) => ({ ...base, id: notifId(h.id, r, d + 1), schedule: { on: d >= 0 ? { weekday: d + 1, hour, minute } : { hour, minute }, allowWhileIdle: true } }));
-        }
-        // Jadwal fleksibel: kirim sekali per hari yang benar-benar terjadwal, 14 hari ke depan.
-        const out: LocalNotificationSchema[] = [];
-        for (let i = 0; i < 14; i++) {
-          const d = addDays(T, i);
-          const at = new Date(`${d}T00:00:00`);
-          at.setHours(hour, minute, 0, 0);
-          if (at.getTime() <= Date.now() || !isDueOn(h, idx, d)) continue;
-          out.push({ ...base, id: notifId(h.id, r, 10 + i), schedule: { at, allowWhileIdle: true } });
-        }
-        return out;
-      }),
-    );
+    const notifications = planReminders(withReminder, indexOf(state.checkins), T, Date.now());
     if (dailySummary) {
       // Satu notifikasi per hari untuk 7 hari ke depan, dengan jumlah yang dihitung dari jadwal.
       const [hour, minute] = hm(summaryTime);
       for (let i = 0; i < 7; i++) {
         const d = addDays(T, i);
-        const at = new Date(`${d}T00:00:00`);
-        at.setHours(hour, minute, 0, 0);
-        if (at.getTime() <= Date.now()) continue;
+        const when = at(d, hour, minute);
+        if (when.getTime() <= Date.now()) continue;
         const s = summaryText(state, d);
         if (s.due === 0 || (i === 0 && s.left === 0)) continue;
         notifications.push({
           id: SUMMARY_ID + i, title: 'Ringkasan hari ini',
           body: i === 0 ? s.body : `${s.due} kebiasaan terjadwal hari ini. Sudah dicentang semua?`,
-          schedule: { at, allowWhileIdle: true },
+          schedule: { at: when, allowWhileIdle: true },
         });
       }
     }
-    if (notifications.length) await LocalNotifications.schedule({ notifications });
+    const plan = JSON.stringify(notifications);
+    if (plan === lastPlan) return;
+    lastPlan = plan;
+    try {
+      const { LocalNotifications } = await import('@capacitor/local-notifications');
+      const pending = await LocalNotifications.getPending();
+      const ours = pending.notifications.filter((n) => n.id !== TEST_ID && !(n.id >= SNOOZE_ID && n.id < SNOOZE_ID + 100_000));
+      if (ours.length) await LocalNotifications.cancel({ notifications: ours.map((n) => ({ id: n.id })) });
+      await registerActions();
+      if (notifications.length) await LocalNotifications.schedule({ notifications });
+    } catch (e) {
+      lastPlan = ''; // belum terpasang: coba lagi pada perubahan berikutnya
+      throw e;
+    }
     return;
   }
 
@@ -283,10 +321,10 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
     }
     return;
   }
-  const at = next[0]!.at;
-  const delay = (at - mins) * 60_000 - nowD.getSeconds() * 1000;
+  const due = next[0]!.at;
+  const delay = (due - mins) * 60_000 - nowD.getSeconds() * 1000;
   webTimer = setTimeout(() => {
-    next.filter((e) => e.at === at).forEach((e) => e.fire());
+    next.filter((e) => e.at === due).forEach((e) => e.fire());
     void scheduleNotifications(getState());
   }, delay);
 }
@@ -300,12 +338,12 @@ export function celebrate(habitId: string, date: string) {
   if (!s.settings.milestones || date !== today()) return;
   const h = s.habits[habitId];
   if (!h) return;
-  const idx = indexCheckIns(Object.values(s.checkins));
+  const idx = indexOf(s.checkins);
   const st = habitStreak(h, idx, date);
   const key = `${habitId}:${date}:${st.current}`;
   if (MILESTONES.includes(st.current) && !celebrated.has(key)) {
     celebrated.add(key);
-    const unit = st.unit === 'days' ? 'hari' : 'minggu';
+    const unit = { days: 'hari', weeks: 'minggu', months: 'bulan' }[st.unit];
     chime();
     toast({ title: `${h.name}: ${st.current} ${unit} beruntun`, icon: 'flame', tone: 'gold' });
     return;
