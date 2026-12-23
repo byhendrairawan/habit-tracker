@@ -1,4 +1,4 @@
-import { type Habit, dayItems, isAvoid, isScheduled, SKIP_VALUE, addDays, today } from '@habit/core';
+import { type Habit, dayItems, isAvoid, isScheduled, periodProgressUntil, SKIP_VALUE, addDays, today } from '@habit/core';
 import { indexOf } from './data';
 import { shortDate } from './format';
 import { celebrate, haptic } from './platform';
@@ -10,6 +10,16 @@ export function commit(habit: Habit, date: string, next: number, title: string, 
   const prev = actions.valueOf(habit.id, date);
   actions.setValue(habit.id, date, next);
   toast({ title, icon, ttl: 5000, action: { label: 'Urungkan', run: () => actions.setValue(habit.id, date, prev) } });
+}
+
+/** Jumlah yang sudah tercapai pada `date`: untuk target mingguan, total minggu itu. */
+export const progressOn = (h: Habit, date: string) =>
+  h.frequency.kind === 'weeklyTotal' ? periodProgressUntil(h, indexOf(getState().checkins), date) : Math.max(0, actions.valueOf(h.id, date));
+
+/** Nilai untuk `date` setelah ditambah `add` (tanpa `add`: tepat memenuhi target). */
+export function valueAfter(h: Habit, date: string, add?: number) {
+  const value = Math.max(0, actions.valueOf(h.id, date)); // dibaca ulang: bisa berubah sejak dialog dibuka
+  return value + (add ?? Math.max(0, h.target - progressOn(h, date)));
 }
 
 /** Bisa diisi dari kalender atau tampilan minggu: sudah mulai dan bukan tanggal mendatang. */
@@ -56,10 +66,41 @@ export function endHoliday(whole = false) {
   if (r) {
     const from = whole || r.from > today() ? r.from : today(); // `whole`: urungkan, termasuk hari yang sudah lewat
     const list: { habitId: string; date: string; value: number }[] = [];
-    for (const h of holidayHabits()) for (let k = from; k <= r.to; k = addDays(k, 1)) if (actions.valueOf(h.id, k) === SKIP_VALUE) list.push({ habitId: h.id, date: k, value: 0 });
+    for (const h of holidayHabits()) for (let k = from; k <= r.to; k = addDays(k, 1)) if (actions.valueOf(h.id, k) === SKIP_VALUE && !isPaused(h, k)) list.push({ habitId: h.id, date: k, value: 0 });
     actions.setMany(list);
   }
   actions.setSettings({ holiday: '' });
+}
+
+/* ---------- Jeda satu kebiasaan ---------- */
+
+export const MAX_PAUSE_DAYS = 90;
+
+/** Sedang dijeda pada tanggal `k`. */
+export const isPaused = (h: Habit, k = today()) => !!h.pausedUntil && h.pausedUntil >= k;
+
+const setSkips = (h: Habit, from: string, to: string, when: number, next: number) => {
+  const list: { habitId: string; date: string; value: number }[] = [];
+  const off = parseHoliday(getState().settings.holiday); // hari libur tetap dilewati walau jedanya selesai
+  for (let k = from; k <= to; k = addDays(k, 1)) {
+    if (off && next === 0 && k >= off.from && k <= off.to) continue;
+    if (isScheduled(h, k) && actions.valueOf(h.id, k) === when) list.push({ habitId: h.id, date: k, value: next });
+  }
+  actions.setMany(list);
+};
+
+/** Tandai "dilewati" dari hari ini sampai `to`. Hari yang sudah terisi tidak berubah. */
+export function pauseHabit(h: Habit, to: string) {
+  if (isPaused(h)) resumeHabit(h);
+  setSkips(h, today(), to, 0, SKIP_VALUE);
+  actions.updateHabit(h.id, { pausedUntil: to });
+}
+
+/** Lanjutkan lebih cepat: hari ini dan sesudahnya terjadwal lagi, yang sudah lewat tetap dilewati. */
+export function resumeHabit(h: Habit) {
+  const cur = getState().habits[h.id] ?? h;
+  if (cur.pausedUntil) setSkips(cur, today(), cur.pausedUntil, SKIP_VALUE, 0);
+  actions.updateHabit(h.id, { pausedUntil: undefined });
 }
 
 /** Kebiasaan terjadwal pada `date` yang belum diisi sama sekali (tanpa yang dihindari dan yang berkuota mingguan/bulanan). */

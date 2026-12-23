@@ -10,7 +10,7 @@ const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH
 const log = (m) => console.log(`✓ ${m}`);
 const problems = [];
 
-const SCREENS = [['hari-ini', '^(?!Kebiasaan|Progres|Pengaturan)'], ['kebiasaan', '^Kebiasaan'], ['progres', '^Progres'], ['pengaturan', '^Pengaturan']];
+const SCREENS = [['hari-ini', '^(?!Kebiasaan|Progres|Pengaturan)'], ['kebiasaan', '^Kebiasaan'], ...['', '/grafik', '/kebiasaan', '/jurnal', '/lencana'].map((t) => [`progres${t}`, '^Progres']), ...['', '/akun', '/notifikasi', '/cadangan', '/lainnya'].map((t) => [`pengaturan${t}`, '^Pengaturan'])];
 const SIZES = [
   ['HP 320', { width: 320, height: 700 }, {}],
   ['HP 390', { width: 390, height: 844 }, {}],
@@ -39,10 +39,15 @@ const outside = (page) => page.evaluate(() => {
     for (let x = el.parentElement; x && x !== document.body; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX) && x.scrollWidth > x.clientWidth) return true;
     return false;
   };
+  /** Teks satu baris yang sengaja dipotong dengan "…" tidak keluar layar. */
+  const ellipsized = (el) => {
+    const cut = el.parentElement?.closest('.habit-meta, .habit-sub, .habit-name');
+    return !!cut && getComputedStyle(cut).textOverflow === 'ellipsis' && cut.getBoundingClientRect().right <= w + 1;
+  };
   for (const el of document.querySelectorAll('#root *')) {
     if (el.closest('.skip-link, .visually-hidden, .sr-only') || (el.closest('svg') && el.tagName !== 'svg')) continue;
     const r = el.getBoundingClientRect();
-    if (r.width && getComputedStyle(el).visibility !== 'hidden' && (r.right > w + 1 || r.left < -1) && !inScroller(el)) found.push(`${el.tagName.toLowerCase()}.${el.getAttribute('class') ?? ''} di ${Math.round(r.left)}..${Math.round(r.right)}`);
+    if (r.width && getComputedStyle(el).visibility !== 'hidden' && (r.right > w + 1 || r.left < -1) && !inScroller(el) && !ellipsized(el)) found.push(`${el.tagName.toLowerCase()}.${el.getAttribute('class') ?? ''} di ${Math.round(r.left)}..${Math.round(r.right)}`);
   }
   return [...new Set(found)].slice(0, 5);
 });
@@ -51,8 +56,8 @@ async function visit(page, label) {
   for (const [hash, title] of SCREENS) {
     await page.goto(`${BASE}#${hash}`, { waitUntil: 'load' });
     await page.waitForFunction((t) => new RegExp(t).test(document.querySelector('h1')?.textContent.trim() || '-'), { timeout: 15_000 }, title);
-    await new Promise((r) => setTimeout(r, 400));
-    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${label}-${hash}.png`.replaceAll(' ', '_') });
+    await new Promise((r) => setTimeout(r, 250));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${label}-${hash.replace('/', '-')}.png`.replaceAll(' ', '_') });
     for (const f of await outside(page)) problems.push(`${label} · ${hash}: ${f}`);
   }
 }
@@ -75,6 +80,20 @@ try {
       return { skipVisible: !!skip && skip.left >= 0 && skip.right <= innerWidth && skip.width >= 24, rawIcon: document.querySelector('#root').textContent.includes('telescope') };
     });
     if (!marks.skipVisible) problems.push(`${label}: penanda "dilewati" tidak terlihat`);
+    // Rutinitas dan detail kebiasaan dengan nama, satuan, dan pemicu terpanjang.
+    const dialog = async (sel, name) => {
+      const btn = await page.waitForSelector(sel, { timeout: 5000 });
+      await btn.evaluate((el) => el.click());
+      await page.waitForSelector('[role="dialog"]');
+      await new Promise((r) => setTimeout(r, 200));
+      if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${label}-${name}.png`.replaceAll(' ', '_') });
+      for (const f of await outside(page)) problems.push(`${label} · ${name}: ${f}`);
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('[role="dialog"]'));
+    };
+    if (settings.groupBy !== 'category') await dialog('button[aria-label^="Mulai rutinitas"]', 'rutinitas');
+    await page.goto(`${BASE}#kebiasaan`, { waitUntil: 'load' });
+    await dialog('button[aria-label^="Detail Membaca minimal"]', 'detail');
     if (marks.rawIcon) problems.push(`${label}: kunci ikon tak dikenal tampil sebagai teks`);
     assert.deepEqual(errors, [], `${label}: galat halaman`);
     await ctx.close();

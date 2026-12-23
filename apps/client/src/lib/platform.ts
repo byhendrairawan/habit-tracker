@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import type { LocalNotificationSchema } from '@capacitor/local-notifications';
 import { HABIT_GLYPHS, habitGlyphKey } from '../components/Glyph';
 import { indexOf } from './data';
-import { fmtNum } from './format';
+import { cueLabel, fmtNum } from './format';
 import { type State, getState } from './store';
 import { toast } from './toast';
 
@@ -62,7 +62,8 @@ export async function requestNotificationPermission(): Promise<boolean> {
 }
 
 const label = (h: Habit) => HABIT_GLYPHS[habitGlyphKey(h.icon) ?? '']?.label ?? '';
-const reminderBody = (h: Habit) =>
+export const reminderBody = (h: Habit) => [cueLabel(h), reminderDetail(h)].filter(Boolean).join('. ');
+const reminderDetail = (h: Habit) =>
   isAvoid(h) ? 'Hari ini tetap dihindari.'
   : h.frequency.kind === 'weeklyTotal' ? `Target minggu ini: ${fmtNum(h.target)} ${h.unit}.`
   : h.target > 1 ? `Target hari ini: ${fmtNum(h.target)} ${h.unit}.` : 'Belum dicentang hari ini.';

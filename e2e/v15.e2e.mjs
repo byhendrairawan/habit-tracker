@@ -28,8 +28,8 @@ async function device(viewport, skipOnboarding = true) {
 const xp = (sel, text) => `::-p-xpath(//${sel}[contains(normalize-space(.), "${text}")])`;
 const clickText = async (page, sel, text) => (await page.waitForSelector(xp(sel, text), { timeout: 10_000 })).click();
 const waitText = (page, text, timeout = 15_000) => page.waitForFunction((t) => document.body.innerText.includes(t), { timeout }, text);
-const settings = async (page) => {
-  await page.goto(BASE + '#pengaturan', { waitUntil: 'networkidle0' });
+const settings = async (page, tab = 'akun') => {
+  await page.goto(BASE + `#pengaturan/${tab}`, { waitUntil: 'networkidle0' });
   await page.waitForSelector('.settings-grid', { timeout: 10_000 });
 };
 const syncNow = async (page) => {
@@ -92,12 +92,14 @@ try {
   log('Kode pemasangan hanya bisa dipakai sekali');
 
   // 6. Setelan tersinkron: nama + aksen dari komputer muncul di HP
-  await settings(d);
+  await settings(d, 'tampilan');
   await clickText(d, 'button', 'Samudra');
   await clickText(d, 'button', 'Modern');
   await syncNow(d);
   await syncNow(p);
   await p.waitForFunction(() => document.documentElement.dataset.accent === 'ocean' && document.documentElement.dataset.font === 'modern', { timeout: 10_000 });
+  await clickText(p, 'button', 'Tampilan');
+  await p.waitForSelector('input[placeholder="mis. Hendra"]');
   const pname = await p.$eval('input[placeholder="mis. Hendra"]', (e) => e.value);
   assert.equal(pname, 'Hendra');
   log('Setelan (nama, aksen, gaya huruf) ikut ke HP');
@@ -121,7 +123,7 @@ try {
   log('Hitungan offline digabung (2 + 3 = 5), tidak saling menimpa');
 
   // 8. Cadangan lokal + titik pemulihan server
-  await settings(d);
+  await settings(d, 'cadangan');
   await clickText(d, 'button', 'Cadangkan sekarang');
   await waitText(d, 'Cadangan dibuat');
   await d.waitForSelector('.file-list button[aria-label^="Pulihkan cadangan"]');
@@ -133,6 +135,7 @@ try {
   log('Cadangan lokal dibuat; titik pemulihan harian tersedia di server');
 
   // 9. Daftar perangkat & cabut akses HP
+  await settings(d);
   await clickText(d, 'button', 'Perangkat masuk');
   await d.waitForSelector('.device-list li strong');
   const names = await d.$$eval('.device-list li strong', (els) => els.map((e) => e.textContent));

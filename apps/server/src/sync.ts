@@ -52,6 +52,8 @@ const pickHabit = (h: Habit): Habit => ({
   ...(h.category !== undefined && { category: h.category }),
   ...(h.goalDays !== undefined && { goalDays: h.goalDays }),
   ...(h.health !== undefined && { health: h.health }),
+  ...(h.cue !== undefined && { cue: h.cue }),
+  ...(h.pausedUntil !== undefined && { pausedUntil: h.pausedUntil }),
 });
 const pickCategory = (c: Category): Category => ({
   id: c.id, name: c.name.trim(), icon: c.icon, color: c.color, sortOrder: c.sortOrder, updatedAt: c.updatedAt, deleted: c.deleted,

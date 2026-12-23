@@ -29,7 +29,7 @@ const clickText = async (page, sel, text) => (await page.waitForSelector(xp(sel,
 const waitText = (page, text, timeout = 15_000) => page.waitForFunction((t) => document.body.innerText.includes(t), { timeout }, text);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function auth(page, mode) {
-  await page.goto(BASE + '#pengaturan', { waitUntil: 'networkidle0' });
+  await page.goto(BASE + '#pengaturan/akun', { waitUntil: 'networkidle0' });
   await page.waitForSelector('input[type=email]', { timeout: 10_000 }); // layar Pengaturan dimuat saat dibuka
   if (mode === 'register') await clickText(page, 'button', 'Daftar');
   await page.type('input[type=email]', email);
@@ -38,7 +38,7 @@ async function auth(page, mode) {
   await waitText(page, 'Masuk sebagai');
 }
 const syncNow = async (page) => {
-  await page.goto(BASE + '#pengaturan', { waitUntil: 'networkidle0' });
+  await page.goto(BASE + '#pengaturan/akun', { waitUntil: 'networkidle0' });
   await clickText(page, 'button', 'Sinkronkan');
   await waitText(page, 'Tersinkron');
 };
@@ -132,8 +132,9 @@ try {
   log('Komputer menerima jenis, jadwal, kategori, tantangan, dan catatan');
 
   // 6. Progres: lencana, per kategori, kartu rekap
-  await d.goto(BASE + '#progres', { waitUntil: 'networkidle0' });
-  await waitText(d, 'Lencana');
+  await d.goto(BASE + '#progres/lencana', { waitUntil: 'networkidle0' });
+  await d.waitForSelector('.medals li', { timeout: 10_000 });
+  await clickText(d, 'button', 'Grafik');
   await waitText(d, 'Per kategori');
   await clickText(d, 'button', 'Bagikan');
   await d.waitForSelector('.share-preview img', { timeout: 10_000 });
@@ -147,7 +148,7 @@ try {
   const cdp = await browser.target().createCDPSession();
   const dir = `/tmp/e2e-dl-${Date.now()}`;
   await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dir, browserContextId: d.browserContext().id, eventsEnabled: true });
-  await d.goto(BASE + '#pengaturan', { waitUntil: 'networkidle0' });
+  await d.goto(BASE + '#pengaturan/cadangan', { waitUntil: 'networkidle0' });
   await clickText(d, 'button', 'Ekspor CSV');
   const fs = await import('node:fs');
   let csv = '';

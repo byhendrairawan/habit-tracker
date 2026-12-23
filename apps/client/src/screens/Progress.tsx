@@ -1,14 +1,17 @@
-import { activeDayStreak, addDays, badges, weekStart, bestActiveDayStreak, completionRate, habitStreak, lastWeekStart, series, totalCheckIns, weeklyRecap } from '@habit/core';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { activeDayStreak, addDays, badges, weekStart, bestActiveDayStreak, completionRate, habitStreak, isAvoid, lastWeekStart, recapYear, series, totalCheckIns } from '@habit/core';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityCalendar, TrendLine, WeekBars } from '../components/Charts';
 import { DayDetail } from '../components/DayDetail';
 import { CountUp, Flame } from '../components/Flame';
 import { Garden } from '../components/Garden';
 import { Medal, TIER_LABEL, tierOf } from '../components/Medal';
 import { RecapStory } from '../components/Recap';
+import { strengthNow } from '../components/Strength';
+import { SubTabs, useSubTab } from '../components/SubTabs';
+import { YearStory } from '../components/YearRecap';
 import { toast } from '../lib/toast';
 import { HabitTile } from '../components/Glyph';
-import { DAY_LONG, pct } from '../lib/format';
+import { pct } from '../lib/format';
 import { ShareDialog } from '../components/ShareDialog';
 import { Icon } from '../components/Icon';
 import { useData, useToday } from '../lib/hooks';
@@ -28,7 +31,9 @@ const TABS = [
   { id: 'jurnal', label: 'Jurnal' },
   { id: 'lencana', label: 'Lencana' },
 ] as const;
-type Tab = (typeof TABS)[number]['id'];
+const TAB_IDS = TABS.map((x) => x.id);
+/** Bagian yang angkanya mengikuti kategori terpilih. */
+const BY_CAT = ['ringkasan', 'grafik', 'kebiasaan', 'jurnal'];
 
 const BADGES_KEY = 'habit-tracker:badges-seen';
 
@@ -67,14 +72,15 @@ export function Progress() {
   const [sharing, setSharing] = useState(false);
   const [recap, setRecap] = useState(false);
   const [day, setDay] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>('ringkasan');
+  const [tab, setTab] = useSubTab('progres', TAB_IDS);
+  const [year, setYear] = useState(false);
   const liveHabits = useMemo(() => habits.filter((h) => !h.archived), [habits]);
   const cats = useUsedCategories(liveHabits);
   const activeCat = cats.some((c) => catKey(c.name) === catKey(cat)) ? cat : '';
   const inCat = (name: string) => (h: { category?: string }) => !!h.category && catKey(h.category) === catKey(name);
   const active = useMemo(() => liveHabits.filter((h) => !activeCat || inCat(activeCat)(h)), [liveHabits, activeCat]);
   const byCat = useMemo(() => {
-    if (!cats.length) return [];
+    if (tab !== 'grafik' || !cats.length) return [];
     const from = addDays(t, -(range - 1));
     const rows = cats.map((c) => {
       const hs = liveHabits.filter(inCat(c.name));
@@ -86,7 +92,7 @@ export function Progress() {
       return { cat: c, n: hs.length, r, delta: now7 !== null && prev7 !== null ? Math.round((now7 - prev7) * 100) : null, spark };
     });
     return rows;
-  }, [cats, liveHabits, idx, t, range]);
+  }, [tab, cats, liveHabits, idx, t, range]);
   const catInsight = useMemo(() => {
     const withDelta = byCat.filter((r) => r.delta !== null && r.delta !== 0);
     if (!withDelta.length) return null;
@@ -96,41 +102,22 @@ export function Progress() {
   const earned = useMemo(() => badges(habits, idx, t), [habits, idx, t]);
   const fresh = useFreshBadges(earned.filter((b) => b.earned).map((b) => b.id), Object.fromEntries(earned.map((b) => [b.id, b.title])));
   const recapFrom = lastWeekStart(t);
-  const hasRecap = useMemo(() => habits.length > 0 && weeklyRecap(habits, idx, recapFrom).rate !== null, [habits, idx, recapFrom]);
-  const s = useMemo(() => {
-    const rate = completionRate(active, idx, addDays(t, -(range - 1)), t);
-    const streaks = active.map((h) => ({ h, s: habitStreak(h, idx, t) }));
-    return {
-      rate, streaks,
-      activeDays: activeDayStreak(active, idx, t),
-      bestActiveDays: bestActiveDayStreak(active, idx, t),
-      total: totalCheckIns(habits, idx),
-      week: series(active, idx, addDays(t, -6), t),
-      trend: series(active, idx, addDays(t, -(range - 1)), t),
-      heat: series(active, idx, weekStart(addDays(t, -7 * 52)), t),
-    };
-  }, [active, habits, idx, t, range]);
-
-  // Tab lengket: ketuk untuk melompat ke bagian, dan tab aktif mengikuti posisi gulir.
-  const refs = useRef<Partial<Record<Tab, HTMLElement | null>>>({});
-  const jumping = useRef(0);
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver((entries) => {
-      if (Date.now() < jumping.current) return;
-      const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-      if (vis) setTab((vis.target as HTMLElement).dataset.tab as Tab);
-    }, { rootMargin: '-80px 0px -60% 0px' });
-    for (const el of Object.values(refs.current)) if (el) io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  const jump = (id: Tab) => {
-    setTab(id);
-    jumping.current = Date.now() + 800;
-    const el = refs.current[id];
-    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: 'smooth' });
-  };
-  const sec = (id: Tab) => ({ id: `p-${id}`, 'data-tab': id, ref: (el: HTMLElement | null) => { refs.current[id] = el; } });
+  const hasRecap = useMemo(() => completionRate(habits.filter((h) => !h.archived), idx, recapFrom, addDays(recapFrom, 6)) !== null, [habits, idx, recapFrom]);
+  const recapOf = recapYear(t);
+  const hasYear = habits.some((h) => h.startDate <= `${recapOf}-12-01` && (idx.get(h.id)?.size ?? 0) > 0);
+  // Hanya tab yang terbuka yang dihitung.
+  const sum = useMemo(() => tab !== 'ringkasan' ? null : {
+    rate: completionRate(active, idx, addDays(t, -(range - 1)), t),
+    activeDays: activeDayStreak(active, idx, t),
+    bestActiveDays: bestActiveDayStreak(active, idx, t),
+    total: totalCheckIns(activeCat ? active : habits, idx),
+    week: series(active, idx, addDays(t, -6), t),
+  }, [tab, active, activeCat, habits, idx, t, range]);
+  const charts = useMemo(() => tab !== 'grafik' ? null : {
+    trend: series(active, idx, addDays(t, -(range - 1)), t),
+    heat: series(active, idx, weekStart(addDays(t, -7 * 52)), t),
+  }, [tab, active, idx, t, range]);
+  const rows = useMemo(() => tab !== 'kebiasaan' ? null : active.map((h) => ({ h, st: habitStreak(h, idx, t), power: isAvoid(h) ? null : strengthNow(h, idx, t) })), [tab, active, idx, t]);
 
   return (
     <section className="screen progress">
@@ -139,41 +126,57 @@ export function Progress() {
         <div className="head-actions">
           {hasRecap && <button className="btn ghost" onClick={() => setRecap(true)}><Icon name="book" size={18} /> <span>Rekap mingguan</span></button>}
           <button className="btn ghost" onClick={() => setSharing(true)} disabled={!habits.length}><Icon name="share" size={18} /> <span>Bagikan</span></button>
-          <div className="segmented small" role="group" aria-label="Rentang">
-            {([30, 90] as const).map((r) => <button key={r} className={range === r ? 'on' : ''} aria-pressed={range === r} onClick={() => setRange(r)}>{r} hari</button>)}
-          </div>
         </div>
       </header>
-      <nav className="p-tabs" aria-label="Bagian progres">
-        {TABS.map((x) => <button key={x.id} className={tab === x.id ? 'on' : ''} aria-current={tab === x.id ? 'true' : undefined} onClick={() => jump(x.id)}>{x.label}</button>)}
-      </nav>
-      <CatFilter cats={cats} value={activeCat} onChange={setCat} />
+      <SubTabs label="Bagian progres" tabs={TABS} value={tab} onPick={setTab} />
+      {((BY_CAT.includes(tab) && cats.length > 0) || sum || charts) && (
+        <div className="filter-bar">
+          {BY_CAT.includes(tab) && <CatFilter cats={cats} value={activeCat} onChange={setCat} />}
+          {(sum || charts) && (
+            <div className="segmented small" role="group" aria-label="Rentang">
+              {([30, 90] as const).map((r) => <button key={r} className={range === r ? 'on' : ''} aria-pressed={range === r} onClick={() => setRange(r)}>{r} hari</button>)}
+            </div>
+          )}
+        </div>
+      )}
 
-      <section className="p-section" aria-label="Ringkasan" {...sec('ringkasan')}>
-        <div className="stats-grid">
-          <Stat value={s.rate === null ? null : Math.round(s.rate * 100)} suffix="%" label={`Penyelesaian ${range} hari`} />
-          <Stat value={s.activeDays} label="Hari aktif beruntun" hint="Hari berturut-turut dengan minimal 75% kebiasaan selesai" />
-          <Stat value={s.bestActiveDays} label="Rekor hari aktif" hint="Rekor hari aktif beruntun terpanjang" />
-          <Stat value={s.total} label="Total check-in" />
-        </div>
-        <div className="card">
-          <h2 className="card-title">Catatan minggu ini</h2>
-          <InsightList />
-        </div>
-      </section>
+      {sum && (
+        <section className="p-section" aria-label="Ringkasan">
+          <div className="stats-grid">
+            <Stat value={sum.rate === null ? null : Math.round(sum.rate * 100)} suffix="%" label={`Penyelesaian ${range} hari`} />
+            <Stat value={sum.activeDays} label="Hari aktif beruntun" hint="Hari berturut-turut dengan minimal 75% kebiasaan selesai" />
+            <Stat value={sum.bestActiveDays} label="Rekor hari aktif" hint="Rekor hari aktif beruntun terpanjang" />
+            <Stat value={sum.total} label="Total check-in" />
+          </div>
+          {hasYear && (
+            <div className="strip">
+              <Icon name="today" size={18} />
+              <span className="grow"><strong>Rekap {recapOf}</strong></span>
+              <button className="btn small" onClick={() => setYear(true)}>Lihat</button>
+            </div>
+          )}
+          <div className="charts-grid">
+            <div className="card">
+              <h2 className="card-title">7 hari terakhir</h2>
+              <WeekBars data={sum.week} />
+            </div>
+            <div className="card">
+              <h2 className="card-title">Catatan minggu ini</h2>
+              <InsightList />
+            </div>
+          </div>
+        </section>
+      )}
 
-      <section className="p-section charts-grid" aria-label="Grafik" {...sec('grafik')}>
-        <div className="card">
-          <h2 className="card-title">7 hari terakhir</h2>
-          <WeekBars data={s.week} />
-        </div>
-        <div className="card">
+      {charts && (
+      <section className="p-section charts-grid" aria-label="Grafik">
+        <div className="card span-2">
           <h2 className="card-title">Tren {range} hari</h2>
-          <TrendLine data={s.trend} />
+          <TrendLine data={charts.trend} />
         </div>
         <div className="card span-2">
           <h2 className="card-title">Kalender aktivitas</h2>
-          <ActivityCalendar data={s.heat} todayKey={t} onPick={setDay} summary />
+          <ActivityCalendar data={charts.heat} todayKey={t} onPick={setDay} summary />
         </div>
         {byCat.length > 0 && (
           <div className="card span-2">
@@ -202,37 +205,51 @@ export function Progress() {
           </div>
         )}
       </section>
+      )}
 
-      <section className="p-section charts-grid" aria-label="Kebiasaan" {...sec('kebiasaan')}>
-        <div className="card garden-card">
-          <h2 className="card-title">Kebun kebiasaan</h2>
-          <Garden big />
-        </div>
-        <div className="card">
-          <h2 className="card-title">Streak per kebiasaan</h2>
-          {s.streaks.length === 0 ? <p className="muted small">Belum ada kebiasaan aktif.</p> : (
-            <ul className="streak-list">
-              {s.streaks.map(({ h, s: st }) => (
-                <li key={h.id}>
-                  <HabitTile icon={h.icon} color={h.color} size="sm" />
-                  <span className="grow">{h.name}</span>
-                  <span className="streak-num"><Flame n={st.current * (st.unit === 'days' ? 1 : st.unit === 'weeks' ? 7 : 30)} size={18} /> {st.current}</span>
-                  <span className="muted small">terbaik {st.best} {st.unit === 'days' ? 'hr' : st.unit === 'weeks' ? 'mg' : 'bln'}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
+      {rows && (
+        <section className="p-section" aria-label="Kebiasaan">
+          <div className="card garden-card">
+            <h2 className="card-title">Kebun kebiasaan</h2>
+            <Garden big />
+          </div>
+          <div className="card">
+            <h2 className="card-title">Kekuatan dan streak</h2>
+            {rows.length === 0 ? <p className="muted small">Belum ada kebiasaan aktif.</p> : (
+              <>
+                <p className="muted small power-note">Kekuatan naik setiap kali dilakukan dan hanya turun sedikit saat terlewat, dalam skala 0 sampai 100.</p>
+                <ul className="streak-list">
+                  {rows.map(({ h, st, power }) => (
+                    <li key={h.id} style={{ ['--habit' as string]: h.color }}>
+                      <HabitTile icon={h.icon} color={h.color} size="sm" />
+                      <span className="grow">
+                        <span className="power-name">{h.name}</span>
+                        {power && <span className="power" role="img" aria-label={`Kekuatan ${power.value} dari 100`}><i><b style={{ width: `${power.value}%` }} /></i><small className="num">{power.value}</small></span>}
+                      </span>
+                      <span className="streak-side">
+                        <span className="streak-num"><Flame n={st.current * (st.unit === 'days' ? 1 : st.unit === 'weeks' ? 7 : 30)} size={18} /> {st.current}</span>
+                        <span className="muted small">terbaik {st.best} {st.unit === 'days' ? 'hari' : st.unit === 'weeks' ? 'minggu' : 'bulan'}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        </section>
+      )}
 
-      <section className="p-section" aria-label="Jurnal" {...sec('jurnal')}>
+      {tab === 'jurnal' && (
+      <section className="p-section" aria-label="Jurnal">
         <div className="card">
           <h2 className="card-title">Jurnal dan suasana hati</h2>
           <Journal habits={active} />
         </div>
       </section>
+      )}
 
-      <section className="p-section" aria-label="Lencana" {...sec('lencana')}>
+      {tab === 'lencana' && (
+      <section className="p-section" aria-label="Lencana">
         <div className="card">
           <h2 className="card-title">Lencana <span className="count">{earned.filter((b) => b.earned).length} dari {earned.length}</span></h2>
           <ul className="medals">
@@ -246,8 +263,10 @@ export function Progress() {
           </ul>
         </div>
       </section>
+      )}
       {sharing && <ShareDialog onClose={() => setSharing(false)} />}
       {recap && <RecapStory from={recapFrom} onClose={() => setRecap(false)} onShare={() => setSharing(true)} />}
+      {year && <YearStory year={recapOf} onClose={() => setYear(false)} onShare={() => setSharing(true)} />}
       {day && <DayDetail date={day} onClose={() => setDay(null)} />}
     </section>
   );

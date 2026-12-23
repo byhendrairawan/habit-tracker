@@ -26,6 +26,8 @@ export function validateHabit(h: unknown): string | null {
     return 'reminders';
   if (o.kind !== undefined && o.kind !== 'build' && o.kind !== 'avoid') return 'kind';
   if (o.category !== undefined && !isStr(o.category, 24)) return 'category';
+  if (o.cue !== undefined && !isStr(o.cue, 60)) return 'cue';
+  if (o.pausedUntil !== undefined && (typeof o.pausedUntil !== 'string' || !isValidKey(o.pausedUntil))) return 'pausedUntil';
   if (o.goalDays !== undefined && !(Number.isInteger(o.goalDays) && (o.goalDays as number) >= 1 && (o.goalDays as number) <= 366)) return 'goalDays';
   if (o.health !== undefined && !(HEALTH_SOURCES as readonly string[]).includes(o.health as string)) return 'health';
   const f = o.frequency as Record<string, unknown> | undefined;

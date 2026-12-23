@@ -41,7 +41,7 @@ const ROUTES: { id: Route; hash: string; label: string; icon: string }[] = [
 
 /** Hash sederhana (#progres) agar bisa di-bookmark di web dan aman di WebView/Electron. */
 const readRoute = (): Route => {
-  const h = location.hash.replace(/^#\/?/, '');
+  const h = location.hash.replace(/^#\/?/, '').split('/')[0];
   return ROUTES.find((r) => r.hash === h || r.id === h)?.id ?? 'today';
 };
 
@@ -58,17 +58,23 @@ export function App() {
   const prefersDark = useMedia('(prefers-color-scheme: dark)');
   const todayKey = useToday();
 
-  const go = useCallback((r: Route) => {
+  /** Pindah layar; `sub` membuka tab di dalamnya (#pengaturan/akun). */
+  const go = useCallback((r: Route, sub?: string) => {
+    const hash = `#${ROUTES.find((x) => x.id === r)!.hash}${sub ? `/${sub}` : ''}`;
+    try {
+      // Alamat diganti lebih dulu karena layar tujuan membaca tabnya dari sana.
+      if (location.hash !== hash) {
+        const same = readRoute() === r;
+        history.pushState(null, '', hash);
+        if (same) window.dispatchEvent(new PopStateEvent('popstate'));
+      }
+    } catch {
+      /* frame tersandbox: navigasi tetap jalan tanpa riwayat */
+    }
     // Transisi halus antar layar bila didukung (dan pengguna tidak memilih kurangi gerak).
     const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
     if (doc.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(() => flushSync(() => setRoute(r)));
     else setRoute(r);
-    const hash = `#${ROUTES.find((x) => x.id === r)!.hash}`;
-    try {
-      if (location.hash !== hash) history.pushState(null, '', hash);
-    } catch {
-      /* frame tersandbox: navigasi tetap jalan tanpa riwayat */
-    }
     document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   }, []);
@@ -194,7 +200,7 @@ export function App() {
           {(update.status === 'available' || update.status === 'ready') && (
             <button className="update-badge" onClick={() => void applyUpdate(update.info)}><Glyph name="update" size={18} /> {update.status === 'ready' ? `Pasang versi ${update.info.version}` : `Versi ${update.info.version} tersedia`}</button>
           )}
-          <SyncBadge signedIn={auth} status={syncStatus} onClick={() => go('settings')} />
+          <SyncBadge signedIn={auth} status={syncStatus} onClick={() => go('settings', 'akun')} />
         </div>
       </aside>
 
@@ -218,7 +224,7 @@ export function App() {
       {form && <HabitForm habit={form.habit} onClose={() => setForm(null)} />}
       <Effects todayKey={todayKey} />
       <Toasts />
-      {showOnboarding && !locked && <Onboarding onSignIn={() => go('settings')} />}
+      {showOnboarding && !locked && <Onboarding onSignIn={() => go('settings', 'akun')} />}
       {help && (
         <Modal title="Pintasan keyboard" onClose={() => setHelp(false)}>
           <dl className="shortcuts">

@@ -16,8 +16,14 @@ export const SKY_LABEL: Record<Sky, string> = { dawn: 'Pagi', day: 'Siang', dusk
 export function useSky(): Sky {
   const [s, setS] = useState<Sky>(() => skyAt(new Date().getHours()));
   useEffect(() => {
-    const t = setInterval(() => setS(skyAt(new Date().getHours())), 60_000);
-    return () => clearInterval(t);
+    const check = () => setS(skyAt(new Date().getHours()));
+    const t = setInterval(check, 60_000);
+    // Timer berhenti saat HP tidur: langit diperiksa lagi begitu aplikasi terlihat.
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', check);
+    };
   }, []);
   return s;
 }

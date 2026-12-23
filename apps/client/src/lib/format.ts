@@ -76,10 +76,14 @@ export const clip = (s: string, max = 24) => {
 };
 export const pct = (r: number | null) => (r === null ? '–' : `${Math.round(r * 100)}%`);
 
-/** Keterangan di bawah angka hari ini: kebiasaan mana yang belum selesai. */
-export function remainingLine(names: string[], total: number) {
+/** Pemicu kebiasaan: "Setelah sarapan". */
+export const cueLabel = (h: Pick<Habit, 'cue'>) => (h.cue ? `Setelah ${h.cue}` : '');
+/** Yang ditulis pengguna, tanpa kata "setelah" di depan karena sudah ada di labelnya. */
+export const cleanCue = (s: string) => s.trim().replace(/^setelah\s+/i, '').trim();
+
+/** Satu baris di bawah angka hari ini. Daftarnya sudah ada di layar, jadi cukup sebut yang berikutnya. */
+export function nextLine(next: Pick<Habit, 'name' | 'reminder'> | undefined, total: number) {
   if (total === 0) return 'Tidak ada kebiasaan terjadwal.';
-  if (!names.length) return `Semua ${total} kebiasaan selesai.`;
-  if (names.length <= 2) return `Belum: ${names.map((n) => clip(n)).join(' dan ')}.`;
-  return `Belum: ${names.slice(0, 2).map((n) => clip(n)).join(', ')}, dan ${names.length - 2} lagi.`;
+  if (!next) return total === 1 ? 'Satu-satunya kebiasaan hari ini selesai.' : `Semua ${total} kebiasaan selesai.`;
+  return `Berikutnya: ${clip(next.name, 30)}${next.reminder ? `, ${next.reminder}` : ''}`;
 }

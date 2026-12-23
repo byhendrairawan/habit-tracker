@@ -83,10 +83,12 @@ describe('Kebiasaan', () => {
 describe('Progres', () => {
   it('tab, medali, kalender bulanan dengan detail hari', async () => {
     seed();
-    location.hash = '#progres';
+    location.hash = '#progres/lencana';
     render(<App />);
     expect(await screen.findByRole('navigation', { name: 'Bagian progres' })).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Medali perunggu: Langkah pertama' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Grafik' }));
+    expect(location.hash).toBe('#progres/grafik');
     fireEvent.click(screen.getByRole('button', { name: 'Bulan' }));
     const yesterday = addDays(T, -1);
     const cell = screen.getAllByRole('button').find((b) => b.classList.contains('mg-day') && b.textContent === String(Number(yesterday.slice(8))) && !b.hasAttribute('disabled'));

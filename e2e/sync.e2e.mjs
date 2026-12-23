@@ -28,7 +28,7 @@ const clickText = async (page, sel, text) => {
 };
 const waitText = (page, text, timeout = 15_000) => page.waitForFunction((t) => document.body.innerText.includes(t), { timeout }, text);
 async function auth(page, mode) {
-  await page.goto(BASE + '#pengaturan', { waitUntil: 'networkidle0' });
+  await page.goto(BASE + '#pengaturan/akun', { waitUntil: 'networkidle0' });
   await page.waitForSelector('input[type=email]', { timeout: 10_000 }); // layar Pengaturan dimuat saat dibuka
   if (mode === 'register') await clickText(page, 'button', 'Daftar');
   await page.type('input[type=email]', email);
@@ -37,7 +37,7 @@ async function auth(page, mode) {
   await waitText(page, 'Masuk sebagai');
 }
 const syncButton = async (page) => {
-  await page.goto(BASE + '#pengaturan', { waitUntil: 'networkidle0' });
+  await page.goto(BASE + '#pengaturan/akun', { waitUntil: 'networkidle0' });
   await clickText(page, 'button', 'Sinkronkan');
   await waitText(page, 'Tersinkron');
 };
@@ -82,8 +82,8 @@ try {
   await phone.page.setOfflineMode(true);
   await phone.page.click('button[aria-label="Tambah 1 menit untuk Meditasi"]');
   await waitText(phone.page, '2/10 menit');
-  await phone.page.goto(BASE + '#pengaturan').catch(() => undefined);
-  await phone.page.evaluate(() => (location.hash = '#pengaturan'));
+  await phone.page.goto(BASE + '#pengaturan/akun').catch(() => undefined);
+  await phone.page.evaluate(() => (location.hash = '#pengaturan/akun'));
   await waitText(phone.page, 'menunggu');
   log('HP offline: check-in tersimpan lokal & masuk antrean');
   await phone.page.setOfflineMode(false);

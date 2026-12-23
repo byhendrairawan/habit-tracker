@@ -2,20 +2,22 @@ import { type CheckIn, type CheckInIndex, type DotState, type Habit, addDays, ch
 import { memo, useMemo, useRef, useState } from 'react';
 import { SearchField } from '../components/Journal';
 import { ValueDialog } from '../components/ValueDialog';
-import { canFill, commit, quickSet } from '../lib/checkin';
+import { canFill, commit, isPaused, quickSet } from '../lib/checkin';
 import { ActivityCalendar, VolumeBars } from '../components/Charts';
 import { Flame } from '../components/Flame';
 import { Glyph, HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { soloIndex } from '../lib/data';
-import { DAY_SHORT, TIME_LABEL, fmtNum, fullDate, habitScheduleLabel, longDate, pct, shortDate } from '../lib/format';
+import { DAY_SHORT, TIME_LABEL, cueLabel, fmtNum, fullDate, habitScheduleLabel, longDate, pct, shortDate } from '../lib/format';
 import { MOODS } from '../components/NoteDialog';
 import { useData, useToday } from '../lib/hooks';
 import { haptic } from '../lib/platform';
 import { actions, useStore } from '../lib/store';
 import { toast } from '../lib/toast';
 import { Menu } from '../components/Menu';
+import { PauseDialog, pauseItem } from '../components/PauseDialog';
+import { StrengthCard } from '../components/Strength';
 import { CatFilter, CategoryManager, useUsedCategories } from '../components/Categories';
 import { catKey } from '@habit/core';
 
@@ -25,6 +27,8 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
   const [showArchived, setShowArchived] = useState(false);
   const [detail, setDetail] = useState<Habit | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [sorting, setSorting] = useState(false);
+  const [pausing, setPausing] = useState<Habit | null>(null);
   const [cat, setCat] = useState('');
   const [managing, setManaging] = useState(false);
   const cats = useUsedCategories(habits);
@@ -33,7 +37,8 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
   const needle = q.trim().toLowerCase();
   const list = habits.filter((h) => h.archived === showArchived && (!needle || h.name.toLowerCase().includes(needle)) && (!activeCat || (!!h.category && catKey(h.category) === catKey(activeCat))));
   const archivedCount = habits.filter((h) => h.archived).length;
-  const canSort = !showArchived && !activeCat && !needle;
+  const canSort = !showArchived && !activeCat && !needle && list.length > 1;
+  const sort = sorting && canSort;
   const listRef = useRef<HTMLUListElement>(null);
 
   const archive = (h: Habit) => {
@@ -46,7 +51,7 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
   };
 
   const duplicate = (h: Habit) => {
-    const { id: _i, createdAt: _c, updatedAt: _u, deleted: _d, sortOrder: _s, archived: _a, ...input } = h;
+    const { id: _i, createdAt: _c, updatedAt: _u, deleted: _d, sortOrder: _s, archived: _a, pausedUntil: _p, ...input } = h;
     const copy = actions.addHabit({ ...input, name: `${h.name.slice(0, 70)} (salinan)`, startDate: t });
     onEdit(copy);
   };
@@ -107,6 +112,9 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
           <p className="subtitle">{habits.length - archivedCount} aktif{archivedCount ? `, ${archivedCount} diarsipkan` : ''}</p>
         </div>
         <div className="head-actions">
+          {canSort && (
+            <button className={`btn ghost${sort ? ' on' : ''}`} aria-pressed={sort} onClick={() => setSorting(!sort)}>{sort ? 'Selesai' : 'Urutkan'}</button>
+          )}
           <button className="btn ghost" onClick={() => setManaging(true)}>Kategori</button>
           <button className="btn primary wide-only" onClick={onAdd}><Icon name="plus" size={18} /> Baru</button>
         </div>
@@ -119,7 +127,7 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
       {habits.length > 6 && <SearchField value={q} onChange={setQ} label="Cari kebiasaan" />}
       </div>
       <CatFilter cats={cats} value={activeCat} onChange={setCat} />
-      {canSort && list.length > 1 && <p className="muted small hint-line">Seret <Icon name="grip" size={14} strokeWidth={3} /> untuk mengubah urutan.</p>}
+      {sort && <p className="muted small hint-line">Seret <Icon name="grip" size={14} strokeWidth={3} /> untuk mengubah urutan.</p>}
       {list.length === 0 ? (
         <p className="muted center pad">{needle ? 'Tidak ada kebiasaan dengan nama itu.' : showArchived ? 'Tidak ada kebiasaan diarsipkan.' : 'Belum ada kebiasaan. Tekan + untuk memulai.'}</p>
       ) : (
@@ -127,7 +135,7 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
           {list.map((h, i) => {
             return (
               <li key={h.id} data-id={h.id} className={`manage-row${dragId === h.id ? ' dragging' : ''}`} style={{ ['--habit' as string]: h.color }}>
-                {canSort && (
+                {sort && (
                   <button className="drag-handle" aria-label={`Urutkan ${h.name} (panah atas/bawah)`} title="Seret untuk mengurutkan"
                     onPointerDown={(e) => startDrag(h, e)} onKeyDown={(e) => onHandleKey(h, i, e)}>
                     <Icon name="grip" size={18} strokeWidth={3} />
@@ -139,6 +147,7 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
                   items={[
                     { label: 'Ubah', icon: <Icon name="edit" size={16} />, run: () => onEdit(h) },
                     { label: 'Duplikat', icon: <Icon name="copy" size={16} />, run: () => duplicate(h) },
+                    !h.archived && !isAvoid(h) && pauseItem(h, () => setPausing(h)),
                     { label: h.archived ? 'Pulihkan' : 'Arsipkan', icon: <Icon name="archive" size={16} />, run: () => archive(h) },
                     { label: 'Hapus', icon: <Icon name="trash" size={16} />, danger: true, run: () => remove(h) },
                   ]}
@@ -148,6 +157,7 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
           })}
         </ul>
       )}
+      {pausing && <PauseDialog habit={pausing} onClose={() => setPausing(null)} />}
       {managing && <CategoryManager onClose={() => setManaging(false)} />}
       {detail && <HabitDetail habit={detail} onClose={() => setDetail(null)} onEdit={() => { setDetail(null); onEdit(detail); }} />}
     </section>
@@ -165,6 +175,7 @@ const RowBody = memo(function RowBody({ habit: h, today: t, days, onOpen }: { ha
       <span className="habit-text">
         <span className="habit-name">{h.name}</span>
         <span className="habit-meta">
+          {isPaused(h, t) && <span className="paused">Dijeda sampai {shortDate(h.pausedUntil!)}</span>}
           <span>{habitScheduleLabel(h)}</span>
           <span>{TIME_LABEL[h.timeOfDay]}</span>
           {isAvoid(h) || h.frequency.kind === 'weeklyTotal' || h.target <= 1 ? null : <span>{fmtNum(h.target)} {h.unit}</span>}
@@ -190,7 +201,7 @@ function WeekDots({ habit, idx, today }: { habit: Habit; idx: CheckInIndex; toda
   const avoid = isAvoid(habit);
   const label = `7 hari terakhir: ${dots.map((d) => `${shortDate(d.date)} ${avoid && d.state === 'done' ? 'bersih' : avoid && d.state === 'missed' ? 'terjadi' : DOT_LABEL[d.state]}`).join(', ')}`;
   return (
-    <span className="week-dots" role="img" aria-label={label}>
+    <span className={`week-dots${avoid ? ' avoid' : ''}`} role="img" aria-label={label}>
       {dots.map((d) => (
         <span key={d.date} className={`wd ${d.state}${d.date === today ? ' is-today' : ''}`}>
           <i />
@@ -232,8 +243,8 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
       <div className="form-preview" style={{ marginBottom: 16 }}>
         <HabitTile icon={habit.icon} color={habit.color} size="lg" />
         <div>
-          <strong>{habit.name}</strong>
           <p className="muted small">{habitScheduleLabel(habit)}{avoid || habit.frequency.kind === 'weeklyTotal' ? '' : ` · target ${fmtNum(habit.target)} ${habit.unit}`}{habit.category ? ` · ${habit.category}` : ''} · mulai {fullDate(habit.startDate)}</p>
+          {habit.cue && <p className="muted small">{cueLabel(habit)}</p>}
         </div>
       </div>
       {d.ch && (
@@ -249,6 +260,7 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
         <div className="card stat"><strong className="stat-value num">{pct(d.r30)}</strong><span className="muted small">{avoid ? 'Bersih 30 hari' : '30 hari'}</span></div>
         <div className="card stat"><strong className="stat-value num">{pct(d.r90)}</strong><span className="muted small">{avoid ? 'Bersih 90 hari' : '90 hari'}</span></div>
       </div>
+      {!avoid && <StrengthCard habit={habit} idx={idx} today={t} />}
       <h3 className="card-title">Kalender</h3>
       <ActivityCalendar data={d.heat} todayKey={t} onPick={habit.archived ? undefined : pick} hint="Ketuk tanggal untuk mengisi atau mengosongkan" />
       {vol && vol.days > 0 && (

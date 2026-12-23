@@ -3,7 +3,7 @@ import { type FormEvent, useState } from 'react';
 import { CategoryManager, CategoryPicker } from './Categories';
 import { healthAvailable, requestHealth } from '../lib/health';
 import { toast } from '../lib/toast';
-import { COLOR_NAME, DAY_SHORT, TIME_LABEL, WEEK_ORDER, fmtNum } from '../lib/format';
+import { COLOR_NAME, cleanCue, DAY_SHORT, TIME_LABEL, WEEK_ORDER, fmtNum } from '../lib/format';
 import { type HabitInput, actions } from '../lib/store';
 import { Glyph, HABIT_GLYPHS, HABIT_GLYPH_KEYS, HabitTile, habitGlyphKey } from './Glyph';
 import { Icon } from './Icon';
@@ -95,6 +95,7 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
   const [reminders, setReminders] = useState<string[]>(habit ? remindersOf(habit) : []);
   const [startDate, setStartDate] = useState(habit?.startDate ?? today());
   const [health, setHealth] = useState<HealthSource | ''>(habit?.health ?? '');
+  const [cue, setCue] = useState(habit?.cue ?? '');
   const [managing, setManaging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [iconTouched, setIconTouched] = useState(!!habit);
@@ -146,7 +147,7 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
       name: name.trim(), icon, color, frequency, target: avoid ? 1 : Number(target), unit: avoid ? 'kali' : unit.trim() || 'kali', timeOfDay,
       reminder: cleanReminders[0] ?? null, reminders: cleanReminders, startDate,
       kind: habitKind, category: category.trim() || undefined, goalDays: goalOn && canGoal ? Math.round(goalDays) : undefined,
-      health: health && !avoid ? health : undefined,
+      health: health && !avoid ? health : undefined, cue: avoid ? undefined : cleanCue(cue) || undefined,
     };
     const probe = { ...input, id: 'x', archived: false, sortOrder: 0, createdAt: 0, updatedAt: 0, deleted: false };
     const err = validateHabit(probe);
@@ -154,10 +155,10 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
       const msg: Record<string, string> = {
         name: 'Nama wajib diisi (maks. 80 karakter).', target: 'Target harus lebih dari 0 dan paling banyak 100.000.', 'frequency.days': 'Pilih minimal satu hari.',
         startDate: 'Tanggal mulai tidak valid.', reminder: 'Jam pengingat tidak valid.', reminders: 'Jam pengingat tidak valid.',
-        'frequency.every': 'Jarak hari harus 2–60.', 'frequency.times': 'Jumlah kali tidak valid.', goalDays: 'Lama tantangan 1–366 hari.', category: 'Kategori maks. 24 karakter.', health: 'Sumber Health Connect tidak valid.',
+        'frequency.every': 'Jarak hari harus 2–60.', 'frequency.times': 'Jumlah kali tidak valid.', goalDays: 'Lama tantangan 1–366 hari.', category: 'Kategori maks. 24 karakter.', cue: 'Pemicu maks. 60 karakter.', health: 'Sumber Health Connect tidak valid.',
       };
       setError(msg[err] ?? `Data tidak valid (${err}).`);
-      if (['target', 'startDate', 'reminder', 'reminders', 'goalDays', 'category'].includes(err)) setMore(true);
+      if (['target', 'startDate', 'reminder', 'reminders', 'goalDays', 'category', 'cue'].includes(err)) setMore(true);
       return;
     }
     if (input.health && input.health !== habit?.health && !(await requestHealth([input.health]))) {
@@ -283,6 +284,7 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
             <span>Opsi lain</span>
             <span className="muted small">{[
               !avoid && `Target ${target ? fmtNum(Number(target)) : '–'} ${unit || 'kali'}${kind === 'weeklyTotal' ? '/minggu' : ''}`,
+              !avoid && cleanCue(cue) ? `setelah ${cleanCue(cue)}` : '',
               cleanReminders.length ? `pengingat ${cleanReminders.join(', ')}` : '',
               category, health && !avoid ? `otomatis: ${HEALTH_INFO[health].label.toLowerCase()}` : '', goalOn && canGoal ? `tantangan ${goalDays} hari` : '',
             ].filter(Boolean).join(' · ')}</span>
@@ -299,6 +301,13 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
               <datalist id="units">{['kali', 'menit', 'gelas', 'halaman', 'langkah', 'km', 'jam'].map((u) => <option key={u} value={u} />)}</datalist>
             </label>
           </div>
+          )}
+          {!avoid && (
+            <label className="field">
+              <span>Pemicu (opsional)</span>
+              <span className="prefix-input"><b>Setelah</b><input value={cue} onChange={(e) => setCue(e.target.value)} maxLength={60} placeholder="mis. menyikat gigi" aria-label="Pemicu, setelah" /></span>
+              <small className="muted">Kebiasaan lebih mudah diingat bila menempel pada kegiatan yang sudah rutin.</small>
+            </label>
           )}
           <fieldset className="field">
             <legend>Pengingat (opsional)</legend>

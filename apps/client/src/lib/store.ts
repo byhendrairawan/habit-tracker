@@ -1,5 +1,6 @@
 import { type BackupData, type Category, type CheckIn, DEFAULT_CATEGORIES, type Habit, type PrefsDoc, SKIP_VALUE, catKey, checkInId, isAvoid, mergeInto, planRestore, shouldReplace, today } from '@habit/core';
 import { useSyncExternalStore } from 'react';
+import { noteChange } from './data';
 import { type Packed, packCheckIns, unpackCheckIns } from './persist';
 import { toast } from './toast';
 
@@ -248,6 +249,15 @@ const now = () => (lastTs = Math.max(Date.now(), lastTs + 1));
 
 const addUnique = (arr: string[], id: string) => (arr.includes(id) ? arr : [...arr, id]);
 
+/** Ganti satu check-in, tandai untuk dikirim, dan beri tahu index bahwa hanya itu yang berubah. */
+function putCheckIn(c: CheckIn) {
+  setState((s) => {
+    const checkins = { ...s.checkins, [c.id]: c };
+    noteChange(s.checkins, checkins, [c.id]);
+    return { checkins, dirtyCheckins: addUnique(s.dirtyCheckins, c.id), bases: withBase(s, c.id) };
+  });
+}
+
 let onChange: (() => void) | null = null;
 /** Dipanggil setelah setiap perubahan lokal (dipakai engine sinkronisasi). */
 export function setChangeHandler(fn: (() => void) | null) {
@@ -301,7 +311,7 @@ export const actions = {
     const prev = state.checkins[id];
     const keep = prev && !prev.deleted ? { ...(prev.note && { note: prev.note }), ...(prev.mood && { mood: prev.mood }) } : {};
     const c: CheckIn = { id, habitId, date, value: v, updatedAt: now(), deleted: v === 0 && !keep.note && !keep.mood, ...keep };
-    setState((s) => ({ checkins: { ...s.checkins, [id]: c }, dirtyCheckins: addUnique(s.dirtyCheckins, id), bases: withBase(s, id) }));
+    putCheckIn(c);
     onChange?.();
   },
 
@@ -312,7 +322,7 @@ export const actions = {
     const value = prev && !prev.deleted ? prev.value : 0;
     const n = note.trim().slice(0, 280);
     const c: CheckIn = { id, habitId, date, value, updatedAt: now(), deleted: value === 0 && !n && !mood, ...(n && { note: n }), ...(mood && { mood }) };
-    setState((s) => ({ checkins: { ...s.checkins, [id]: c }, dirtyCheckins: addUnique(s.dirtyCheckins, id), bases: withBase(s, id) }));
+    putCheckIn(c);
     onChange?.();
   },
 
@@ -349,6 +359,7 @@ export const actions = {
         checkins[id] = { id, habitId, date, value, updatedAt: now(), deleted: value === 0 && !keep.note && !keep.mood, ...keep };
         dirty.add(id);
       }
+      noteChange(s.checkins, checkins, list.map((x) => checkInId(x.habitId, x.date)));
       return { checkins, dirtyCheckins: [...dirty], bases };
     });
     onChange?.();
