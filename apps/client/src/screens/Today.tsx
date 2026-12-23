@@ -1,4 +1,4 @@
-import { type Habit, TIME_OF_DAY_ORDER, activeDayStreak, addDays, completionRate, dayItems, dayScore, lastWeekStart, recapYear, weekStart, weekday } from '@habit/core';
+import { type Habit, TIME_OF_DAY_ORDER, activeDayStreak, addDays, completionRate, dayItems, dayScore, lastWeekStart, missedOnce, recapYear, weekStart, weekday } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { HolidayDialog, HolidayStrip, useHoliday } from '../components/HolidayDialog';
 import { WeekView } from '../components/WeekView';
@@ -13,6 +13,7 @@ import { ProgressRing } from '../components/ProgressRing';
 import { TIME_LABEL, dayTitle, nextLine } from '../lib/format';
 import { useData, useToday } from '../lib/hooks';
 import { actions, setState, useStore } from '../lib/store';
+import { QuoteCard } from '../components/QuoteCard';
 import { InsightList } from '../components/Insights';
 import { DEMO, loadDemo } from '../lib/demo';
 import { CountUp } from '../components/Flame';
@@ -39,6 +40,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
   const selected = useStore((s) => s.selectedDate);
   const groupBy = useStore((s) => s.settings.groupBy);
   const view = useStore((s) => s.settings.todayView);
+  const quotes = useStore((s) => s.settings.quotes);
   const cats = useCategories();
   const holiday = useHoliday();
   const [askHoliday, setAskHoliday] = useState(false);
@@ -80,7 +82,15 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
     const s = dayScore(habits, idx, d);
     return s.due ? s.done / s.due : null;
   };
-  const next = day.items.find((i) => !i.done && !i.skipped && i.habit.kind !== 'avoid')?.habit;
+  // Baru terlewat sekali: dinaikkan ke atas hari ini, supaya tidak jadi dua kali.
+  const back = useMemo(() => new Set(isToday ? day.items.filter((i) => missedOnce(i.habit, idx, todayKey)).map((i) => i.habit.id) : []), [isToday, day, idx, todayKey]);
+  const open = todo(day.items);
+  const next = open.find((h) => back.has(h.id)) ?? open[0];
+  const shown = day.items.filter((i) => !collapse || !foldable(i.habit));
+  const list = groups(groupBy, shown.filter((i) => !back.has(i.habit.id)), cats);
+  if (back.size) list.unshift({ key: 'back', label: 'Kembali hari ini', cat: null, items: shown.filter((i) => back.has(i.habit.id)) });
+  // Rutinitas tetap lengkap: yang naik ke atas ikut dijalankan bersama kelompok asalnya.
+  const full = new Map(groups(groupBy, day.items, cats).map((g) => [g.key, todo(g.items)]));
   const select = (d: string) => setState({ selectedDate: d }, false);
 
   if (habits.length === 0) {
@@ -184,12 +194,14 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
           {perfect && showDone && (
             <button className="done-fold" onClick={() => setShowDone(false)}>Sembunyikan yang selesai</button>
           )}
-          {groups(groupBy, day.items.filter((i) => !collapse || !foldable(i.habit)), cats).map((g) => (
+          {list.filter((g) => g.items.length).map((g) => {
+            const routineOf = g.key === 'back' ? todo(g.items) : full.get(g.key) ?? [];
+            return (
             <div className="group" key={g.key} style={g.cat ? { ['--cat' as string]: g.cat.color } : undefined}>
               <h3 className={`group-title${g.cat ? ' by-cat' : ''}`}>
                 {g.cat && <CatTile cat={g.cat} size={24} />} {g.label}
-                {isToday && todo(g.items).length >= 2 && (
-                  <button className="link-btn" onClick={() => setRoutine({ title: g.key === 'anytime' ? 'Rutinitas' : `Rutinitas ${g.label.toLowerCase()}`, habits: todo(g.items) })} aria-label={`Mulai rutinitas ${g.label.toLowerCase()}`}>
+                {isToday && routineOf.length >= 2 && (
+                  <button className="link-btn" onClick={() => setRoutine({ title: g.key === 'back' ? g.label : g.key === 'anytime' ? 'Rutinitas' : `Rutinitas ${g.label.toLowerCase()}`, habits: routineOf })} aria-label={g.key === 'back' ? 'Mulai yang terlewat' : `Mulai rutinitas ${g.label.toLowerCase()}`}>
                     <Icon name="play" size={14} /> Mulai
                   </button>
                 )}
@@ -204,16 +216,19 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
                   );
                 })()}
               </h3>
+              {g.key === 'back' && <p className="muted small back-note">Jadwal terakhir terlewat. Kerjakan hari ini supaya tidak terlewat dua kali.</p>}
               <ul className="habit-list">
                 {g.items.map((i) => (
-                  <HabitRow key={i.habit.id} habit={i.habit} value={i.value} done={i.done} skipped={i.skipped} date={selected} locked={future} onEdit={onEdit} />
+                  <HabitRow key={i.habit.id} habit={i.habit} value={i.value} done={i.done} mini={i.mini} skipped={i.skipped} nudge={g.key === 'back'} date={selected} locked={future} onEdit={onEdit} />
                 ))}
               </ul>
             </div>
-          ))}
+            );
+          })}
           </>}
         </div>
         <aside className="today-side">
+          {quotes && <QuoteCard />}
           <div className="card">
             <h2 className="card-title">Catatan minggu ini</h2>
             <InsightList />
@@ -239,7 +254,7 @@ type DayItem = ReturnType<typeof dayItems>['items'][number];
 const todo = (items: DayItem[]) => items.filter((i) => !i.done && !i.skipped && i.habit.kind !== 'avoid').map((i) => i.habit);
 
 /** Kelompokkan baris Hari Ini menurut waktu (pagi/siang/malam) atau kategori. */
-function groups(by: GroupBy, items: DayItem[], cats: Category[]) {
+function groups(by: GroupBy, items: DayItem[], cats: Category[]): { key: string; label: string; cat: Category | null; items: DayItem[] }[] {
   if (by === 'category') {
     const map = new Map<string, { key: string; label: string; cat: Category | null; order: number; items: DayItem[] }>();
     for (const i of items) {

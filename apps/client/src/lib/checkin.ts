@@ -1,15 +1,38 @@
-import { type Habit, dayItems, isAvoid, isScheduled, periodProgressUntil, SKIP_VALUE, addDays, today } from '@habit/core';
+import { type Habit, dayItems, identityOf, isAvoid, isScheduled, periodProgressUntil, SKIP_VALUE, addDays, today } from '@habit/core';
 import { indexOf } from './data';
-import { shortDate } from './format';
+import { fmtNum, identityLabel, shortDate } from './format';
 import { celebrate, haptic } from './platform';
 import { actions, getState } from './store';
 import { toast } from './toast';
 
 /** Ubah nilai lalu tampilkan toast dengan tombol Urungkan. */
-export function commit(habit: Habit, date: string, next: number, title: string, icon = 'check') {
+export function commit(habit: Habit, date: string, next: number, title: string, icon = 'check', mini?: boolean) {
   const prev = actions.valueOf(habit.id, date);
-  actions.setValue(habit.id, date, next);
-  toast({ title, icon, ttl: 5000, action: { label: 'Urungkan', run: () => actions.setValue(habit.id, date, prev) } });
+  const prevMini = actions.isMini(habit.id, date);
+  const before = habit.identity ? votesFor(habit) : 0;
+  actions.setValue(habit.id, date, next, mini);
+  const after = habit.identity ? votesFor(habit) : 0;
+  toast({
+    title, icon, ttl: 5000,
+    ...(after > before && { body: `Suara ke-${fmtNum(after)} untuk "${identityLabel(habit)}"` }),
+    action: { label: 'Urungkan', run: () => actions.setValue(habit.id, date, prev, prevMini) },
+  });
+}
+
+/** Jumlah suara untuk identitas kebiasaan ini, dari semua kebiasaan yang beridentitas sama. */
+function votesFor(h: Habit) {
+  const s = getState();
+  return identityOf(h, Object.values(s.habits).filter((x) => !x.deleted), indexOf(s.checkins), today())?.total ?? 0;
+}
+
+/** Punya versi kecil yang bisa dipakai: bukan kebiasaan yang dihindari dan bukan total mingguan. */
+export const hasMini = (h: Habit) => !!h.mini && !isAvoid(h) && h.frequency.kind !== 'weeklyTotal';
+
+/** Selesaikan hari itu lewat versi kecil. */
+export function commitMini(h: Habit, date: string) {
+  commit(h, date, Math.max(0, actions.valueOf(h.id, date)), `${h.name}: versi kecil selesai`, 'check', true);
+  haptic('success');
+  celebrate(h.id, date);
 }
 
 /** Jumlah yang sudah tercapai pada `date`: untuk target mingguan, total minggu itu. */
@@ -31,12 +54,13 @@ export const canFill = (h: Habit, date: string) => date >= h.startDate && date <
 export function quickSet(habit: Habit, date: string) {
   if (!canFill(habit, date)) return;
   const v = actions.valueOf(habit.id, date);
+  const mini = actions.isMini(habit.id, date);
   const when = date === today() ? 'hari ini' : shortDate(date);
   if (isAvoid(habit)) commit(habit, date, v > 0 ? 0 : 1, v > 0 ? `${habit.name}: bersih, ${when}` : `${habit.name}: kejadian dicatat, ${when}`, v > 0 ? 'undo' : 'alert');
-  else if (v >= habit.target || v === SKIP_VALUE) commit(habit, date, 0, `${habit.name} dikosongkan, ${when}`, 'undo');
+  else if (v >= habit.target || v === SKIP_VALUE || mini) commit(habit, date, 0, `${habit.name} dikosongkan, ${when}`, 'undo');
   else commit(habit, date, habit.target, `${habit.name} selesai, ${when}`);
   haptic();
-  if (!isAvoid(habit) && v < habit.target && v !== SKIP_VALUE) celebrate(habit.id, date);
+  if (!isAvoid(habit) && v < habit.target && v !== SKIP_VALUE && !mini) celebrate(habit.id, date);
 }
 
 /* ---------- Libur ---------- */

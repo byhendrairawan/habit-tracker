@@ -72,12 +72,18 @@ export function countsOn(h: Habit, idx: CheckInIndex, date: DateKey): boolean {
   return isScheduled(h, date) && !isSkippedOn(idx, h.id, date);
 }
 
-/** Selesai pada hari itu (per hari). Untuk weeklyTotal: ada aktivitas hari itu. Untuk avoid: tidak ada kejadian. */
+/** Hari itu diselesaikan lewat versi kecil (belum memenuhi target penuh). Tidak berlaku untuk avoid dan weeklyTotal. */
+export function isMiniOn(h: Habit, idx: CheckInIndex, date: DateKey): boolean {
+  const c = idx.get(h.id)?.get(date);
+  return !!c?.mini && c.value >= 0 && c.value < h.target && !isAvoid(h) && h.frequency.kind !== 'weeklyTotal';
+}
+
+/** Selesai pada hari itu (per hari); versi kecil ikut dihitung. Untuk weeklyTotal: ada aktivitas hari itu. Untuk avoid: tidak ada kejadian. */
 export function isDoneOn(h: Habit, idx: CheckInIndex, date: DateKey): boolean {
   const v = valueOn(idx, h.id, date);
   if (isAvoid(h)) return v === 0 && !isSkippedOn(idx, h.id, date);
   if (h.frequency.kind === 'weeklyTotal') return v > 0;
-  return v >= h.target;
+  return v >= h.target || isMiniOn(h, idx, date);
 }
 
 /** Progres periode sampai tanggal ini (inklusif): jumlah hari selesai, atau jumlah nilai untuk weeklyTotal. */

@@ -1,4 +1,4 @@
-import { type CheckIn, type CheckInIndex, type DotState, type Habit, addDays, challengeOf, completionRate, dayDots, habitStreak, isAvoid, series, volumeStats, weekday } from '@habit/core';
+import { type CheckIn, type CheckInIndex, type DotState, type Habit, addDays, challengeOf, completionRate, dayDots, habitStreak, identityOf, isAvoid, series, volumeStats, weekday } from '@habit/core';
 import { memo, useMemo, useRef, useState } from 'react';
 import { SearchField } from '../components/Journal';
 import { ValueDialog } from '../components/ValueDialog';
@@ -9,7 +9,7 @@ import { Glyph, HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { soloIndex } from '../lib/data';
-import { DAY_SHORT, TIME_LABEL, cueLabel, fmtNum, fullDate, habitScheduleLabel, longDate, pct, shortDate } from '../lib/format';
+import { DAY_SHORT, TIME_LABEL, cueLabel, fmtNum, fullDate, habitScheduleLabel, identityLabel, longDate, pct, shortDate } from '../lib/format';
 import { MOODS } from '../components/NoteDialog';
 import { useData, useToday } from '../lib/hooks';
 import { haptic } from '../lib/platform';
@@ -213,8 +213,9 @@ function WeekDots({ habit, idx, today }: { habit: Habit; idx: CheckInIndex; toda
 }
 
 function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => void; onEdit: () => void }) {
-  const { idx } = useData();
+  const { habits, idx } = useData();
   const t = useToday();
+  const who = useMemo(() => identityOf(habit, habits, idx, t), [habit, habits, idx, t]);
   const checkins = useStore((s) => s.checkins);
   const d = useMemo(() => ({
     st: habitStreak(habit, idx, t),
@@ -245,6 +246,8 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
         <div>
           <p className="muted small">{habitScheduleLabel(habit)}{avoid || habit.frequency.kind === 'weeklyTotal' ? '' : ` · target ${fmtNum(habit.target)} ${habit.unit}`}{habit.category ? ` · ${habit.category}` : ''} · mulai {fullDate(habit.startDate)}</p>
           {habit.cue && <p className="muted small">{cueLabel(habit)}</p>}
+          {habit.mini && <p className="muted small">Versi kecil: {habit.mini}</p>}
+          {who && <p className="muted small">{identityLabel(habit)}: {fmtNum(who.total)} suara, {fmtNum(who.week)} sejak Senin</p>}
         </div>
       </div>
       {d.ch && (

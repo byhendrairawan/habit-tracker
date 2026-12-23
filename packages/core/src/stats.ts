@@ -1,5 +1,5 @@
 import { addDays, diffDays, rangeKeys, today, weekStart, weekday } from './dates';
-import { type CheckInIndex, countsOn, isAvoid, isDoneOn, isDueOn, isSkippedOn, perHabit, periodOf, periodProgressUntil, periodQuota, valueOn } from './schedule';
+import { type CheckInIndex, countsOn, isAvoid, isDoneOn, isDueOn, isMiniOn, isSkippedOn, perHabit, periodOf, periodProgressUntil, periodQuota, valueOn } from './schedule';
 import type { DateKey, Habit } from './types';
 
 const MAX_LOOKBACK_DAYS = 3650;
@@ -102,7 +102,7 @@ export function dayItems(habits: Habit[], idx: CheckInIndex, date: DateKey, toda
     .sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt - b.createdAt)
     .map((h) => {
       const skipped = isSkippedOn(idx, h.id, date);
-      return { habit: h, value: skipped ? 0 : (idx.get(h.id)?.get(date)?.value ?? 0), done: isDoneOn(h, idx, date), skipped };
+      return { habit: h, value: skipped ? 0 : (idx.get(h.id)?.get(date)?.value ?? 0), done: isDoneOn(h, idx, date), mini: isMiniOn(h, idx, date), skipped };
     });
   const counted = items.filter((i) => !i.skipped && !(isAvoid(i.habit) && date >= todayKey));
   return { items, done: counted.filter((i) => i.done).length, total: counted.length };

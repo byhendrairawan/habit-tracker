@@ -103,6 +103,14 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Ide dari Atomic Habits (v1.10)
+
+- **Kembali hari ini:** kebiasaan yang baru bolong satu kali naik ke kelompok sendiri di Hari Ini, supaya tidak bolong dua kali berturut-turut.
+- **Versi kecil** (`Habit.mini`, maks. 60 karakter): langkah sekitar dua menit untuk hari sibuk. Disimpan sebagai `CheckIn.mini` dan dihitung selesai.
+- **Identitas** (`Habit.identity`, maks. 60 karakter): setiap kali selesai dihitung satu suara (`packages/core/src/atomic.ts`), tampil di Progres.
+- **Kutipan** (`apps/client/src/lib/quotes.ts`): lima kutipan pendek James Clear dengan sumber dan teks aslinya, sisanya gagasan dengan kata-kata sendiri dan tidak ditandai sebagai kutipan. Bisa dimatikan di Pengaturan. Bukunya berhak cipta, jadi jangan menambah kutipan panjang atau yang belum dicek sumbernya.
+- Server perlu di-deploy sebelum aplikasi: server lama membuang field baru.
+
 ### Rutinitas, pemicu, jeda, dan kekuatan (v1.9)
 
 - **Rutinitas:** tombol "Mulai" di kelompok waktu menuntun kebiasaan yang tersisa satu per satu.

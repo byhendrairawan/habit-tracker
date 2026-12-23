@@ -1,6 +1,6 @@
 import type { Habit } from '@habit/core';
 import { useRef, useState } from 'react';
-import { progressOn, valueAfter } from '../lib/checkin';
+import { hasMini, progressOn, valueAfter } from '../lib/checkin';
 import { cueLabel, fmtNum, habitScheduleLabel, progressLabel } from '../lib/format';
 import { useToday } from '../lib/hooks';
 import { celebrate, haptic } from '../lib/platform';
@@ -26,15 +26,15 @@ export function Routine({ title, habits, onClose }: { title: string; habits: Hab
   const ref = useRef<HTMLDivElement>(null);
   useFocusTrap(ref, onClose);
   useStore((s) => s.checkins); // gambar ulang saat nilainya berubah
-  const isDone = (h: Habit) => progressOn(h, date) >= h.target;
+  const isDone = (h: Habit) => progressOn(h, date) >= h.target || actions.isMini(h.id, date);
   const done = queue.filter(isDone).length;
   const h = queue[i];
 
   const next = () => setI((n) => n + 1);
   /** Catat nilai; pindah ke berikutnya begitu targetnya tercapai. */
-  const put = (habit: Habit, value: number) => {
+  const put = (habit: Habit, value: number, mini?: boolean) => {
     const was = isDone(habit);
-    actions.setValue(habit.id, date, value);
+    actions.setValue(habit.id, date, value, mini);
     if (was || !isDone(habit)) return haptic();
     haptic('success');
     celebrate(habit.id, date);
@@ -83,7 +83,7 @@ export function Routine({ title, habits, onClose }: { title: string; habits: Hab
   );
 }
 
-function Step({ habit: h, date, done, put, onTimer, onAsk }: { habit: Habit; date: string; done: boolean; put: (h: Habit, v: number) => void; onTimer: () => void; onAsk: () => void }) {
+function Step({ habit: h, date, done, put, onTimer, onAsk }: { habit: Habit; date: string; done: boolean; put: (h: Habit, v: number, mini?: boolean) => void; onTimer: () => void; onAsk: () => void }) {
   const have = progressOn(h, date);
   const multi = h.target > 1;
   const step = stepFor(h);
@@ -92,11 +92,11 @@ function Step({ habit: h, date, done, put, onTimer, onAsk }: { habit: Habit; dat
   const first = useRef(focus);
   return (
     <div className="routine-step" aria-live="polite">
-      <ProgressRing value={have / h.target} size={132} stroke={6} color="var(--habit)" track="var(--ring-track)">
+      <ProgressRing value={done ? 1 : have / h.target} size={132} stroke={6} color="var(--habit)" track="var(--ring-track)">
         <HabitTile icon={h.icon} color={h.color} size="lg" />
       </ProgressRing>
       <h2>{h.name}</h2>
-      <p className="muted">{[cueLabel(h), done ? 'Selesai' : multi ? progressLabel(h, have) : cueLabel(h) ? '' : habitScheduleLabel(h)].filter(Boolean).join(' · ')}</p>
+      <p className="muted">{[cueLabel(h), done ? (have < h.target ? 'Versi kecil selesai' : 'Selesai') : multi ? progressLabel(h, have) : cueLabel(h) ? '' : habitScheduleLabel(h)].filter(Boolean).join(' · ')}</p>
       <div className="routine-acts">
         {done ? (
           <button className="btn big" ref={first.current} onClick={() => put(h, 0)}><Icon name="undo" size={18} /> Batalkan</button>
@@ -107,6 +107,9 @@ function Step({ habit: h, date, done, put, onTimer, onAsk }: { habit: Habit; dat
           </>
         )}
       </div>
+      {hasMini(h) && !done && (
+        <button className="chip" onClick={() => put(h, Math.max(0, actions.valueOf(h.id, date)), true)}><span className="muted">Versi kecil:</span> {h.mini}</button>
+      )}
       {multi && !done && (
         <div className="chips-row">
           {!isTimed(h) && have + step < h.target && <button className="chip" onClick={() => put(h, valueAfter(h, date, step))}>+{fmtNum(step)} {h.unit}</button>}

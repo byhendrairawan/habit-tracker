@@ -81,6 +81,11 @@ export const cueLabel = (h: Pick<Habit, 'cue'>) => (h.cue ? `Setelah ${h.cue}` :
 /** Yang ditulis pengguna, tanpa kata "setelah" di depan karena sudah ada di labelnya. */
 export const cleanCue = (s: string) => s.trim().replace(/^setelah\s+/i, '').trim();
 
+/** Identitas sebagai kalimat: "Saya orang yang rajin membaca". */
+export const identityLabel = (h: Pick<Habit, 'identity'>) => (h.identity ? `Saya ${h.identity}` : '');
+/** Yang ditulis pengguna, tanpa "Saya" di depan karena sudah ada di labelnya. */
+export const cleanIdentity = (s: string) => s.trim().replace(/^(saya|aku)\s+/i, '').trim();
+
 /** Satu baris di bawah angka hari ini. Daftarnya sudah ada di layar, jadi cukup sebut yang berikutnya. */
 export function nextLine(next: Pick<Habit, 'name' | 'reminder'> | undefined, total: number) {
   if (total === 0) return 'Tidak ada kebiasaan terjadwal.';

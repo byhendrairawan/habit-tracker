@@ -51,10 +51,23 @@ describe('kategori & preferensi tersinkron', () => {
     // klien lama (tanpa field baru) tetap diterima
     expect((await sync(t, { cursor: 0, habits: [], checkins: [] })).statusCode).toBe(200);
   });
+  it('versi kecil (v1.10) tersimpan, bisa dibatalkan, dan tidak hilang saat dua perangkat bentrok', async () => {
+    const t = await register();
+    const pull = async () => (await sync(t, { cursor: 0 })).json().checkins[0];
+    await sync(t, { cursor: 0, habits: [habit()], checkins: [ci({ value: 0, mini: true })] });
+    expect(await pull()).toMatchObject({ value: 0, mini: true, deleted: false });
+    // Perangkat lain menambah hitungan dari nilai lama tanpa tahu versi kecilnya.
+    await sync(t, { cursor: 0, checkins: [{ ...ci({ value: 2, updatedAt: 900 }), base: 0 }] });
+    expect(await pull()).toMatchObject({ value: 2, mini: true });
+    await sync(t, { cursor: 0, checkins: [ci({ value: 0, updatedAt: 5000, deleted: true })] });
+    expect(await pull()).not.toHaveProperty('mini');
+  });
   it('pemicu dan jeda (v1.9) ikut tersimpan, dan hilang saat dilepas', async () => {
     const t = await register();
     await sync(t, { cursor: 0, habits: [habit({ cue: 'sarapan', pausedUntil: '2026-12-31' })] });
     expect((await sync(t, { cursor: 0 })).json().habits[0]).toMatchObject({ cue: 'sarapan', pausedUntil: '2026-12-31' });
+    await sync(t, { cursor: 0, habits: [habit({ mini: 'baca 1 halaman', identity: 'orang yang rajin membaca', updatedAt: 1500 })] });
+    expect((await sync(t, { cursor: 0 })).json().habits[0]).toMatchObject({ mini: 'baca 1 halaman', identity: 'orang yang rajin membaca' });
     await sync(t, { cursor: 0, habits: [habit({ cue: 'sarapan', updatedAt: 2000 })] });
     expect((await sync(t, { cursor: 0 })).json().habits[0]).not.toHaveProperty('pausedUntil');
   });
@@ -216,10 +229,10 @@ describe('migrasi', () => {
     await old.close();
     // turunkan versi skema seolah dibuat v1.4 (2 migrasi) lalu buang tabel baru
     const raw = new DatabaseSync(path);
-    raw.exec('DROP TABLE items; DROP TABLE sessions; DROP TABLE pair_codes; DROP TABLE snapshots; DROP TABLE recovery_codes; ALTER TABLE users DROP COLUMN tokens_valid_after; UPDATE schema_version SET v = 2;');
+    raw.exec('DROP TABLE items; DROP TABLE sessions; DROP TABLE pair_codes; DROP TABLE snapshots; DROP TABLE recovery_codes; ALTER TABLE users DROP COLUMN tokens_valid_after; ALTER TABLE checkins DROP COLUMN mini; UPDATE schema_version SET v = 2;');
     raw.close();
     const db = await openDb(path);
-    expect(((await db.get('SELECT v FROM schema_version')) as { v: number }).v).toBe(3);
+    expect(((await db.get('SELECT v FROM schema_version')) as { v: number }).v).toBe(4);
     expect(((await db.get('SELECT email FROM users')) as { email: string }).email).toBe('u@x.id');
     await db.close();
   });

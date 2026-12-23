@@ -53,6 +53,8 @@ const pickHabit = (h: Habit): Habit => ({
   ...(h.goalDays !== undefined && { goalDays: h.goalDays }),
   ...(h.health !== undefined && { health: h.health }),
   ...(h.cue !== undefined && { cue: h.cue }),
+  ...(h.mini !== undefined && { mini: h.mini }),
+  ...(h.identity !== undefined && { identity: h.identity }),
   ...(h.pausedUntil !== undefined && { pausedUntil: h.pausedUntil }),
 });
 const pickCategory = (c: Category): Category => ({
@@ -60,11 +62,12 @@ const pickCategory = (c: Category): Category => ({
 });
 const pickPrefs = (p: PrefsDoc): PrefsDoc => ({ id: 'prefs', data: p.data, updatedAt: p.updatedAt, deleted: p.deleted });
 
-type CRow = { id: string; habit_id: string; date: string; value: number; updated_at: number; deleted: number; note: string | null; mood: number | null };
+type CRow = { id: string; habit_id: string; date: string; value: number; updated_at: number; deleted: number; note: string | null; mood: number | null; mini: number | null };
 const rowToCheckIn = (r: CRow): CheckIn => ({
   id: r.id, habitId: r.habit_id, date: r.date, value: r.value, updatedAt: r.updated_at, deleted: r.deleted === 1,
   ...(r.note != null && { note: r.note }),
   ...(r.mood != null && { mood: r.mood }),
+  ...(r.mini === 1 && { mini: true }),
 });
 
 /** Semua record dengan seq > cursor ditambah id yang ditolak (agar klien menerima versi server). */
@@ -75,7 +78,7 @@ async function readSince(db: DB, userId: string, cursor: number, rejected: { hab
     userId, cursor, JSON.stringify(rejected.habits),
   );
   const cRows = await db.all<CRow>(
-    `SELECT id, habit_id, date, value, updated_at, deleted, note, mood FROM checkins
+    `SELECT id, habit_id, date, value, updated_at, deleted, note, mood, mini FROM checkins
      WHERE user_id = ? AND (seq > ? OR id IN (${list})) ORDER BY seq`,
     userId, cursor, JSON.stringify(rejected.checkins),
   );
@@ -187,7 +190,7 @@ export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date
 
     // Check-in: LWW, kecuali hitungan dengan `base` yang digabung (selisih lokal ditambahkan ke nilai server).
     const curC = new Map(
-      (await fetchByIds<CRow>(db, 'SELECT id, habit_id, date, value, updated_at, deleted, note, mood FROM checkins', 'id', userId, req.checkins.map((c) => c.id)))
+      (await fetchByIds<CRow>(db, 'SELECT id, habit_id, date, value, updated_at, deleted, note, mood, mini FROM checkins', 'id', userId, req.checkins.map((c) => c.id)))
         .map((r) => [r.id, { ...r, value: Number(r.value), updated_at: Number(r.updated_at), deleted: Number(r.deleted) }]),
     );
     const outC = new Map<string, CheckIn>();
@@ -200,9 +203,10 @@ export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date
         const mine = c.updatedAt > cur.updated_at;
         const note = mine ? c.note : cur.note ?? undefined;
         const mood = mine ? c.mood : cur.mood ?? undefined;
+        const mini = !!c.mini || cur.mini === 1; // dua perangkat bersamaan: versi kecil di salah satunya tetap dihitung
         c = {
           id: c.id, habitId: c.habitId, date: c.date, value, updatedAt: Math.max(cur.updated_at, c.updatedAt) + 1,
-          deleted: value === 0 && !note && !mood, ...(note && { note }), ...(mood && { mood }),
+          deleted: value === 0 && !note && !mood && !mini, ...(note && { note }), ...(mood && { mood }), ...(mini && { mini }),
         };
       } else if (cur && c.updatedAt <= cur.updated_at) {
         rejected.checkins.push(c.id);
@@ -210,7 +214,7 @@ export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date
       }
       curC.set(c.id, {
         id: c.id, habit_id: c.habitId, date: c.date, value: c.value, updated_at: c.updatedAt, deleted: c.deleted ? 1 : 0,
-        note: c.note ?? null, mood: c.mood ?? null,
+        note: c.note ?? null, mood: c.mood ?? null, mini: c.mini ? 1 : null,
       });
       outC.delete(c.id);
       outC.set(c.id, c);
@@ -245,8 +249,8 @@ export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date
     let seq = await reserveSeq(db, outH.size + outC.size + outI.size);
     await upsertMany(db, 'habits', ['user_id', 'id', 'data', 'updated_at', 'deleted', 'seq'], ['user_id', 'id'],
       [...outH.values()].map((h) => [userId, h.id, JSON.stringify(h), h.updatedAt, h.deleted ? 1 : 0, seq++]));
-    await upsertMany(db, 'checkins', ['user_id', 'id', 'habit_id', 'date', 'value', 'updated_at', 'deleted', 'seq', 'note', 'mood'], ['user_id', 'id'],
-      [...outC.values()].map((c) => [userId, c.id, c.habitId, c.date, c.value, c.updatedAt, c.deleted ? 1 : 0, seq++, c.note ?? null, c.mood ?? null]));
+    await upsertMany(db, 'checkins', ['user_id', 'id', 'habit_id', 'date', 'value', 'updated_at', 'deleted', 'seq', 'note', 'mood', 'mini'], ['user_id', 'id'],
+      [...outC.values()].map((c) => [userId, c.id, c.habitId, c.date, c.value, c.updatedAt, c.deleted ? 1 : 0, seq++, c.note ?? null, c.mood ?? null, c.mini ? 1 : null]));
     await upsertMany(db, 'items', ['user_id', 'kind', 'id', 'data', 'updated_at', 'deleted', 'seq'], ['user_id', 'kind', 'id'],
       [...outI.values()].map(([kind, r]) => [userId, kind, r.id, JSON.stringify(r), r.updatedAt, r.deleted ? 1 : 0, seq++]));
 

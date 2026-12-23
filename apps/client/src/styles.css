@@ -1243,7 +1243,7 @@ main:focus-visible { outline: none; }
 
 /* Pemicu */
 .prefix-input { display: flex; align-items: center; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); }
-.prefix-input b { padding-left: 14px; font-weight: 500; color: var(--muted); font-size: var(--fs-4); }
+.prefix-input b { flex-shrink: 0; white-space: nowrap; padding-left: 14px; font-weight: 500; color: var(--muted); font-size: var(--fs-4); }
 .prefix-input input:not([type='checkbox']):not([type='file']) { border: 0; background: none; padding-left: 6px; outline: none; }
 .prefix-input:focus-within { border-color: var(--primary); outline: 1px solid var(--primary); }
 
@@ -1257,3 +1257,19 @@ main:focus-visible { outline: none; }
 
 /* Kebun selebar layar: pemandangannya ikut tinggi agar matahari tidak terpotong. */
 @media (min-width: 760px) { .garden.big .garden-scene { padding-top: 140px; } .garden.big .sky-art { height: 100%; } }
+
+/* Baru terlewat sekali, versi kecil, dan kutipan */
+.back-note { margin: -2px 4px 8px; }
+.habit-list > .mini-line { padding: 0 12px 10px 64px; }
+.habit-list > .mini-line::before { content: none; }
+.quote-head { display: flex; align-items: center; margin-bottom: 4px; justify-content: space-between; gap: 12px; }
+.quote figure { margin: 0; }
+.quote blockquote { margin: 0; font-weight: 500; }
+.quote blockquote, .quote p { line-height: 1.5; }
+.quote figcaption, .quote .muted { margin-top: 8px; }
+.quote cite { font-style: normal; }
+.quote-head .card-title, .quote-head .link { margin: 0; align-self: center; }
+.more > label.field + fieldset.field { margin-top: 14px; }
+.routine-step > p { max-width: 100%; overflow-wrap: anywhere; }
+.routine-step > .chip { max-width: 100%; }
+.routine-step > .chip .muted { flex-shrink: 0; white-space: nowrap; }
