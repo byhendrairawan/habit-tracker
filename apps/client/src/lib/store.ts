@@ -1,10 +1,13 @@
 import { type BackupData, type Category, type CheckIn, DEFAULT_CATEGORIES, type Habit, type PrefsDoc, SKIP_VALUE, catKey, checkInId, isAvoid, mergeInto, planRestore, shouldReplace, today } from '@habit/core';
 import { useSyncExternalStore } from 'react';
+import { type Packed, packCheckIns, unpackCheckIns } from './persist';
+import { toast } from './toast';
 
 export type Theme = 'system' | 'light' | 'dark';
 export type Accent = 'evergreen' | 'terracotta' | 'ocean' | 'lavender' | 'mono';
 export type SyncStatus = 'idle' | 'syncing' | 'ok' | 'error' | 'offline';
 export type GroupBy = 'time' | 'category';
+export type TodayView = 'day' | 'week';
 /** 'klasik' adalah nilai bawaan sebelum v1.6 dan kini tampil sama dengan 'modern'. */
 export type FontStyle = 'klasik' | 'modern' | 'serif' | 'mudah';
 export type TextSize = 's' | 'm' | 'l';
@@ -46,6 +49,8 @@ export interface Settings {
   amoled: boolean;
   /** Susunan layar Hari Ini. */
   groupBy: GroupBy;
+  /** Hari Ini sebagai daftar satu hari atau tabel seminggu (khusus perangkat ini). */
+  todayView: TodayView;
   /** Gaya huruf: Klasik (serif judul), Modern (sans), Mudah dibaca (Atkinson). */
   fontStyle: FontStyle;
   textSize: TextSize;
@@ -54,10 +59,12 @@ export interface Settings {
   lock: LockSettings | null;
   /** Sambutan pertama sudah dilewati. */
   onboarded: boolean;
+  /** Masa libur 'YYYY-MM-DD/YYYY-MM-DD' ('' = tidak ada): semua kebiasaan di rentang itu ditandai dilewati. */
+  holiday: string;
 }
 
 /** Setelan yang ikut tersinkron antar perangkat; sisanya khusus perangkat ini. */
-export const SYNCED_PREFS = ['name', 'theme', 'accent', 'groupBy', 'fontStyle', 'textSize', 'dailySummary', 'summaryTime', 'milestones', 'sound'] as const;
+export const SYNCED_PREFS = ['name', 'theme', 'accent', 'groupBy', 'fontStyle', 'textSize', 'dailySummary', 'summaryTime', 'milestones', 'sound', 'holiday'] as const;
 type SyncedKey = (typeof SYNCED_PREFS)[number];
 
 export interface State {
@@ -103,7 +110,7 @@ function initial(): State {
     auth: null,
     settings: {
       name: '', theme: 'system', reminders: false, server: DEFAULT_SERVER, dailySummary: false, summaryTime: '20:00', milestones: true, updateCheck: true,
-      sound: false, accent: 'evergreen', amoled: false, groupBy: 'time', fontStyle: 'modern', textSize: 'm', backup: 'daily', lock: null, onboarded: false,
+      sound: false, accent: 'evergreen', amoled: false, groupBy: 'time', todayView: 'day', fontStyle: 'modern', textSize: 'm', backup: 'daily', lock: null, onboarded: false, holiday: '',
     },
     sync: { status: 'idle', lastSyncAt: null, error: null },
     selectedDate: today(),
@@ -112,10 +119,12 @@ function initial(): State {
 
 function load(): State {
   const s = initial();
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(KEY);
+    raw = localStorage.getItem(KEY);
     if (raw) {
-      const saved = JSON.parse(raw) as Partial<State>;
+      const { ck, ...saved } = JSON.parse(raw) as Partial<State> & { ck?: Packed };
+      if (ck) saved.checkins = { ...unpackCheckIns(ck), ...saved.checkins };
       // Pengguna lama (sudah punya kebiasaan) tidak perlu melihat sambutan pertama.
       const onboarded = saved.settings?.onboarded ?? Object.keys(saved.habits ?? {}).length > 0;
       return {
@@ -126,18 +135,28 @@ function load(): State {
       };
     }
   } catch {
-    /* data rusak: mulai baru, jangan crash */
+    // Data rusak: mulai baru agar aplikasi tetap terbuka, tetapi simpan salinan mentahnya
+    // supaya tidak tertimpa dan masih bisa diselamatkan.
+    if (raw) {
+      try {
+        localStorage.setItem(`${KEY}:rusak`, raw);
+      } catch {
+        /* tidak ada ruang untuk salinan */
+      }
+      toast({ title: 'Data di perangkat ini tidak terbaca', body: 'Pulihkan lewat Pengaturan, bagian Cadangan, atau masuk ke akunmu.', icon: 'alert', tone: 'red', ttl: 0 });
+    }
   }
   return s;
 }
 
 let state: State = load();
+let saveFailed = false;
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
 function persist() {
   if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(flush, 150);
+  saveTimer = setTimeout(flush, 300);
 }
 
 /** Tulis perubahan yang tertunda ke localStorage (tidak menimpa bila tidak ada perubahan). */
@@ -147,10 +166,15 @@ export function flush() {
   saveTimer = null;
   const out: Partial<State> = {};
   for (const k of PERSISTED) (out as Record<string, unknown>)[k] = state[k];
+  const { packed, rest } = packCheckIns(state.checkins);
+  out.checkins = rest;
   try {
-    localStorage.setItem(KEY, JSON.stringify(out));
+    localStorage.setItem(KEY, `${JSON.stringify(out).slice(0, -1)},"ck":${packed}}`);
+    saveFailed = false;
   } catch {
-    /* kuota penuh: abaikan, data tetap di memori */
+    // Kuota penuh atau penyimpanan diblokir: data hanya ada di memori, jadi pengguna harus tahu.
+    if (!saveFailed) toast({ title: 'Perubahan belum tersimpan', body: 'Penyimpanan perangkat penuh. Unduh cadangan di Pengaturan sebelum menutup aplikasi.', icon: 'alert', tone: 'red', ttl: 0 });
+    saveFailed = true;
   }
 }
 
@@ -170,9 +194,32 @@ if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
     if (e.key !== KEY || !e.newValue) return;
     const fresh = load();
-    state = { ...fresh, sync: state.sync, selectedDate: state.selectedDate };
+    const mine = state;
+    state = { ...fresh, sync: mine.sync, selectedDate: mine.selectedDate };
+    // Ada perubahan di tab ini yang belum sempat ditulis: gabungkan, jangan dibuang.
+    if (saveTimer) state = { ...state, ...mergeLocal(fresh, mine) };
     for (const l of listeners) l();
   });
+}
+
+/** Perubahan lokal yang belum terkirim ditimpakan ke `fresh` (yang lebih baru menang). */
+function mergeLocal(fresh: State, mine: State): Partial<State> {
+  const pick = <T extends { updatedAt: number }>(a: Record<string, T>, b: Record<string, T>) => {
+    const out = { ...a };
+    const ids: string[] = [];
+    for (const id in b) if (b[id] !== a[id] && (!a[id] || b[id]!.updatedAt > a[id]!.updatedAt)) { out[id] = b[id]!; ids.push(id); }
+    return { out, ids };
+  };
+  const h = pick(fresh.habits, mine.habits);
+  const c = pick(fresh.checkins, mine.checkins);
+  const k = pick(fresh.categories, mine.categories);
+  const join = (a: string[], b: string[]) => [...new Set([...a, ...b])];
+  return {
+    habits: h.out, checkins: c.out, categories: k.out,
+    dirtyHabits: join(fresh.dirtyHabits, h.ids), dirtyCheckins: join(fresh.dirtyCheckins, c.ids), dirtyCategories: join(fresh.dirtyCategories, k.ids),
+    bases: { ...mine.bases, ...fresh.bases },
+    ...(mine.prefsUpdatedAt > fresh.prefsUpdatedAt && { settings: mine.settings, prefsUpdatedAt: mine.prefsUpdatedAt, prefsDirty: mine.prefsDirty }),
+  };
 }
 
 export function subscribe(l: () => void) {
@@ -285,6 +332,26 @@ export const actions = {
   valueOf(habitId: string, date: string): number {
     const c = state.checkins[checkInId(habitId, date)];
     return c && !c.deleted ? c.value : 0;
+  },
+
+  /** Atur banyak nilai sekaligus (libur, isi massal) dalam satu perubahan state. */
+  setMany(list: { habitId: string; date: string; value: number }[]) {
+    if (!list.length) return;
+    setState((s) => {
+      const checkins = { ...s.checkins };
+      const dirty = new Set(s.dirtyCheckins);
+      let bases = s.bases;
+      for (const { habitId, date, value } of list) {
+        const id = checkInId(habitId, date);
+        const prev = checkins[id];
+        const keep = prev && !prev.deleted ? { ...(prev.note && { note: prev.note }), ...(prev.mood && { mood: prev.mood }) } : {};
+        bases = withBase({ ...s, bases }, id);
+        checkins[id] = { id, habitId, date, value, updatedAt: now(), deleted: value === 0 && !keep.note && !keep.mood, ...keep };
+        dirty.add(id);
+      }
+      return { checkins, dirtyCheckins: [...dirty], bases };
+    });
+    onChange?.();
   },
 
   /** Tandai/lepas "dilewati" untuk satu hari. */

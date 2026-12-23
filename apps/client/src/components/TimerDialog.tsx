@@ -1,6 +1,7 @@
 import type { Habit } from '@habit/core';
 import { useEffect, useRef, useState } from 'react';
 import { haptic, notifyNow } from '../lib/platform';
+import { toast } from '../lib/toast';
 import { HabitTile } from './Glyph';
 import { Icon } from './Icon';
 import { useFocusTrap } from './Modal';
@@ -105,7 +106,13 @@ export function TimerDialog({ habit, already, onClose, onSave }: { habit: Habit;
   const finished = useRef(false);
   const ref = useRef<HTMLDivElement>(null);
   const total = goalMin * 60;
-  useFocusTrap(ref, onClose);
+  /** Menutup di tengah jalan tidak membuang waktu yang sudah berjalan: tawarkan untuk dicatat. */
+  const leave = () => {
+    const min = Math.floor(Math.min(elapsed, total) / 60);
+    if (min >= 1) toast({ title: `Timer ${habit.name} dihentikan`, body: `${min} menit belum dicatat.`, icon: 'timer', ttl: 12_000, action: { label: 'Catat', run: () => onSave(min) } });
+    onClose();
+  };
+  useFocusTrap(ref, leave);
   useAmbient(sound && running);
   useWakeLock(running);
 
@@ -145,7 +152,7 @@ export function TimerDialog({ habit, already, onClose, onSave }: { habit: Habit;
         <button className={`icon-btn${sound ? ' on' : ''}`} onClick={() => setSound((s) => !s)} aria-pressed={sound} aria-label="Suara hujan lembut" title="Suara hujan lembut">
           <Icon name={sound ? 'volume' : 'volumeOff'} size={20} />
         </button>
-        <button className="icon-btn" onClick={onClose} aria-label="Tutup mode fokus"><Icon name="close" size={20} /></button>
+        <button className="icon-btn" onClick={leave} aria-label="Tutup mode fokus"><Icon name="close" size={20} /></button>
       </header>
       <div className="focus-center">
         <div className="breath" aria-hidden="true"><i /><i /></div>

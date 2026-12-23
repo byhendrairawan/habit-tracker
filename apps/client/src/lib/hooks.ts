@@ -1,5 +1,6 @@
-import { type Habit, indexCheckIns } from '@habit/core';
+import type { Habit } from '@habit/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { indexOf } from './data';
 import { useStore } from './store';
 
 /** Habit yang belum dihapus + index check-in, dimemo per referensi state. */
@@ -10,8 +11,9 @@ export function useData() {
     () => Object.values(habitsMap).filter((h) => !h.deleted).sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt - b.createdAt),
     [habitsMap],
   );
-  const idx = useMemo(() => indexCheckIns(Object.values(checkinsMap)), [checkinsMap]);
-  return { habits, idx };
+  // Index dibagi semua komponen, jadi memanggil useData di banyak tempat tidak menambah biaya.
+  const idx = indexOf(checkinsMap);
+  return useMemo(() => ({ habits, idx }), [habits, idx]);
 }
 
 export function useMedia(query: string) {
@@ -31,8 +33,14 @@ export function useMedia(query: string) {
 export function useToday() {
   const [k, setK] = useState(() => todayKey());
   useEffect(() => {
-    const t = setInterval(() => setK(todayKey()), 60_000);
-    return () => clearInterval(t);
+    const check = () => setK(todayKey());
+    const t = setInterval(check, 60_000);
+    // Timer berhenti saat HP tidur: periksa lagi begitu aplikasi terlihat.
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', check);
+    };
   }, []);
   return k;
 }

@@ -1,10 +1,14 @@
-import { type DotState, type Habit, addDays, challengeOf, completionRate, dayDots, habitStreak, isAvoid, series, weekday } from '@habit/core';
-import { useMemo, useRef, useState } from 'react';
-import { ActivityCalendar } from '../components/Charts';
+import { type CheckIn, type CheckInIndex, type DotState, type Habit, addDays, challengeOf, completionRate, dayDots, habitStreak, isAvoid, series, volumeStats, weekday } from '@habit/core';
+import { memo, useMemo, useRef, useState } from 'react';
+import { SearchField } from '../components/Journal';
+import { ValueDialog } from '../components/ValueDialog';
+import { canFill, commit, quickSet } from '../lib/checkin';
+import { ActivityCalendar, VolumeBars } from '../components/Charts';
 import { Flame } from '../components/Flame';
 import { Glyph, HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
+import { soloIndex } from '../lib/data';
 import { DAY_SHORT, TIME_LABEL, fmtNum, fullDate, habitScheduleLabel, longDate, pct, shortDate } from '../lib/format';
 import { MOODS } from '../components/NoteDialog';
 import { useData, useToday } from '../lib/hooks';
@@ -25,8 +29,11 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
   const [managing, setManaging] = useState(false);
   const cats = useUsedCategories(habits);
   const activeCat = cats.some((c) => catKey(c.name) === catKey(cat)) ? cat : '';
-  const list = habits.filter((h) => h.archived === showArchived && (!activeCat || (!!h.category && catKey(h.category) === catKey(activeCat))));
+  const [q, setQ] = useState('');
+  const needle = q.trim().toLowerCase();
+  const list = habits.filter((h) => h.archived === showArchived && (!needle || h.name.toLowerCase().includes(needle)) && (!activeCat || (!!h.category && catKey(h.category) === catKey(activeCat))));
   const archivedCount = habits.filter((h) => h.archived).length;
+  const canSort = !showArchived && !activeCat && !needle;
   const listRef = useRef<HTMLUListElement>(null);
 
   const archive = (h: Habit) => {
@@ -36,6 +43,12 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
   const remove = (h: Habit) => {
     actions.deleteHabit(h.id);
     toast({ title: `${h.name} dihapus`, icon: 'undo', ttl: 8000, action: { label: 'Urungkan', run: () => actions.updateHabit(h.id, { deleted: false }) } });
+  };
+
+  const duplicate = (h: Habit) => {
+    const { id: _i, createdAt: _c, updatedAt: _u, deleted: _d, sortOrder: _s, archived: _a, ...input } = h;
+    const copy = actions.addHabit({ ...input, name: `${h.name.slice(0, 70)} (salinan)`, startDate: t });
+    onEdit(copy);
   };
 
   /** Seret pegangan: setiap kali penunjuk melewati kartu lain, urutan langsung ditukar. */
@@ -98,48 +111,34 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
           <button className="btn primary wide-only" onClick={onAdd}><Icon name="plus" size={18} /> Baru</button>
         </div>
       </header>
+      <div className="toolbar">
       <div className="segmented small" role="group" aria-label="Filter">
         <button className={!showArchived ? 'on' : ''} aria-pressed={!showArchived} onClick={() => setShowArchived(false)}>Aktif</button>
         <button className={showArchived ? 'on' : ''} aria-pressed={showArchived} onClick={() => setShowArchived(true)}>Arsip</button>
       </div>
+      {habits.length > 6 && <SearchField value={q} onChange={setQ} label="Cari kebiasaan" />}
+      </div>
       <CatFilter cats={cats} value={activeCat} onChange={setCat} />
-      {!showArchived && !activeCat && list.length > 1 && <p className="muted small hint-line">Seret <Icon name="grip" size={14} strokeWidth={3} /> untuk mengubah urutan.</p>}
+      {canSort && list.length > 1 && <p className="muted small hint-line">Seret <Icon name="grip" size={14} strokeWidth={3} /> untuk mengubah urutan.</p>}
       {list.length === 0 ? (
-        <p className="muted center pad">{showArchived ? 'Tidak ada kebiasaan diarsipkan.' : 'Belum ada kebiasaan. Tekan + untuk memulai.'}</p>
+        <p className="muted center pad">{needle ? 'Tidak ada kebiasaan dengan nama itu.' : showArchived ? 'Tidak ada kebiasaan diarsipkan.' : 'Belum ada kebiasaan. Tekan + untuk memulai.'}</p>
       ) : (
         <ul className="manage-list" ref={listRef}>
           {list.map((h, i) => {
-            const st = habitStreak(h, idx, t);
-            const rate = completionRate([h], idx, addDays(t, -29), t);
             return (
               <li key={h.id} data-id={h.id} className={`manage-row${dragId === h.id ? ' dragging' : ''}`} style={{ ['--habit' as string]: h.color }}>
-                {!showArchived && !activeCat && (
+                {canSort && (
                   <button className="drag-handle" aria-label={`Urutkan ${h.name} (panah atas/bawah)`} title="Seret untuk mengurutkan"
                     onPointerDown={(e) => startDrag(h, e)} onKeyDown={(e) => onHandleKey(h, i, e)}>
                     <Icon name="grip" size={18} strokeWidth={3} />
                   </button>
                 )}
-                <button className="habit-main" onClick={() => setDetail(h)} aria-label={`Detail ${h.name}`}>
-                  <HabitTile icon={h.icon} color={h.color} />
-                  <span className="habit-text">
-                    <span className="habit-name">{h.name}</span>
-                    <span className="habit-meta">
-                      <span>{habitScheduleLabel(h)}</span>
-                      <span>{TIME_LABEL[h.timeOfDay]}</span>
-                      {isAvoid(h) || h.frequency.kind === 'weeklyTotal' || h.target <= 1 ? null : <span>{fmtNum(h.target)} {h.unit}</span>}
-                      {h.category && <span>{h.category}</span>}
-                    </span>
-                    {!h.archived && <WeekDots habit={h} today={t} />}
-                  </span>
-                </button>
-                <span className="manage-stats" aria-label={`Streak ${st.current}, 30 hari ${pct(rate)}`}>
-                  <span><Flame n={st.current * (st.unit === 'days' ? 1 : st.unit === 'weeks' ? 7 : 30)} size={17} /> {st.current}</span>
-                  <span className="muted">{pct(rate)}</span>
-                </span>
+                <RowBody habit={h} today={t} days={idx.get(h.id)} onOpen={setDetail} />
                 <Menu
                   label={`Pilihan untuk ${h.name}`}
                   items={[
                     { label: 'Ubah', icon: <Icon name="edit" size={16} />, run: () => onEdit(h) },
+                    { label: 'Duplikat', icon: <Icon name="copy" size={16} />, run: () => duplicate(h) },
                     { label: h.archived ? 'Pulihkan' : 'Arsipkan', icon: <Icon name="archive" size={16} />, run: () => archive(h) },
                     { label: 'Hapus', icon: <Icon name="trash" size={16} />, danger: true, run: () => remove(h) },
                   ]}
@@ -155,14 +154,39 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
   );
 }
 
+/** Isi satu baris; hanya digambar ulang bila kebiasaan itu sendiri yang berubah. */
+const RowBody = memo(function RowBody({ habit: h, today: t, days, onOpen }: { habit: Habit; today: string; days: Map<string, CheckIn> | undefined; onOpen: (h: Habit) => void }) {
+  const idx = soloIndex(h.id, days);
+  const st = habitStreak(h, idx, t);
+  const rate = completionRate([h], idx, addDays(t, -29), t);
+  return (
+    <button className="habit-main" onClick={() => onOpen(h)} aria-label={`Detail ${h.name}`}>
+      <HabitTile icon={h.icon} color={h.color} />
+      <span className="habit-text">
+        <span className="habit-name">{h.name}</span>
+        <span className="habit-meta">
+          <span>{habitScheduleLabel(h)}</span>
+          <span>{TIME_LABEL[h.timeOfDay]}</span>
+          {isAvoid(h) || h.frequency.kind === 'weeklyTotal' || h.target <= 1 ? null : <span>{fmtNum(h.target)} {h.unit}</span>}
+          {h.category && <span>{h.category}</span>}
+        </span>
+        {!h.archived && <WeekDots habit={h} idx={idx} today={t} />}
+      </span>
+      <span className="manage-stats" aria-label={`Streak ${st.current}, 30 hari ${pct(rate)}`}>
+        <span title="Streak saat ini"><Flame n={st.current * (st.unit === 'days' ? 1 : st.unit === 'weeks' ? 7 : 30)} size={17} /> {st.current}</span>
+        <span className="muted" title="30 hari terakhir">{pct(rate)}</span>
+      </span>
+    </button>
+  );
+});
+
 const UNIT: Record<string, string> = { days: 'hari', weeks: 'minggu', months: 'bulan' };
 
 const DOT_LABEL: Record<DotState, string> = { done: 'selesai', partial: 'sebagian', missed: 'terlewat', skip: 'dilewati', off: 'tidak terjadwal', pending: 'belum', future: '' };
 
 /** Tujuh titik untuk 7 hari terakhir: pola terlihat tanpa membuka detail. */
-function WeekDots({ habit, today }: { habit: Habit; today: string }) {
-  const { idx } = useData();
-  const dots = useMemo(() => dayDots(habit, idx, addDays(today, -6), today, today), [habit, idx, today]);
+function WeekDots({ habit, idx, today }: { habit: Habit; idx: CheckInIndex; today: string }) {
+  const dots = dayDots(habit, idx, addDays(today, -6), today, today);
   const avoid = isAvoid(habit);
   const label = `7 hari terakhir: ${dots.map((d) => `${shortDate(d.date)} ${avoid && d.state === 'done' ? 'bersih' : avoid && d.state === 'missed' ? 'terjadi' : DOT_LABEL[d.state]}`).join(', ')}`;
   return (
@@ -192,6 +216,15 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
     () => Object.values(checkins).filter((c) => c.habitId === habit.id && !c.deleted && (c.note || c.mood)).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 20),
     [checkins, habit.id],
   );
+  // Isi hari yang terlupa langsung dari kalender.
+  const [ask, setAsk] = useState<string | null>(null);
+  const pick = (date: string) => {
+    if (!canFill(habit, date) || habit.archived) return;
+    if (habit.target > 1 || habit.frequency.kind === 'weeklyTotal') setAsk(date);
+    else quickSet(habit, date);
+  };
+  const counted = !isAvoid(habit) && (habit.target > 1 || habit.frequency.kind === 'weeklyTotal');
+  const vol = useMemo(() => (counted ? volumeStats(habit, idx, t) : null), [counted, habit, idx, t]);
   const unit = UNIT[d.st.unit] ?? 'hari';
   const avoid = isAvoid(habit);
   return (
@@ -217,7 +250,18 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
         <div className="card stat"><strong className="stat-value num">{pct(d.r90)}</strong><span className="muted small">{avoid ? 'Bersih 90 hari' : '90 hari'}</span></div>
       </div>
       <h3 className="card-title">Kalender</h3>
-      <ActivityCalendar data={d.heat} todayKey={t} />
+      <ActivityCalendar data={d.heat} todayKey={t} onPick={habit.archived ? undefined : pick} hint="Ketuk tanggal untuk mengisi atau mengosongkan" />
+      {vol && vol.days > 0 && (
+        <section className="volume" aria-label="Jumlah">
+          <h3 className="card-title">Jumlah per minggu</h3>
+          <VolumeBars weeks={vol.weeks} unit={habit.unit} />
+          <p className="muted small">Total {fmtNum(vol.total)} {habit.unit} dalam {vol.days} hari, rata-rata {fmtNum(Math.round(vol.average * 10) / 10)} per hari yang diisi. Terbanyak {fmtNum(vol.max!.value)} pada {longDate(vol.max!.date)}.</p>
+        </section>
+      )}
+      {ask && (
+        <ValueDialog habit={habit} date={ask} weekly={habit.frequency.kind === 'weeklyTotal'} value={Math.max(0, actions.valueOf(habit.id, ask))} onClose={() => setAsk(null)}
+          onSave={(v) => { commit(habit, ask, v, `${habit.name}: ${fmtNum(v)} ${habit.unit}, ${shortDate(ask)}`); setAsk(null); }} />
+      )}
       <h3 className="card-title" style={{ marginTop: 16 }}>Catatan</h3>
       {notes.length === 0 ? <p className="muted small">Belum ada catatan. Tambahkan lewat menu ⋯ di layar Hari Ini.</p> : (
         <ul className="notes-list">

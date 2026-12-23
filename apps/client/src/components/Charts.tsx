@@ -1,6 +1,6 @@
 import { type DayScore, fromKey, weekday } from '@habit/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DAY_LONG, DAY_SHORT, MONTHS, shortDate } from '../lib/format';
+import { DAY_LONG, DAY_SHORT, MONTHS, fmtNum, shortDate } from '../lib/format';
 import { Icon } from './Icon';
 
 /** Batang 7 hari: tinggi = jadwal, isi = selesai. */
@@ -14,6 +14,21 @@ export function WeekBars({ data }: { data: DayScore[] }) {
             <div className="bar-fill" style={{ height: d.due ? `${(d.done / d.due) * 100}%` : 0 }} />
           </div>
           <span className="bar-label">{DAY_SHORT[weekday(d.date)]}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Jumlah per minggu untuk kebiasaan berhitung; minggu ini diberi warna penuh. */
+export function VolumeBars({ weeks, unit }: { weeks: { from: string; value: number }[]; unit: string }) {
+  const max = Math.max(1, ...weeks.map((w) => w.value));
+  return (
+    <div className="vol-bars" role="img" aria-label={`Jumlah ${weeks.length} minggu: ${weeks.map((w) => `${shortDate(w.from)} ${fmtNum(w.value)} ${unit}`).join(', ')}`}>
+      {weeks.map((w, i) => (
+        <div key={w.from} className={i === weeks.length - 1 ? 'now' : ''} title={`Mulai ${shortDate(w.from)}: ${fmtNum(w.value)} ${unit}`}>
+          <i style={{ height: `calc((100% - 20px) * ${w.value / max})` }} />
+          <span>{i % 3 === 2 ? shortDate(w.from) : ''}</span>
         </div>
       ))}
     </div>
@@ -153,7 +168,7 @@ const MONTH_KEY = (k: string) => k.slice(0, 7);
  * Kalender bulanan: kotak bertanggal yang diwarnai sesuai penyelesaian, cocok untuk HP
  * dan untuk data yang baru beberapa minggu. Ketuk tanggal untuk melihat detail hari itu.
  */
-export function MonthCalendar({ data, todayKey, onPick }: { data: DayScore[]; todayKey: string; onPick?: (date: string) => void }) {
+export function MonthCalendar({ data, todayKey, onPick, hint = 'Ketuk tanggal untuk detail', summary }: { data: DayScore[]; todayKey: string; onPick?: (date: string) => void; hint?: string; summary?: boolean }) {
   const months = useMemo(() => [...new Set(data.map((d) => MONTH_KEY(d.date)))], [data]);
   const [m, setM] = useState<string | null>(null);
   const month = m && months.includes(m) ? m : months[months.length - 1];
@@ -173,7 +188,19 @@ export function MonthCalendar({ data, todayKey, onPick }: { data: DayScore[]; to
   })();
   const tip = (d: DayScore) => `${DAY_LONG[weekday(d.date)]}, ${shortDate(d.date)} · ${d.due ? `${d.done} dari ${d.due} selesai` : 'tidak ada jadwal'}`;
   const picked = sel ? byDate.get(sel) : undefined;
+  const sum = (() => {
+    if (!summary) return null;
+    const past = days.filter((d) => d.due > 0 && d.date <= todayKey);
+    const by = new Map<number, { due: number; done: number }>();
+    for (const d of past) {
+      const w = by.get(weekday(d.date)) ?? { due: 0, done: 0 };
+      by.set(weekday(d.date), { due: w.due + d.due, done: w.done + d.done });
+    }
+    const best = [...by].sort((a, b) => b[1].done / b[1].due - a[1].done / a[1].due)[0];
+    return { perfect: past.filter((d) => d.done >= d.due).length, some: past.filter((d) => d.done > 0).length, n: past.length, best: best && best[1].done ? DAY_LONG[best[0]] : '–', done: past.reduce((a, d) => a + d.done, 0) };
+  })();
   return (
+    <div className={sum ? 'month-wrap' : undefined}>
     <div className="month-cal">
       <div className="month-cal-head">
         <button className="icon-btn small" onClick={() => setM(months[i - 1]!)} disabled={i <= 0} aria-label="Bulan sebelumnya"><Icon name="left" size={18} /></button>
@@ -203,10 +230,19 @@ export function MonthCalendar({ data, todayKey, onPick }: { data: DayScore[]; to
         })}
       </div>
       <div className="heat-legend">
-        <span className="heat-tip" aria-live="polite">{picked ? tip(picked) : onPick ? 'Ketuk tanggal untuk detail' : ''}</span>
+        <span className="heat-tip" aria-live="polite">{picked ? tip(picked) : onPick ? hint : ''}</span>
         <span className="spacer" />
         <span aria-hidden="true" className="heat-scale">Sedikit <span className="heat l1" /><span className="heat l2" /><span className="heat l3" /><span className="heat l4" /> Penuh</span>
       </div>
+    </div>
+    {sum && (
+      <dl className="month-sum" aria-label={`Ringkasan ${MONTHS[first.getMonth()]}`}>
+        <div><dt>Penyelesaian</dt><dd>{rate === null ? '–' : `${rate}%`}</dd></div>
+        <div><dt>Hari sempurna</dt><dd>{sum.perfect} <small>dari {sum.n}</small></dd></div>
+        <div><dt>Hari terbaik</dt><dd>{sum.best}</dd></div>
+        <div><dt>Kebiasaan selesai</dt><dd>{sum.done}</dd></div>
+      </dl>
+    )}
     </div>
   );
 }
@@ -215,7 +251,7 @@ export function MonthCalendar({ data, todayKey, onPick }: { data: DayScore[]; to
  * Kalender aktivitas dengan dua tampilan: Bulan (default di layar sempit atau data
  * yang masih sedikit) dan Tahun (heatmap per minggu).
  */
-export function ActivityCalendar({ data, todayKey, onPick }: { data: DayScore[]; todayKey: string; onPick?: (date: string) => void }) {
+export function ActivityCalendar({ data, todayKey, onPick, hint, summary }: { data: DayScore[]; todayKey: string; onPick?: (date: string) => void; hint?: string; summary?: boolean }) {
   const [box, width] = useWidth<HTMLDivElement>();
   const firstUsed = data.findIndex((d) => d.due > 0);
   const weeksUsed = firstUsed < 0 ? 0 : Math.ceil((data.length - firstUsed) / 7);
@@ -233,7 +269,7 @@ export function ActivityCalendar({ data, todayKey, onPick }: { data: DayScore[];
         <button className={view === 'month' ? 'on' : ''} aria-pressed={view === 'month'} onClick={() => setMode('month')}>Bulan</button>
         <button className={view === 'year' ? 'on' : ''} aria-pressed={view === 'year'} onClick={() => setMode('year')}>Tahun</button>
       </div>
-      {view === 'month' ? <MonthCalendar data={data} todayKey={todayKey} onPick={onPick} /> : <Heatmap data={yearData} onPick={onPick} />}
+      {view === 'month' ? <MonthCalendar data={data} todayKey={todayKey} onPick={onPick} hint={hint} summary={summary} /> : <Heatmap data={yearData} onPick={onPick} />}
     </div>
   );
 }

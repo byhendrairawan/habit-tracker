@@ -152,7 +152,7 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
     const err = validateHabit(probe);
     if (err) {
       const msg: Record<string, string> = {
-        name: 'Nama wajib diisi (maks. 80 karakter).', target: 'Target harus angka lebih dari 0.', 'frequency.days': 'Pilih minimal satu hari.',
+        name: 'Nama wajib diisi (maks. 80 karakter).', target: 'Target harus lebih dari 0 dan paling banyak 100.000.', 'frequency.days': 'Pilih minimal satu hari.',
         startDate: 'Tanggal mulai tidak valid.', reminder: 'Jam pengingat tidak valid.', reminders: 'Jam pengingat tidak valid.',
         'frequency.every': 'Jarak hari harus 2–60.', 'frequency.times': 'Jumlah kali tidak valid.', goalDays: 'Lama tantangan 1–366 hari.', category: 'Kategori maks. 24 karakter.', health: 'Sumber Health Connect tidak valid.',
       };

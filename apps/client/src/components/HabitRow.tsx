@@ -1,16 +1,16 @@
 import { type Habit, SKIP_VALUE, addDays, checkInId, indexCheckIns, isAvoid, periodProgressUntil, weekStart } from '@habit/core';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
+import { commit } from '../lib/checkin';
 import { fmtNum, habitScheduleLabel, progressLabel } from '../lib/format';
 import { MOODS, NoteDialog } from './NoteDialog';
 import { TimerDialog, isTimed } from './TimerDialog';
 import { celebrate, haptic } from '../lib/platform';
 import { actions, getState, useStore } from '../lib/store';
 import type { CheckIn } from '@habit/core';
-import { toast } from '../lib/toast';
 import { HabitTile } from './Glyph';
 import { Icon } from './Icon';
 import { Menu } from './Menu';
-import { Modal } from './Modal';
+import { ValueDialog } from './ValueDialog';
 import { ProgressRing } from './ProgressRing';
 
 export const stepFor = (h: Habit) => (h.target >= 20 ? 5 : 1);
@@ -38,14 +38,7 @@ function weekCheckins(all: Record<string, CheckIn>, habitId: string, date: strin
   return out;
 }
 
-/** Ubah nilai lalu tampilkan toast dengan tombol Urungkan. */
-function commit(habit: Habit, date: string, next: number, title: string, icon = 'check') {
-  const prev = actions.valueOf(habit.id, date);
-  actions.setValue(habit.id, date, next);
-  toast({ title, icon, ttl: 5000, action: { label: 'Urungkan', run: () => actions.setValue(habit.id, date, prev) } });
-}
-
-export function HabitRow({ habit, value, done: dayDone, skipped, date, locked, onEdit }: {
+export const HabitRow = memo(function HabitRow({ habit, value, done: dayDone, skipped, date, locked, onEdit }: {
   habit: Habit; value: number; done: boolean; skipped?: boolean; date: string; locked?: boolean; onEdit: (h: Habit) => void;
 }) {
   const avoid = isAvoid(habit);
@@ -228,13 +221,14 @@ export function HabitRow({ habit, value, done: dayDone, skipped, date, locked, o
         setTimerOpen(false);
         const add = habit.unit === 'jam' ? Math.round((minutes / 60) * 100) / 100 : minutes;
         if (add <= 0) return;
+        const value = Math.max(0, actions.valueOf(habit.id, date)); // bisa berubah sejak timer dimulai
         if (shownValue + add >= habit.target && !done) {
           commit(habit, date, value + add, `${habit.name} selesai`);
           haptic('success');
           celebrate(habit.id, date);
         } else commit(habit, date, value + add, `${habit.name}: +${add} ${habit.unit}`, 'timer');
       }} />}
-      {askValue && <ValueDialog habit={habit} value={value} weekly={weekly} onClose={() => setAskValue(false)} onSave={(v) => {
+      {askValue && <ValueDialog habit={habit} date={date} value={value} weekly={weekly} onClose={() => setAskValue(false)} onSave={(v) => {
         setAskValue(false);
         if ((weekly ? weekTotal - value + v : v) >= habit.target && !done) {
           commit(habit, date, v, `${habit.name} selesai`);
@@ -246,30 +240,4 @@ export function HabitRow({ habit, value, done: dayDone, skipped, date, locked, o
       }} />}
     </li>
   );
-}
-
-function ValueDialog({ habit, value, weekly, onClose, onSave }: { habit: Habit; value: number; weekly?: boolean; onClose: () => void; onSave: (v: number) => void }) {
-  const [v, setV] = useState(String(value || ''));
-  const n = Number(v);
-  const ok = v !== '' && Number.isFinite(n) && n >= 0 && n <= 1_000_000;
-  return (
-    <Modal
-      title={habit.name}
-      onClose={onClose}
-      footer={<><span className="spacer" /><button className="btn ghost" onClick={onClose}>Batal</button><button type="submit" form="value-form" className="btn primary" disabled={!ok}>Simpan</button></>}
-    >
-      <form id="value-form" className="form" onSubmit={(e) => { e.preventDefault(); if (ok) onSave(n); }}>
-        <label className="field">
-          <span>Jumlah hari ini (target {fmtNum(habit.target)} {habit.unit}{weekly ? ' per minggu' : ''})</span>
-          <input type="number" inputMode="decimal" min={0} step="any" value={v} onChange={(e) => setV(e.target.value)} />
-        </label>
-        <div className="chips-row">
-          {[0.25, 0.5, 1].map((f) => {
-            const x = Math.round(habit.target * f * 100) / 100;
-            return <button type="button" key={f} className="chip" onClick={() => setV(String(x))}>{fmtNum(x)} {habit.unit}</button>;
-          })}
-        </div>
-      </form>
-    </Modal>
-  );
-}
+});

@@ -15,6 +15,7 @@ const SIZES = [
   ['HP 320', { width: 320, height: 700 }, {}],
   ['HP 390', { width: 390, height: 844 }, {}],
   ['HP 320 huruf besar', { width: 320, height: 700 }, { textSize: 'l', theme: 'dark', groupBy: 'category' }],
+  ['HP 320 tampilan minggu', { width: 320, height: 700 }, { todayView: 'week', textSize: 'l', holiday: '2026-01-01/2099-01-01' }],
   ['komputer 1280', { width: 1280, height: 850 }, {}],
 ];
 
@@ -61,6 +62,13 @@ try {
     const { page, ctx, errors } = await open(viewport, worstCase({ settings }));
     await visit(page, label);
     await page.goto(`${BASE}#hari-ini`, { waitUntil: 'load' });
+    if (settings.todayView === 'week') {
+      await page.waitForSelector('.week-view .wk');
+      assert.deepEqual(errors, [], `${label}: galat halaman`);
+      await ctx.close();
+      log(`data terburuk diperiksa di ${label}`);
+      continue;
+    }
     await page.waitForSelector('.habit-row');
     const marks = await page.evaluate(() => {
       const skip = document.querySelector('.check-btn.skip')?.getBoundingClientRect();

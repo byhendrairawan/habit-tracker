@@ -97,10 +97,70 @@ export function doneInWeekUntil(h: Habit, idx: CheckInIndex, date: DateKey): num
   return n;
 }
 
+/**
+ * Kuota periode setelah dikurangi hari yang dilewati (libur, sakit): 3× per minggu dengan 4 dari 7 hari
+ * dilewati menjadi 1×. Nol berarti periode itu netral: tidak menambah dan tidak memutus streak.
+ */
+export function periodQuota(h: Habit, idx: CheckInIndex, start: DateKey): number {
+  const p = periodOf(h);
+  if (!p) return 1;
+  const days = idx.get(h.id);
+  if (!days) return p.quota;
+  const end = p.end(start);
+  let len = 0;
+  let off = 0;
+  for (let k = start; k <= end; k = addDays(k, 1)) {
+    len++;
+    if (days.get(k)?.value === SKIP_VALUE) off++;
+  }
+  if (!off) return p.quota;
+  const q = (p.quota * (len - off)) / len;
+  return p.sum ? q : Math.round(q);
+}
+
+/**
+ * Hasil hitungan per kebiasaan disimpan selama kebiasaan, check-in-nya, dan tanggalnya tidak berubah.
+ * Mencentang satu kebiasaan jadi hanya menghitung ulang kebiasaan itu.
+ */
+export function perHabit<R>(fn: (h: Habit, idx: CheckInIndex, todayKey: DateKey) => R) {
+  const cache = new WeakMap<Habit, { map: unknown; size: number; t: DateKey; r: R }>();
+  return (h: Habit, idx: CheckInIndex, todayKey: DateKey): R => {
+    const map = idx.get(h.id);
+    const size = map?.size ?? 0;
+    const hit = cache.get(h);
+    if (hit && hit.map === map && hit.size === size && hit.t === todayKey) return hit.r;
+    const r = fn(h, idx, todayKey);
+    cache.set(h, { map, size, t: todayKey, r });
+    return r;
+  };
+}
+
+/**
+ * Perbarui index dari index sebelumnya: peta kebiasaan yang check-in-nya tidak berubah dipakai ulang
+ * (referensinya sama), sehingga cache `perHabit` tetap berlaku.
+ */
+export function reindex(prev: { src: Record<string, CheckIn>; idx: CheckInIndex } | null, src: Record<string, CheckIn>): CheckInIndex {
+  if (!prev) return indexCheckIns(Object.values(src));
+  const touched = new Set<string>();
+  for (const id in src) if (src[id] !== prev.src[id]) touched.add(src[id]!.habitId);
+  for (const id in prev.src) if (!(id in src)) touched.add(prev.src[id]!.habitId);
+  if (!touched.size) return prev.idx;
+  const idx: CheckInIndex = new Map(prev.idx);
+  for (const h of touched) idx.delete(h);
+  for (const id in src) {
+    const c = src[id]!;
+    if (c.deleted || !touched.has(c.habitId)) continue;
+    let m = idx.get(c.habitId);
+    if (!m) idx.set(c.habitId, (m = new Map()));
+    m.set(c.date, c);
+  }
+  return idx;
+}
+
 /** Apakah kuota periode (yang memuat `date`) sudah tercapai sampai tanggal itu. */
 export function periodMet(h: Habit, idx: CheckInIndex, date: DateKey): boolean {
   const p = periodOf(h);
-  return !!p && periodProgressUntil(h, idx, date) >= p.quota - 1e-9;
+  return !!p && periodProgressUntil(h, idx, date) >= periodQuota(h, idx, p.start(date)) - 1e-9;
 }
 
 /** Apakah habit dijadwalkan pada tanggal ini (tanpa melihat progres). */
@@ -131,9 +191,9 @@ export function isDueOn(h: Habit, idx: CheckInIndex, date: DateKey): boolean {
   if (h.archived || !isScheduled(h, date)) return false;
   const p = periodOf(h);
   if (p) {
-    if (valueOn(idx, h.id, date) > 0) return true;
+    if (valueOn(idx, h.id, date) > 0 || isSkippedOn(idx, h.id, date)) return true;
     const before = date === p.start(date) || date <= h.startDate ? 0 : periodProgressUntil(h, idx, addDays(date, -1));
-    return before < p.quota - 1e-9;
+    return before < Math.max(p.sum ? 0.01 : 1, periodQuota(h, idx, p.start(date))) - 1e-9;
   }
   return true;
 }

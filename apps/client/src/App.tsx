@@ -1,15 +1,18 @@
 import type { Habit } from '@habit/core';
 import { flushSync } from 'react-dom';
-import { addDays, dayItems, indexCheckIns } from '@habit/core';
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { addDays, dayItems } from '@habit/core';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Logo } from './components/Art';
 import { Glyph } from './components/Glyph';
 import { HabitForm } from './components/HabitForm';
 import { Icon } from './components/Icon';
-import { Modal } from './components/Modal';
-import { useMedia, useToday } from './lib/hooks';
-import { desktopBridge, initReminderActions, scheduleNotifications } from './lib/platform';
-import { startWidgetBridge, syncWidget } from './lib/widget';
+import { Modal, closeTopLayer } from './components/Modal';
+import { Effects } from './components/Effects';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { ProgressRing } from './components/ProgressRing';
+import { useData, useMedia, useToday } from './lib/hooks';
+import { initReminderActions } from './lib/platform';
+import { startWidgetBridge } from './lib/widget';
 import { actions, getState, setState, useStore } from './lib/store';
 import { startAutoSync } from './lib/sync';
 import { dismiss, useToasts } from './lib/toast';
@@ -47,12 +50,11 @@ export function App() {
   const [form, setForm] = useState<{ habit?: Habit } | null>(null);
   const [help, setHelp] = useState(false);
   const theme = useStore((s) => s.settings.theme);
-  const habits = useStore((s) => s.habits);
-  const checkins = useStore((s) => s.checkins);
-  const settings = useStore((s) => s.settings);
+  const onboarded = useStore((s) => s.settings.onboarded);
+  const hasHabits = useStore((s) => Object.values(s.habits).some((h) => !h.deleted));
   const update = useUpdate();
-  const auth = useStore((s) => s.auth);
-  const sync = useStore((s) => s.sync);
+  const auth = useStore((s) => !!s.auth);
+  const syncStatus = useStore((s) => s.sync.status);
   const prefersDark = useMedia('(prefers-color-scheme: dark)');
   const todayKey = useToday();
 
@@ -86,7 +88,7 @@ export function App() {
   const fontStyle = useStore((s) => s.settings.fontStyle);
   const textSize = useStore((s) => s.settings.textSize);
   const locked = useLocked();
-  const showOnboarding = !settings.onboarded && !Object.values(habits).some((h) => !h.deleted) && !auth;
+  const showOnboarding = !onboarded && !hasHabits && !auth;
   useEffect(() => {
     const el = document.documentElement;
     el.dataset.font = fontStyle;
@@ -125,27 +127,22 @@ export function App() {
     return () => window.removeEventListener('hashchange', tryPair);
   }, []);
   useEffect(() => startUpdateChecks(), []);
-  // Jadwal notifikasi dihitung ulang (ditunda sebentar) saat kebiasaan, check-in, atau setelan berubah.
-  useEffect(() => {
-    const t = setTimeout(() => void scheduleNotifications({ habits, checkins, settings }).catch(() => undefined), 800);
-    return () => clearTimeout(t);
-  }, [habits, checkins, settings.reminders, settings.dailySummary, settings.summaryTime]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setState({ selectedDate: todayKey }, false), [todayKey]);
   useEffect(() => {
     initReminderActions(actions);
     startWidgetBridge();
   }, []);
-  // Menu tray (desktop) dan widget layar beranda (Android) menampilkan kebiasaan hari ini.
+  // Tombol Kembali Android (lihat MainActivity.java): tutup lapisan teratas, lalu pulang ke Hari Ini, lalu keluar.
   useEffect(() => {
-    const t = setTimeout(() => {
-      const list = Object.values(habits).filter((h) => !h.deleted && !h.archived);
-      const day = dayItems(list, indexCheckIns(Object.values(checkins)), todayKey);
-      const items = day.items.filter((i) => !i.skipped && i.habit.kind !== 'avoid').map((i) => ({ id: i.habit.id, label: i.habit.name, done: i.done }));
-      desktopBridge()?.setTray?.({ title: `Hari ini: ${day.done} dari ${day.total} selesai`, items });
-      void syncWidget({ done: day.done, total: day.total, items }).catch(() => undefined);
-    }, 400);
-    return () => clearTimeout(t);
-  }, [habits, checkins, todayKey]);
+    const w = window as unknown as { habitBack?: () => boolean };
+    w.habitBack = () => {
+      if (closeTopLayer()) return true;
+      if (readRoute() === 'today') return false;
+      go('today');
+      return true;
+    };
+    return () => { delete w.habitBack; };
+  }, [go]);
 
   // Pintasan keyboard untuk desktop.
   useEffect(() => {
@@ -171,8 +168,9 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [route, form, help, go, todayKey]);
 
-  const openAdd = () => setForm({});
-  const openEdit = (habit: Habit) => setForm({ habit });
+  const openAdd = useCallback(() => setForm({}), []);
+  const openEdit = useCallback((habit: Habit) => setForm({ habit }), []);
+  const openHelp = useCallback(() => setHelp(true), []);
 
   return (
     <>
@@ -191,21 +189,24 @@ export function App() {
             </button>
           ))}
         </nav>
+        <SideToday todayKey={todayKey} onClick={() => { setState({ selectedDate: todayKey }, false); go('today'); }} />
         <div className="side-foot">
           {update.status === 'available' && (
             <button className="update-badge" onClick={() => void applyUpdate(update.info)}><Glyph name="update" size={18} /> Versi {update.info.version} tersedia</button>
           )}
-          <SyncBadge signedIn={!!auth} status={sync.status} onClick={() => go('settings')} />
+          <SyncBadge signedIn={auth} status={syncStatus} onClick={() => go('settings')} />
         </div>
       </aside>
 
       <main id="main" tabIndex={-1}>
+        <ErrorBoundary resetKey={route}>
         <Suspense fallback={<ScreenSkeleton />}>
           {route === 'today' && <Today onAdd={openAdd} onEdit={openEdit} />}
           {route === 'habits' && <Habits onAdd={openAdd} onEdit={openEdit} />}
           {route === 'progress' && <Progress />}
-          {route === 'settings' && <Settings onShortcuts={() => setHelp(true)} />}
+          {route === 'settings' && <Settings onShortcuts={openHelp} />}
         </Suspense>
+        </ErrorBoundary>
       </main>
 
       <nav className="tabbar" aria-label="Navigasi">
@@ -215,6 +216,7 @@ export function App() {
       </nav>
 
       {form && <HabitForm habit={form.habit} onClose={() => setForm(null)} />}
+      <Effects todayKey={todayKey} />
       <Toasts />
       {showOnboarding && !locked && <Onboarding onSignIn={() => go('settings')} />}
       {help && (
@@ -232,10 +234,24 @@ export function App() {
   );
 }
 
+/** Kemajuan hari ini di bilah samping, terlihat dari layar mana pun. */
+function SideToday({ todayKey, onClick }: { todayKey: string; onClick: () => void }) {
+  const { habits, idx } = useData();
+  const day = useMemo(() => dayItems(habits, idx, todayKey), [habits, idx, todayKey]);
+  if (!day.total) return null;
+  const next = day.items.find((i) => !i.done && !i.skipped && i.habit.kind !== 'avoid');
+  return (
+    <button className="side-today" onClick={onClick}>
+      <ProgressRing value={day.done / day.total} size={40} stroke={4} />
+      <span><strong className="num">{day.done} dari {day.total}</strong><small>{next ? `Berikutnya: ${next.habit.name}` : 'Semua selesai hari ini'}</small></span>
+    </button>
+  );
+}
+
 function Tab({ r, on, go }: { r: { id: Route; label: string; icon: string }; on: boolean; go: (r: Route) => void }) {
   return (
     <button className={`tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => go(r.id)}>
-      <Glyph name={r.icon} size={23} solid={on} />
+      <span className="tab-ic"><Glyph name={r.icon} size={23} solid={on} /></span>
       <span>{r.label}</span>
     </button>
   );

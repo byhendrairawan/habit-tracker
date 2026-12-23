@@ -1,5 +1,5 @@
 import { addDays, weekday } from './dates';
-import { type CheckInIndex, countsOn, isAvoid, isDoneOn, isScheduled, isSkippedOn, periodOf, periodProgressUntil, valueOn } from './schedule';
+import { type CheckInIndex, countsOn, isAvoid, isDoneOn, isScheduled, isSkippedOn, perHabit, periodOf, periodProgressUntil, periodQuota, valueOn } from './schedule';
 import { type DayScore, completionRate, habitStreak, series } from './stats';
 import type { DateKey, Habit } from './types';
 
@@ -38,7 +38,9 @@ export function stageOf(points: number): number {
  * satu hari terlewat hanya mengurangi 2 poin dan membuatnya layu, tidak pernah mati.
  * Kebiasaan berperiode (mingguan/bulanan) dinilai per periode (setara 7 atau 30 hari).
  */
-export function plantOf(h: Habit, idx: CheckInIndex, todayKey: DateKey): Plant {
+export const plantOf = perHabit(growPlant);
+
+function growPlant(h: Habit, idx: CheckInIndex, todayKey: DateKey): Plant {
   let points = 0;
   let lastMissed = false;
   let everDone = false;
@@ -48,7 +50,10 @@ export function plantOf(h: Habit, idx: CheckInIndex, todayKey: DateKey): Plant {
     const gain = p.unit === 'weeks' ? 7 : 30;
     const cur = p.start(todayKey);
     for (let ps = p.start(from); ps <= cur; ps = addDays(p.end(ps), 1)) {
-      const met = periodProgressUntil(h, idx, p.end(ps)) >= p.quota - 1e-9;
+      const need = periodQuota(h, idx, ps);
+      const n = periodProgressUntil(h, idx, p.end(ps));
+      if (need <= 0 && n <= 0) continue; // seluruh periode dilewati: tidak tumbuh, tidak layu
+      const met = n >= need - 1e-9;
       if (met) {
         points += gain;
         everDone = true;

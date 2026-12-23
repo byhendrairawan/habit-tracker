@@ -1,5 +1,6 @@
-import { indexCheckIns, isDoneOn, today } from '@habit/core';
+import { addDays, isDoneOn, today } from '@habit/core';
 import { registerPlugin } from '@capacitor/core';
+import { indexOf } from './data';
 import { handleReminderAction, isNative } from './platform';
 import { getState } from './store';
 
@@ -25,7 +26,7 @@ export async function syncWidget(s: WidgetSnapshot) {
   await Widget.update({ json: JSON.stringify({ date: today(), ...s, items: s.items.slice(0, 4) }) });
 }
 
-/** Terapkan centangan dari widget (hanya untuk hari ini; yang sudah selesai dilewati). */
+/** Terapkan centangan dari widget pada tanggal centangan dibuat (yang sudah selesai dilewati). */
 export async function applyWidgetPending() {
   if (!isNative()) return 0;
   const { items } = await Widget.takePending();
@@ -33,10 +34,10 @@ export async function applyWidgetPending() {
   for (const it of items ?? []) {
     const s = getState();
     const h = s.habits[it.habitId];
-    if (!h || h.deleted || it.date !== today()) continue;
-    const idx = indexCheckIns(Object.values(s.checkins));
+    if (!h || h.deleted || !(it.date <= today() && it.date >= addDays(today(), -30))) continue;
+    const idx = indexOf(s.checkins);
     if (isDoneOn(h, idx, it.date) && h.frequency.kind !== 'weeklyTotal') continue;
-    handleReminderAction('done', h.id);
+    handleReminderAction('done', h.id, it.date);
     n++;
   }
   return n;

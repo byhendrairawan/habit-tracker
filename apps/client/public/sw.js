@@ -1,8 +1,11 @@
 // Service worker: halaman selalu dicoba dari jaringan dulu (agar versi baru langsung terpakai),
 // aset ber-hash dari cache, API tidak pernah di-cache.
-const CACHE = 'habit-v2';
+// Daftar aset dan nama cache diisi saat build (vite.config.ts): semua layar bisa dibuka offline sejak kunjungan
+// pertama, dan aset versi lama dihapus saat versi baru aktif.
+const ASSETS = self.__ASSETS__ || [];
+const CACHE = 'habit-__BUILD__';
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './icon.svg', './manifest.webmanifest'])));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './icon.svg', './manifest.webmanifest', ...ASSETS])));
   self.skipWaiting();
 });
 self.addEventListener('activate', (e) => {
