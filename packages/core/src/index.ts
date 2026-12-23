@@ -8,3 +8,5 @@ export * from './garden';
 export * from './categories';
 export * from './backup';
 export * from './imports';
+export * from './strength';
+export * from './year';

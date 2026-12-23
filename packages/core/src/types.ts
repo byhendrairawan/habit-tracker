@@ -45,6 +45,10 @@ export interface Habit extends SyncFields {
   kind?: HabitKind;
   /** Kategori / area hidup, mis. "Kesehatan". */
   category?: string;
+  /** Pemicu: kegiatan yang mendahului kebiasaan ini, mis. "menyeduh kopi" (dibaca "Setelah menyeduh kopi"). */
+  cue?: string;
+  /** Dijeda sampai dan termasuk tanggal ini; hari-harinya ditandai dilewati. */
+  pausedUntil?: DateKey;
   /** Tantangan: jumlah hari target sejak startDate, mis. 30. */
   goalDays?: number;
   /** Isi progres otomatis dari Health Connect (Android). Satuan mengikuti sumbernya. */

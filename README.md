@@ -99,6 +99,15 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Rutinitas, pemicu, jeda, dan kekuatan (v1.9)
+
+- **Rutinitas:** tombol "Mulai" di kelompok waktu menuntun kebiasaan yang tersisa satu per satu.
+- **Pemicu** (`Habit.cue`, maks. 60 karakter): "Setelah sarapan", tampil di baris dan di isi pengingat.
+- **Jeda satu kebiasaan** (`Habit.pausedUntil`, maks. 90 hari): hari jeda disimpan sebagai nilai dilewati, jadi streak tidak putus dan pengingat diam. Libur (v1.7) tetap berlaku untuk semua kebiasaan.
+- **Kekuatan** (`packages/core/src/strength.ts`): rata-rata berbobot yang turun perlahan, sehingga satu hari terlewat tidak menghapus kemajuan.
+- **Rekap tahun** ditawarkan 15 Desember sampai 10 Januari; selebihnya ada di menu Hari Ini.
+- Tab Progres dan Pengaturan tersimpan di alamat, mis. `#progres/grafik` dan `#pengaturan/akun`.
+
 ### Perangkat, cadangan, dan keamanan (v1.5)
 
 - **Tambah perangkat tanpa sandi**: Pengaturan › Akun › Tambah perangkat menampilkan QR + kode 8 karakter (berlaku 5 menit, sekali pakai). HP memindai QR; komputer/browser mengetik kodenya. QR berisi `https://server/#pasang=KODE`, jadi kamera HP biasa juga membuka versi web dan langsung masuk.

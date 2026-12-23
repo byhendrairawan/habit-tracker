@@ -118,19 +118,24 @@ export function periodQuota(h: Habit, idx: CheckInIndex, start: DateKey): number
   return p.sum ? q : Math.round(q);
 }
 
+const MAX_CACHED_DATES = 6;
+
 /**
  * Hasil hitungan per kebiasaan disimpan selama kebiasaan, check-in-nya, dan tanggalnya tidak berubah.
  * Mencentang satu kebiasaan jadi hanya menghitung ulang kebiasaan itu.
  */
 export function perHabit<R>(fn: (h: Habit, idx: CheckInIndex, todayKey: DateKey) => R) {
-  const cache = new WeakMap<Habit, { map: unknown; size: number; t: DateKey; r: R }>();
+  const cache = new WeakMap<Habit, { map: unknown; size: number; by: Map<DateKey, R> }>();
   return (h: Habit, idx: CheckInIndex, todayKey: DateKey): R => {
     const map = idx.get(h.id);
     const size = map?.size ?? 0;
-    const hit = cache.get(h);
-    if (hit && hit.map === map && hit.size === size && hit.t === todayKey) return hit.r;
+    let hit = cache.get(h);
+    if (!hit || hit.map !== map || hit.size !== size) cache.set(h, (hit = { map, size, by: new Map() }));
+    if (hit.by.has(todayKey)) return hit.by.get(todayKey)!;
     const r = fn(h, idx, todayKey);
-    cache.set(h, { map, size, t: todayKey, r });
+    // Beberapa tanggal disimpan sekaligus: rekap menghitung per tanggal lain dan tidak boleh membuang hasil hari ini.
+    if (hit.by.size >= MAX_CACHED_DATES) hit.by.delete(hit.by.keys().next().value!);
+    hit.by.set(todayKey, r);
     return r;
   };
 }
@@ -138,9 +143,27 @@ export function perHabit<R>(fn: (h: Habit, idx: CheckInIndex, todayKey: DateKey)
 /**
  * Perbarui index dari index sebelumnya: peta kebiasaan yang check-in-nya tidak berubah dipakai ulang
  * (referensinya sama), sehingga cache `perHabit` tetap berlaku.
+ * `changed`: id check-in yang berubah bila sudah diketahui, sehingga riwayat panjang tidak perlu dipindai.
  */
-export function reindex(prev: { src: Record<string, CheckIn>; idx: CheckInIndex } | null, src: Record<string, CheckIn>): CheckInIndex {
+export function reindex(prev: { src: Record<string, CheckIn>; idx: CheckInIndex } | null, src: Record<string, CheckIn>, changed?: Iterable<string>): CheckInIndex {
   if (!prev) return indexCheckIns(Object.values(src));
+  if (changed) {
+    const idx: CheckInIndex = new Map(prev.idx);
+    const fresh = new Set<string>();
+    for (const id of changed) {
+      const c = src[id] ?? prev.src[id];
+      if (!c) continue;
+      if (!fresh.has(c.habitId)) {
+        fresh.add(c.habitId);
+        idx.set(c.habitId, new Map(idx.get(c.habitId)));
+      }
+      const days = idx.get(c.habitId)!;
+      if (src[id] && !c.deleted) days.set(c.date, c);
+      else days.delete(c.date);
+    }
+    for (const h of fresh) if (!idx.get(h)!.size) idx.delete(h);
+    return idx;
+  }
   const touched = new Set<string>();
   for (const id in src) if (src[id] !== prev.src[id]) touched.add(src[id]!.habitId);
   for (const id in prev.src) if (!(id in src)) touched.add(prev.src[id]!.habitId);

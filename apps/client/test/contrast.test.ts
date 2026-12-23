@@ -57,6 +57,7 @@ describe('kontras warna', () => {
           ['tombol utama', p['on-primary']!, p.primary!, 4.5],
           ['warna utama di kartu (ikon/garis)', p.primary!, p.surface!, 3],
           ['aksen di kartu', p.accent!, p.surface!, 3],
+          ['lingkaran centang kosong di kartu', p.control!, p.surface!, 3],
           ['bahaya di kartu', p.danger!, p.surface!, 4.5],
           ['tanggal di kalender, tingkat 3', p['on-heat-3']!, p['heat-3']!, 4.5],
           ['tanggal di kalender, tingkat 4', m === 'light' ? '#fff' : p['on-primary']!, p['heat-4']!, 4.5],

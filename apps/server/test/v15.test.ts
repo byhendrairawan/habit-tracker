@@ -51,6 +51,13 @@ describe('kategori & preferensi tersinkron', () => {
     // klien lama (tanpa field baru) tetap diterima
     expect((await sync(t, { cursor: 0, habits: [], checkins: [] })).statusCode).toBe(200);
   });
+  it('pemicu dan jeda (v1.9) ikut tersimpan, dan hilang saat dilepas', async () => {
+    const t = await register();
+    await sync(t, { cursor: 0, habits: [habit({ cue: 'sarapan', pausedUntil: '2026-12-31' })] });
+    expect((await sync(t, { cursor: 0 })).json().habits[0]).toMatchObject({ cue: 'sarapan', pausedUntil: '2026-12-31' });
+    await sync(t, { cursor: 0, habits: [habit({ cue: 'sarapan', updatedAt: 2000 })] });
+    expect((await sync(t, { cursor: 0 })).json().habits[0]).not.toHaveProperty('pausedUntil');
+  });
   it('health ikut tersimpan di habit', async () => {
     const t = await register();
     await sync(t, { cursor: 0, habits: [habit({ health: 'steps' })] });

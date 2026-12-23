@@ -1,4 +1,4 @@
-import { type Habit, TIME_OF_DAY_ORDER, activeDayStreak, addDays, completionRate, dayItems, dayScore, lastWeekStart, weekStart, weekday, weeklyRecap } from '@habit/core';
+import { type Habit, TIME_OF_DAY_ORDER, activeDayStreak, addDays, completionRate, dayItems, dayScore, lastWeekStart, recapYear, weekStart, weekday } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { HolidayDialog, HolidayStrip, useHoliday } from '../components/HolidayDialog';
 import { WeekView } from '../components/WeekView';
@@ -10,7 +10,7 @@ import { TEMPLATES } from '../components/HabitForm';
 import { HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { ProgressRing } from '../components/ProgressRing';
-import { TIME_LABEL, dayTitle, remainingLine } from '../lib/format';
+import { TIME_LABEL, dayTitle, nextLine } from '../lib/format';
 import { useData, useToday } from '../lib/hooks';
 import { actions, setState, useStore } from '../lib/store';
 import { InsightList } from '../components/Insights';
@@ -18,6 +18,8 @@ import { DEMO, loadDemo } from '../lib/demo';
 import { CountUp } from '../components/Flame';
 import { Garden, PlantNote } from '../components/Garden';
 import { RecapStory, markRecapSeen, recapRange, recapSeen } from '../components/Recap';
+import { Routine } from '../components/Routine';
+import { YearStory, markYearSeen, yearSeason, yearSeen } from '../components/YearRecap';
 import { ShareDialog } from '../components/ShareDialog';
 import { SkyArt } from '../components/Sky';
 import { useSky } from '../lib/sky';
@@ -52,9 +54,15 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
   const [sharing, setSharing] = useState(false);
   const [recapHidden, setRecapHidden] = useState(() => recapSeen(recapFrom));
   const offerRecap = useMemo(
-    () => !recapHidden && [1, 2, 3].includes(weekday(todayKey)) && habits.length > 0 && weeklyRecap(habits, idx, recapFrom).rate !== null,
+    () => !recapHidden && [1, 2, 3].includes(weekday(todayKey)) && completionRate(habits.filter((h) => !h.archived), idx, recapFrom, addDays(recapFrom, 6)) !== null,
     [recapHidden, todayKey, habits, idx, recapFrom],
   );
+  // Rekap tahun: 15 Desember sampai 10 Januari, sekali per tahun.
+  const year = recapYear(todayKey);
+  const [yearOpen, setYearOpen] = useState(false);
+  const [yearHidden, setYearHidden] = useState(() => yearSeen(year));
+  const hasYear = habits.some((h) => h.startDate <= `${year}-12-01` && (idx.get(h.id)?.size ?? 0) > 0);
+  const [routine, setRoutine] = useState<{ title: string; habits: Habit[] } | null>(null);
   // Yang belum terisi kemarin: lupa mencentang lebih sering terjadi daripada benar-benar terlewat.
   const yesterday = addDays(todayKey, -1);
   const [catchHidden, setCatchHidden] = useState(() => { try { return localStorage.getItem(CATCHUP_KEY); } catch { return null; } });
@@ -72,7 +80,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
     const s = dayScore(habits, idx, d);
     return s.due ? s.done / s.due : null;
   };
-  const remaining = day.items.filter((i) => !i.done && !i.skipped && i.habit.kind !== 'avoid').map((i) => i.habit.name);
+  const next = day.items.find((i) => !i.done && !i.skipped && i.habit.kind !== 'avoid')?.habit;
   const select = (d: string) => setState({ selectedDate: d }, false);
 
   if (habits.length === 0) {
@@ -106,6 +114,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
           <Menu label="Pilihan layar Hari Ini" items={[
             holiday ? { label: 'Akhiri libur', icon: <Icon name="undo" size={16} />, run: () => endHoliday() } : { label: 'Mulai libur…', icon: <Icon name="skip" size={16} />, run: () => setAskHoliday(true) },
             habits.some((h) => h.startDate <= addDays(recapFrom, 6)) && { label: 'Rekap minggu lalu', icon: <Icon name="book" size={16} />, run: () => setRecapOpen(true) },
+            hasYear && { label: `Rekap ${year}`, icon: <Icon name="today" size={16} />, run: () => setYearOpen(true) },
             { label: 'Bagikan progres', icon: <Icon name="share" size={16} />, run: () => setSharing(true) },
           ]} />
         </div>
@@ -130,7 +139,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
                   {perfect
                     ? <h2 className="hero-title">Hari sempurna</h2>
                     : <h2 className="hero-title"><span className="hero-num">{day.done}</span> dari <span className="hero-num">{day.total}</span> kebiasaan</h2>}
-                  <p className="hero-sub">{future ? 'Tanggal mendatang, belum bisa diisi.' : remainingLine(remaining, day.total)}</p>
+                  <p className="hero-sub">{future ? 'Tanggal mendatang, belum bisa diisi.' : nextLine(next, day.total)}</p>
                 </div>
               </div>
               {isToday && <Garden bare picked={plant} onPick={setPlant} />}
@@ -148,6 +157,13 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
               <button className="btn small" onClick={() => select(yesterday)}>Isi</button>
               <button className="icon-btn small" onClick={hideCatchup} aria-label="Sembunyikan pengingat kemarin"><Icon name="close" size={16} /></button>
             </div>
+          ) : isToday && hasYear && !yearHidden && yearSeason(todayKey) ? (
+            <div className="strip">
+              <Icon name="today" size={18} />
+              <span className="grow"><strong>Rekap {year}</strong> sudah bisa dilihat</span>
+              <button className="btn small" onClick={() => setYearOpen(true)}>Lihat</button>
+              <button className="icon-btn small" onClick={() => { markYearSeen(year); setYearHidden(true); }} aria-label="Sembunyikan rekap tahun"><Icon name="close" size={16} /></button>
+            </div>
           ) : offerRecap && (
             <div className="strip">
               <Icon name="book" size={18} />
@@ -162,7 +178,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
           {day.items.length === 0 && <p className="muted center pad">Tidak ada kebiasaan terjadwal pada tanggal ini.</p>}
           {collapse && (
             <button className="done-fold" onClick={() => setShowDone(true)}>
-              <Icon name="check" size={16} /> {day.items.filter((i) => foldable(i.habit)).length} kebiasaan selesai · tampilkan
+              <Icon name="check" size={16} /> {day.items.filter((i) => foldable(i.habit)).length} kebiasaan sudah beres · tampilkan
             </button>
           )}
           {perfect && showDone && (
@@ -172,6 +188,11 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
             <div className="group" key={g.key} style={g.cat ? { ['--cat' as string]: g.cat.color } : undefined}>
               <h3 className={`group-title${g.cat ? ' by-cat' : ''}`}>
                 {g.cat && <CatTile cat={g.cat} size={24} />} {g.label}
+                {isToday && todo(g.items).length >= 2 && (
+                  <button className="link-btn" onClick={() => setRoutine({ title: g.key === 'anytime' ? 'Rutinitas' : `Rutinitas ${g.label.toLowerCase()}`, habits: todo(g.items) })} aria-label={`Mulai rutinitas ${g.label.toLowerCase()}`}>
+                    <Icon name="play" size={14} /> Mulai
+                  </button>
+                )}
                 {g.items.some((i) => i.habit.kind !== 'avoid') && (() => {
                   const done = g.items.filter((i) => i.done && i.habit.kind !== 'avoid').length;
                   const total = g.items.filter((i) => !i.skipped && i.habit.kind !== 'avoid').length;
@@ -205,12 +226,17 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
       </div>
       {askHoliday && <HolidayDialog onClose={() => setAskHoliday(false)} />}
       {recapOpen && <RecapStory from={recapFrom} onClose={() => { setRecapOpen(false); setRecapHidden(true); }} onShare={() => setSharing(true)} />}
+      {routine && <Routine {...routine} onClose={() => setRoutine(null)} />}
+      {yearOpen && <YearStory year={year} onClose={() => { setYearOpen(false); setYearHidden(true); }} onShare={() => setSharing(true)} />}
       {sharing && <ShareDialog onClose={() => setSharing(false)} />}
     </section>
   );
 }
 
 type DayItem = ReturnType<typeof dayItems>['items'][number];
+
+/** Yang masih bisa dikerjakan hari ini, untuk mode rutinitas. */
+const todo = (items: DayItem[]) => items.filter((i) => !i.done && !i.skipped && i.habit.kind !== 'avoid').map((i) => i.habit);
 
 /** Kelompokkan baris Hari Ini menurut waktu (pagi/siang/malam) atau kategori. */
 function groups(by: GroupBy, items: DayItem[], cats: Category[]) {

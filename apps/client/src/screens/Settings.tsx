@@ -7,6 +7,7 @@ import { Logo } from '../components/Art';
 import { Glyph } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
+import { SubTabs, useSubTab } from '../components/SubTabs';
 import { ApiError, api } from '../lib/api';
 import { desktopBridge, isNative, notificationPermission, notifyNow, platformName, requestNotificationPermission } from '../lib/platform';
 import { type Accent, type FontStyle, type Settings as SettingsT, type TextSize, type Theme, actions, getState, useStore } from '../lib/store';
@@ -39,12 +40,23 @@ const FONTS: [FontStyle, string, string][] = [['modern', 'Modern', 'Plus Jakarta
 
 const ACCENTS: [Accent, string][] = [['evergreen', 'Evergreen'], ['terracotta', 'Terakota'], ['ocean', 'Samudra'], ['lavender', 'Lavender'], ['mono', 'Monokrom']];
 
+const TABS = [
+  { id: 'tampilan', label: 'Tampilan' },
+  { id: 'akun', label: 'Akun' },
+  { id: 'notifikasi', label: 'Notifikasi' },
+  { id: 'cadangan', label: 'Cadangan' },
+  { id: 'lainnya', label: 'Lainnya' },
+] as const;
+const TAB_IDS = TABS.map((x) => x.id);
+
 export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   const settings = useStore((s) => s.settings);
   const auth = useStore((s) => s.auth);
   const sync = useStore((s) => s.sync);
   const pending = useStore((s) => s.dirtyHabits.length + s.dirtyCheckins.length);
   const update = useUpdate();
+  const [tab, setTab] = useSubTab('pengaturan', TAB_IDS);
+  const hasUpdate = update.status === 'available' || update.status === 'ready';
   // 'klasik' = nilai bawaan versi lama; sekarang tampil sama dengan Modern.
   const font = settings.fontStyle === 'klasik' ? 'modern' : settings.fontStyle;
   const [msg, setMsg] = useState<string | null>(null);
@@ -84,7 +96,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
     : update.status === 'installing' ? `Memasang versi ${update.info.version}…`
     : update.status === 'current' ? `Sudah versi terbaru · dicek ${new Date(update.checkedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`
     : update.status === 'error' ? `Gagal memeriksa: ${update.message}`
-    : update.status === 'unavailable' ? (DEMO ? 'Tidak tersedia di prototipe' : 'Atur alamat server di bagian Akun untuk memeriksa pembaruan')
+    : update.status === 'unavailable' ? (DEMO ? 'Tidak tersedia di prototipe' : 'Atur alamat server di tab Akun untuk memeriksa pembaruan')
     : 'Belum diperiksa';
 
   return (
@@ -94,10 +106,10 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
       </header>
       {msg && <p className="notice" role="status"><Glyph name="bell" size={18} /> <span className="grow">{msg}</span> <button className="link" onClick={() => setMsg(null)}>Tutup</button></p>}
 
+      <SubTabs label="Bagian pengaturan" tabs={TABS.map((x) => ({ ...x, dot: x.id === 'lainnya' && hasUpdate }))} value={tab} onPick={setTab} />
       <div className="settings-grid">
-        <div className="settings-col">
+        {tab === 'tampilan' && (
         <div className="card">
-          <CardHead title="Profil & tampilan" />
           <label className="field">
             <span>Nama panggilan</span>
             <input value={settings.name} maxLength={40} onChange={(e) => actions.setSettings({ name: e.target.value })} placeholder="mis. Hendra" />
@@ -144,16 +156,8 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           </Row>
           <button className="btn ghost desktop-only" onClick={onShortcuts}>Pintasan keyboard</button>
         </div>
-        <div className="card">
-          <CardHead title="Keamanan & kesehatan" />
-          <Row title="Kunci aplikasi" sub={settings.lock ? `Aktif · ${settings.lock.biometric ? 'PIN atau biometrik' : 'PIN'}` : 'Minta PIN saat aplikasi dibuka'}>
-            <button className="btn ghost small" onClick={() => setShowLock(true)}><Icon name="lock" size={16} /> {settings.lock ? 'Atur' : 'Aktifkan'}</button>
-          </Row>
-          {healthAvailable() && <HealthRow />}
-          {!healthAvailable() && <p className="muted small">Check-in otomatis dari langkah, tidur, dan olahraga tersedia di aplikasi Android lewat Health Connect.</p>}
-        </div>
-        </div>
-        <div className="settings-col">
+        )}
+        {tab === 'akun' && (
         <div className="card">
           <CardHead title="Akun & sinkronisasi" sub="Satu akun untuk HP, tablet, dan komputer" />
           {DEMO ? (
@@ -181,6 +185,8 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
             <AuthForm defaultServer={settings.server} />
           )}
         </div>
+        )}
+        {tab === 'notifikasi' && (
         <div className="card">
           <CardHead title="Notifikasi" sub={perm === 'denied' ? 'Izin ditolak di sistem' : perm === 'unsupported' ? 'Tidak didukung di perangkat ini' : undefined} />
           <Row title="Pengingat kebiasaan" sub="Pada jam yang diatur di setiap kebiasaan">
@@ -204,11 +210,19 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           <p className="muted small">Di Android notifikasi dijadwalkan sistem, jadi tetap muncul saat aplikasi ditutup. Di komputer dan web, notifikasi muncul selama aplikasi terbuka.</p>
           <button className="btn ghost" onClick={() => void testNotif()} disabled={perm === 'unsupported'}>Kirim notifikasi uji</button>
         </div>
+        )}
+        {tab === 'cadangan' && <DataCard CardHead={CardHead} />}
+        {tab === 'lainnya' && (
+          <>
+        <div className="card">
+          <CardHead title="Keamanan & kesehatan" />
+          <Row title="Kunci aplikasi" sub={settings.lock ? `Aktif · ${settings.lock.biometric ? 'PIN atau biometrik' : 'PIN'}` : 'Minta PIN saat aplikasi dibuka'}>
+            <button className="btn ghost small" onClick={() => setShowLock(true)}><Icon name="lock" size={16} /> {settings.lock ? 'Atur' : 'Aktifkan'}</button>
+          </Row>
+          {healthAvailable() && <HealthRow />}
+          {!healthAvailable() && <p className="muted small">Check-in otomatis dari langkah, tidur, dan olahraga tersedia di aplikasi Android lewat Health Connect.</p>}
         </div>
-
-        <DataCard CardHead={CardHead} />
-
-        <div className="card span-2">
+        <div className="card">
           <div className="about">
             <Logo size={40} />
             <div className="grow">
@@ -230,6 +244,8 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           </Row>
           {update.status === 'available' && update.info.notes && <p className="notice small"><Glyph name="star" size={18} /> {update.info.notes}</p>}
         </div>
+          </>
+        )}
       </div>
 
       {showLogout && (

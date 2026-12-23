@@ -19,14 +19,14 @@ const CATS = [
 ];
 
 const HABITS = [
-  { name: LONG, icon: 'read', color: '#6d55c7', target: 100000, unit: 'halaman buku bergambar.', reminder: '05:30', reminders: ['05:30', '12:00', '15:15', '18:45', '21:30'], category: CATS[0].name, goalDays: 366, value: 99999, note: NOTE, mood: 5 },
+  { name: LONG, icon: 'read', color: '#6d55c7', target: 100000, unit: 'halaman buku bergambar.', reminder: '05:30', reminders: ['05:30', '12:00', '15:15', '18:45', '21:30'], category: CATS[0].name, goalDays: 366, value: 99999, note: NOTE, mood: 5, cue: `${WORD} dan` },
   { name: WORD, icon: 'save', color: '#b7802f', target: 7, unit: 'laporankeuanganbulanan12', category: CATS[2].name, timeOfDay: 'morning', reminder: '23:59', value: 3 },
-  { name: 'X', icon: 'check', color: '#56657a', category: CATS[1].name },
+  { name: 'X', icon: 'check', color: '#56657a', category: CATS[1].name, cue: 'menyikat gigi dan menyiapkan sarapan untuk seluruh keluarga' },
   { name: 'Lari 🏃🏽‍♀️👨‍👩‍👧‍👦 pagi', icon: '👨‍👩‍👧‍👦', color: '#cf6a2c', timeOfDay: 'afternoon' },
   { name: 'Ikon dari versi lain', icon: 'telescope', color: '#14857a', timeOfDay: 'afternoon' },
   { name: `Tanpa ${WORD}`, icon: 'detox', color: '#c2415d', kind: 'avoid', timeOfDay: 'evening', value: 1000000, note: NOTE },
   { name: 'Olahraga mingguan dengan target yang sangat besar', icon: 'strength', color: '#1e6b47', frequency: { kind: 'weeklyTotal' }, target: 100000, unit: 'menit', timeOfDay: 'evening', value: 54321.75 },
-  { name: 'Dilewati hari ini karena sedang dalam perjalanan jauh', icon: 'walk', color: '#2f6fb0', timeOfDay: 'evening', value: -1 },
+  { name: 'Dilewati hari ini karena sedang dalam perjalanan jauh', icon: 'walk', color: '#2f6fb0', timeOfDay: 'evening', value: -1, pausedUntil: '2099-12-31' },
   { name: LONG.slice(0, 60), icon: 'water', color: '#2f6fb0', timeOfDay: 'anytime', frequency: { kind: 'weekdays', days: [0, 1, 2, 3, 4, 5, 6] }, target: 0.25, unit: 'galon' },
 ];
 

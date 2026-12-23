@@ -28,7 +28,7 @@ const clickText = async (page, sel, text) => (await page.waitForSelector(xp(sel,
 const waitText = (page, text, timeout = 15_000) => page.waitForFunction((t) => document.body.innerText.includes(t), { timeout }, text);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function auth(page, mode) {
-  await page.goto(BASE + '#pengaturan', { waitUntil: 'networkidle0' });
+  await page.goto(BASE + '#pengaturan/akun', { waitUntil: 'networkidle0' });
   await page.waitForSelector('input[type=email]', { timeout: 10_000 }); // layar Pengaturan dimuat saat dibuka
   if (mode === 'register') await clickText(page, 'button', 'Daftar');
   await page.type('input[type=email]', email);
@@ -37,7 +37,7 @@ async function auth(page, mode) {
   await waitText(page, 'Masuk sebagai');
 }
 const syncNow = async (page) => {
-  await page.goto(BASE + '#pengaturan', { waitUntil: 'networkidle0' });
+  await page.goto(BASE + '#pengaturan/akun', { waitUntil: 'networkidle0' });
   await clickText(page, 'button', 'Sinkronkan');
   await waitText(page, 'Tersinkron');
 };
@@ -109,7 +109,7 @@ try {
   await d.waitForSelector('#habit-form input');
   assert.equal(await d.$eval('#habit-form input', (e) => e.value), 'Baca (salinan)');
   await d.keyboard.press('Escape');
-  await d.goto(BASE + '#progres', { waitUntil: 'networkidle0' });
+  await d.goto(BASE + '#progres/jurnal', { waitUntil: 'networkidle0' });
   await waitText(d, 'Jurnal dan suasana hati');
   log('Duplikat dan jurnal tampil');
 
