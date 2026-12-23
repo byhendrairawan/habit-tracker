@@ -48,11 +48,11 @@ npm run android:apk     # butuh Android SDK + JDK 21
 docker compose up -d    # server + web (set JWT_SECRET)
 ```
 
-Atau dorong tag `vX.Y.Z` ke GitHub: workflow **Release** membangun semua paket dan melampirkannya ke GitHub Release.
-Aplikasi Android/desktop hasil rilis langsung mengarah ke server online `https://habit-tracker-sync.vercel.app` (ganti lewat variabel repo `DEFAULT_SERVER_URL`), dan secret
-`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` untuk APK/AAB bertanda tangan.
+### Rilis
 
-`HabitTracker-debug.apk` ditandatangani dengan kunci tetap `apps/client/android/app/debug.keystore`, sehingga versi baru bisa dipasang di atas versi lama. Repo ini publik, jadi siapa pun bisa membuat APK dengan tanda tangan yang sama: pasang APK hanya dari halaman rilis ini, atau ganti kuncinya (perlu copot pasang satu kali). APK sebelum v1.7.0 memakai kunci lain dan harus dicopot satu kali.
+Repo ini privat, jadi pemasang diterbitkan di repo publik [habit-tracker-unduhan](https://github.com/byhendrairawan/habit-tracker-unduhan), tempat aplikasi mengambil pembaruannya. Workflow di repo itu (salinannya di `deploy/unduhan/`) mengambil kode dari sini dengan `SOURCE_TOKEN`, membangun semua paket, lalu merilisnya. Jalankan workflow **Rilis** di sana dengan nomor versi; workflow **Uji** memasang dan memperbarui paket sungguhan di Windows dan Linux.
+
+Secret di repo unduhan: `SOURCE_TOKEN` (fine-grained, hanya repo ini, Contents: Read-only), `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`. APK ditandatangani dengan kunci dari secret itu (alias `habit`). Bila kunci hilang atau diganti, APK lama harus dicopot satu kali; ini berlaku untuk APK sampai v1.7.0. Peta sumber (`*.map`) dihapus sebelum paket dibuat.
 
 ## Konfigurasi server
 
@@ -76,7 +76,7 @@ Aplikasi memeriksa versi baru saat dibuka dan setiap 6 jam (Pengaturan › Perba
 - **Android**: APK diunduh sendiri. Android 12+ memasangnya saat aplikasi di latar belakang setelah izin "pasang aplikasi tidak dikenal" diberikan satu kali; versi lebih lama menampilkan dialog sistem.
 - **Web**: memuat ulang; versi dibaca dari `GET /api/app/latest`, jadi deploy server bersama rilis.
 
-Rilis harus memuat `latest.yml`, `latest-linux.yml`, dan `*.blockmap` (dibuat workflow **Release**) dan repo harus publik agar aplikasi bisa mengunduhnya. Uji: `node e2e/desktop-update.mjs build`, lalu `run`.
+Rilis harus memuat `latest.yml`, `latest-linux.yml`, dan `*.blockmap` (dibuat workflow **Rilis**). Uji: `node e2e/desktop-update.mjs build`, lalu `run`.
 
 ### Notifikasi
 

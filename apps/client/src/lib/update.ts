@@ -109,8 +109,9 @@ interface AppUpdatePlugin {
 }
 const AppUpdate = registerPlugin<AppUpdatePlugin>('AppUpdate');
 
-const RELEASE_API = 'https://api.github.com/repos/byhendrairawan/habit-tracker/releases/latest';
-const APK = 'HabitTracker-debug.apk';
+// Repo publik khusus berkas pemasang; repo kode privat, jadi aplikasi tidak bisa mengunduh dari sana.
+const RELEASE_API = 'https://api.github.com/repos/byhendrairawan/habit-tracker-unduhan/releases/latest';
+const APK = 'HabitTracker.apk';
 
 async function checkAndroid() {
   const r = (await getJson(RELEASE_API)) as { tag_name?: string; assets?: { name: string }[] };

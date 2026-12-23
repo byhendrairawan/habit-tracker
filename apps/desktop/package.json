@@ -69,7 +69,7 @@
     "publish": {
       "provider": "github",
       "owner": "byhendrairawan",
-      "repo": "habit-tracker"
+      "repo": "habit-tracker-unduhan"
     }
   },
   "desktopName": "habit-tracker.desktop",

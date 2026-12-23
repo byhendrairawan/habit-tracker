@@ -29,15 +29,15 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Pembaruan dari dalam aplikasi: unduh APK rilis GitHub, lalu pasang lewat PackageInstaller.
+ * Pembaruan dari dalam aplikasi: unduh APK dari repo publik khusus unduhan, lalu pasang lewat PackageInstaller.
  * Sistem menolak APK yang kunci tanda tangannya berbeda dari aplikasi yang terpasang.
  * Android 12+: setelah arm(), versi baru dipasang tanpa dialog saat aplikasi masuk latar belakang.
  */
 @CapacitorPlugin(name = "AppUpdate")
 public class AppUpdatePlugin extends Plugin {
 
-    private static final String BASE = "https://github.com/byhendrairawan/habit-tracker/releases/download/v";
-    private static final String APK = "/HabitTracker-debug.apk";
+    private static final String BASE = "https://github.com/byhendrairawan/habit-tracker-unduhan/releases/download/v";
+    private static final String APK = "/HabitTracker.apk";
     private static final long BACKGROUND_DELAY_MS = 4000;
     private static PluginCall installCall;
 

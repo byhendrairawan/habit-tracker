@@ -1,0 +1,48 @@
+name: Uji
+# Memasang paket sungguhan, lalu memastikan aplikasi memperbarui diri dan terbuka lagi.
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { description: 'Cabang atau commit kode', required: false, default: main }
+      versi_lama: { description: 'Commit kode versi lama untuk uji pasang di atas aplikasi yang berjalan', required: false, default: 2e3222d }
+
+permissions:
+  contents: read
+
+jobs:
+  pembaruan:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, windows-latest] }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: byhendrairawan/habit-tracker
+          ref: ${{ inputs.ref || 'main' }}
+          token: ${{ secrets.SOURCE_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm run build -w @habit/client
+      - run: node e2e/desktop-update.mjs build
+      - name: Linux (AppImage)
+        if: runner.os == 'Linux'
+        run: ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a node e2e/desktop-update.mjs run
+      - name: Ambil kode versi lama
+        if: runner.os == 'Windows'
+        uses: actions/checkout@v4
+        with:
+          repository: byhendrairawan/habit-tracker
+          ref: ${{ inputs.versi_lama }}
+          token: ${{ secrets.SOURCE_TOKEN }}
+          persist-credentials: false
+          path: lama
+      - name: Windows (pasang di atas versi lama yang berjalan, lalu pembaruan otomatis)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          (cd lama && npm ci && npm run build -w @habit/client && npm run dist:win -w @habit/desktop)
+          pip install -q pywinauto
+          OLD_SETUP="$(cygpath -w "$(ls "$PWD"/lama/apps/desktop/release/HabitTracker-Setup-*.exe)")" node e2e/desktop-update.mjs run
