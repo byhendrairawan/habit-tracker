@@ -23,9 +23,9 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // Kunci tanda tangan hanya ada di GitHub Secrets, tidak pernah di repo maupun riwayatnya.
+    // Kunci tanda tangan diberikan lewat env saat merilis (deploy/unduhan/apk.sh), tidak pernah di repo.
     // Paket debug yang dibagikan memakai kunci yang sama agar versi baru bisa dipasang di atas versi lama.
-    // Tanpa secret (build lokal, PR) dipakai kunci debug bawaan Android di mesin itu.
+    // Tanpa env itu (build lokal, PR) dipakai kunci debug bawaan Android di mesin itu.
     signingConfigs {
         release {
             if (System.getenv("ANDROID_KEYSTORE_PATH")) {
