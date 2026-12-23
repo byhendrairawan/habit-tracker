@@ -47,6 +47,10 @@ export interface Habit extends SyncFields {
   category?: string;
   /** Pemicu: kegiatan yang mendahului kebiasaan ini, mis. "menyeduh kopi" (dibaca "Setelah menyeduh kopi"). */
   cue?: string;
+  /** Versi kecil sekitar dua menit untuk hari sibuk, mis. "baca 1 halaman". */
+  mini?: string;
+  /** Identitas yang didukung kebiasaan ini, tanpa kata "Saya": "orang yang rajin membaca". */
+  identity?: string;
   /** Dijeda sampai dan termasuk tanggal ini; hari-harinya ditandai dilewati. */
   pausedUntil?: DateKey;
   /** Tantangan: jumlah hari target sejak startDate, mis. 30. */
@@ -68,6 +72,8 @@ export interface CheckIn extends SyncFields {
   note?: string;
   /** Suasana hati 1–5. */
   mood?: number;
+  /** Versi kecil dilakukan hari itu: dihitung selesai walau `value` di bawah target. */
+  mini?: boolean;
   /**
    * Hanya di permintaan sinkron: nilai terakhir yang diketahui server sebelum perubahan lokal.
    * Server memakainya untuk menggabungkan hitungan dari dua perangkat (bukan saling menimpa).

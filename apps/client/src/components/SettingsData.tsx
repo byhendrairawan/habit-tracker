@@ -104,7 +104,7 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
     for (const c of list) {
       const h = byId.get(c.habitId)!;
       const avoid = h.kind === 'avoid';
-      const status = c.value === SKIP_VALUE ? 'dilewati' : avoid ? (c.value > 0 ? 'terjadi' : 'bersih') : c.value >= h.target ? 'selesai' : c.value > 0 ? 'sebagian' : '';
+      const status = c.value === SKIP_VALUE ? 'dilewati' : avoid ? (c.value > 0 ? 'terjadi' : 'bersih') : c.value >= h.target ? 'selesai' : c.mini && h.frequency.kind !== 'weeklyTotal' ? 'versi kecil' : c.value > 0 ? 'sebagian' : '';
       rows.push([c.date, h.name, h.category ?? '', avoid ? 'dihindari' : 'dibangun', c.value === SKIP_VALUE ? '' : c.value, avoid ? '' : h.target, h.unit, status, c.mood ?? '', c.note ?? '']);
     }
     try {

@@ -27,6 +27,8 @@ export function validateHabit(h: unknown): string | null {
   if (o.kind !== undefined && o.kind !== 'build' && o.kind !== 'avoid') return 'kind';
   if (o.category !== undefined && !isStr(o.category, 24)) return 'category';
   if (o.cue !== undefined && !isStr(o.cue, 60)) return 'cue';
+  if (o.mini !== undefined && !isStr(o.mini, 60)) return 'mini';
+  if (o.identity !== undefined && !isStr(o.identity, 60)) return 'identity';
   if (o.pausedUntil !== undefined && (typeof o.pausedUntil !== 'string' || !isValidKey(o.pausedUntil))) return 'pausedUntil';
   if (o.goalDays !== undefined && !(Number.isInteger(o.goalDays) && (o.goalDays as number) >= 1 && (o.goalDays as number) <= 366)) return 'goalDays';
   if (o.health !== undefined && !(HEALTH_SOURCES as readonly string[]).includes(o.health as string)) return 'health';
@@ -64,6 +66,7 @@ export function validateCheckIn(c: unknown): string | null {
   if (!isNum(o.updatedAt) || typeof o.deleted !== 'boolean') return 'meta';
   if (o.note !== undefined && !isStr(o.note, 280)) return 'note';
   if (o.mood !== undefined && !(Number.isInteger(o.mood) && (o.mood as number) >= 1 && (o.mood as number) <= 5)) return 'mood';
+  if (o.mini !== undefined && typeof o.mini !== 'boolean') return 'mini';
   if (o.base !== undefined && !(isNum(o.base) && o.base >= 0 && o.base <= 1_000_000)) return 'base';
   return null;
 }

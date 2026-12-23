@@ -1,4 +1,4 @@
-import { activeDayStreak, addDays, badges, weekStart, bestActiveDayStreak, completionRate, habitStreak, isAvoid, lastWeekStart, recapYear, series, totalCheckIns } from '@habit/core';
+import { activeDayStreak, addDays, badges, weekStart, bestActiveDayStreak, completionRate, habitStreak, identities, isAvoid, lastWeekStart, recapYear, series, totalCheckIns } from '@habit/core';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityCalendar, TrendLine, WeekBars } from '../components/Charts';
 import { DayDetail } from '../components/DayDetail';
@@ -11,7 +11,7 @@ import { SubTabs, useSubTab } from '../components/SubTabs';
 import { YearStory } from '../components/YearRecap';
 import { toast } from '../lib/toast';
 import { HabitTile } from '../components/Glyph';
-import { pct } from '../lib/format';
+import { fmtNum, pct } from '../lib/format';
 import { ShareDialog } from '../components/ShareDialog';
 import { Icon } from '../components/Icon';
 import { useData, useToday } from '../lib/hooks';
@@ -119,6 +119,8 @@ export function Progress() {
   }, [tab, active, idx, t, range]);
   const rows = useMemo(() => tab !== 'kebiasaan' ? null : active.map((h) => ({ h, st: habitStreak(h, idx, t), power: isAvoid(h) ? null : strengthNow(h, idx, t) })), [tab, active, idx, t]);
 
+  const who = useMemo(() => tab !== 'kebiasaan' ? [] : identities(activeCat ? active : habits, idx, t), [tab, activeCat, active, habits, idx, t]);
+
   return (
     <section className="screen progress">
       <header className="screen-head">
@@ -213,6 +215,20 @@ export function Progress() {
             <h2 className="card-title">Kebun kebiasaan</h2>
             <Garden big />
           </div>
+          {who.length > 0 && (
+            <div className="card">
+              <h2 className="card-title">Identitas</h2>
+              <p className="muted small power-note">Setiap kali kebiasaan selesai, satu suara masuk untuk identitas yang didukungnya.</p>
+              <ul className="streak-list">
+                {who.map((w) => (
+                  <li key={w.text}>
+                    <span className="grow"><span className="power-name">Saya {w.text}</span><span className="muted small">{w.habits.map((h) => h.name).join(', ')}</span></span>
+                    <span className="streak-side"><span className="streak-num">{fmtNum(w.total)} suara</span><span className="muted small">{fmtNum(w.week)} sejak Senin</span></span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="card">
             <h2 className="card-title">Kekuatan dan streak</h2>
             {rows.length === 0 ? <p className="muted small">Belum ada kebiasaan aktif.</p> : (

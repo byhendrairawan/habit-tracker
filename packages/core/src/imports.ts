@@ -310,10 +310,11 @@ export function buildImport(r: ImportResult, o: BuildImportOptions) {
     const nextValue = prevLive && prevLive.value >= value ? prevLive.value : value;
     const note = e.note || prevLive?.note;
     const mood = e.mood || prevLive?.mood;
+    const mini = nextValue >= 0 && prevLive?.mini;
     if (prevLive && nextValue === prevLive.value && note === prevLive.note && mood === prevLive.mood) continue;
     checkins.set(id, {
-      id, habitId: h.id, date: e.date, value: nextValue, updatedAt: o.now, deleted: nextValue === 0 && !note && !mood,
-      ...(note && { note }), ...(mood && { mood }),
+      id, habitId: h.id, date: e.date, value: nextValue, updatedAt: o.now, deleted: nextValue === 0 && !note && !mood && !mini,
+      ...(note && { note }), ...(mood && { mood }), ...(mini && { mini }),
     });
   }
   return { habits, checkins: [...checkins.values()], matched: r.habits.length - habits.length, skipped };

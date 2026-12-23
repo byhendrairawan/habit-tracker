@@ -154,6 +154,9 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           <Row title="Hitam pekat (AMOLED)" sub="Latar hitam murni saat tema gelap, lebih hemat baterai di layar OLED">
             <input type="checkbox" className="toggle" aria-label="Hitam pekat (AMOLED)" checked={settings.amoled} onChange={(e) => actions.setSettings({ amoled: e.target.checked })} />
           </Row>
+          <Row title="Kutipan Atomic Habits" sub="Satu kutipan atau gagasan per hari di layar Hari Ini">
+            <input type="checkbox" className="toggle" aria-label="Kutipan Atomic Habits" checked={settings.quotes} onChange={(e) => actions.setSettings({ quotes: e.target.checked })} />
+          </Row>
           <button className="btn ghost desktop-only" onClick={onShortcuts}>Pintasan keyboard</button>
         </div>
         )}

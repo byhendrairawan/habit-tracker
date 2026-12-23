@@ -62,10 +62,12 @@ export interface Settings {
   onboarded: boolean;
   /** Masa libur 'YYYY-MM-DD/YYYY-MM-DD' ('' = tidak ada): semua kebiasaan di rentang itu ditandai dilewati. */
   holiday: string;
+  /** Kutipan dan gagasan Atomic Habits di layar Hari Ini. */
+  quotes: boolean;
 }
 
 /** Setelan yang ikut tersinkron antar perangkat; sisanya khusus perangkat ini. */
-export const SYNCED_PREFS = ['name', 'theme', 'accent', 'groupBy', 'fontStyle', 'textSize', 'dailySummary', 'summaryTime', 'milestones', 'sound', 'holiday'] as const;
+export const SYNCED_PREFS = ['name', 'theme', 'accent', 'groupBy', 'fontStyle', 'textSize', 'dailySummary', 'summaryTime', 'milestones', 'sound', 'holiday', 'quotes'] as const;
 type SyncedKey = (typeof SYNCED_PREFS)[number];
 
 export interface State {
@@ -111,7 +113,7 @@ function initial(): State {
     auth: null,
     settings: {
       name: '', theme: 'system', reminders: false, server: DEFAULT_SERVER, dailySummary: false, summaryTime: '20:00', milestones: true, updateCheck: true,
-      sound: false, accent: 'evergreen', amoled: false, groupBy: 'time', todayView: 'day', fontStyle: 'modern', textSize: 'm', backup: 'daily', lock: null, onboarded: false, holiday: '',
+      sound: false, accent: 'evergreen', amoled: false, groupBy: 'time', todayView: 'day', fontStyle: 'modern', textSize: 'm', backup: 'daily', lock: null, onboarded: false, holiday: '', quotes: true,
     },
     sync: { status: 'idle', lastSyncAt: null, error: null },
     selectedDate: today(),
@@ -258,6 +260,16 @@ function putCheckIn(c: CheckIn) {
   });
 }
 
+/**
+ * Bagian check-in yang bertahan saat nilainya berubah: catatan, suasana hati, dan tanda versi kecil.
+ * Tanpa `mini`, tandanya ikut selama masih ada progres; mengosongkan atau melewati hari menghapusnya.
+ */
+function extras(prev: CheckIn | undefined, value: number, mini?: boolean): Pick<CheckIn, 'deleted' | 'note' | 'mood' | 'mini'> {
+  const p = prev && !prev.deleted ? prev : undefined;
+  const m = mini ?? (!!p?.mini && value > 0);
+  return { deleted: value === 0 && !p?.note && !p?.mood && !m, ...(p?.note && { note: p.note }), ...(p?.mood && { mood: p.mood }), ...(m && { mini: true }) };
+}
+
 let onChange: (() => void) | null = null;
 /** Dipanggil setelah setiap perubahan lokal (dipakai engine sinkronisasi). */
 export function setChangeHandler(fn: (() => void) | null) {
@@ -305,14 +317,21 @@ export const actions = {
   },
 
   /** Atur nilai progres (0 = hapus). SKIP_VALUE (-1) hanya lewat actions.skip. */
-  setValue(habitId: string, date: string, value: number) {
+  setValue(habitId: string, date: string, value: number, mini?: boolean) {
     const id = checkInId(habitId, date);
     const v = value === SKIP_VALUE ? SKIP_VALUE : Math.max(0, value);
-    const prev = state.checkins[id];
-    const keep = prev && !prev.deleted ? { ...(prev.note && { note: prev.note }), ...(prev.mood && { mood: prev.mood }) } : {};
-    const c: CheckIn = { id, habitId, date, value: v, updatedAt: now(), deleted: v === 0 && !keep.note && !keep.mood, ...keep };
-    putCheckIn(c);
+    putCheckIn({ id, habitId, date, value: v, updatedAt: now(), ...extras(state.checkins[id], v, mini) });
     onChange?.();
+  },
+
+  /** Selesaikan hari itu lewat versi kecil; progres yang sudah ada tetap tersimpan. */
+  setMini(habitId: string, date: string) {
+    actions.setValue(habitId, date, Math.max(0, actions.valueOf(habitId, date)), true);
+  },
+
+  isMini(habitId: string, date: string): boolean {
+    const c = state.checkins[checkInId(habitId, date)];
+    return !!c && !c.deleted && !!c.mini;
   },
 
   /** Simpan catatan dan/atau suasana hati untuk satu hari (tanpa mengubah progres). */
@@ -320,8 +339,9 @@ export const actions = {
     const id = checkInId(habitId, date);
     const prev = state.checkins[id];
     const value = prev && !prev.deleted ? prev.value : 0;
+    const mini = !!prev && !prev.deleted && !!prev.mini;
     const n = note.trim().slice(0, 280);
-    const c: CheckIn = { id, habitId, date, value, updatedAt: now(), deleted: value === 0 && !n && !mood, ...(n && { note: n }), ...(mood && { mood }) };
+    const c: CheckIn = { id, habitId, date, value, updatedAt: now(), deleted: value === 0 && !n && !mood && !mini, ...(n && { note: n }), ...(mood && { mood }), ...(mini && { mini }) };
     putCheckIn(c);
     onChange?.();
   },
@@ -353,10 +373,8 @@ export const actions = {
       let bases = s.bases;
       for (const { habitId, date, value } of list) {
         const id = checkInId(habitId, date);
-        const prev = checkins[id];
-        const keep = prev && !prev.deleted ? { ...(prev.note && { note: prev.note }), ...(prev.mood && { mood: prev.mood }) } : {};
         bases = withBase({ ...s, bases }, id);
-        checkins[id] = { id, habitId, date, value, updatedAt: now(), deleted: value === 0 && !keep.note && !keep.mood, ...keep };
+        checkins[id] = { id, habitId, date, value, updatedAt: now(), ...extras(checkins[id], value) };
         dirty.add(id);
       }
       noteChange(s.checkins, checkins, list.map((x) => checkInId(x.habitId, x.date)));

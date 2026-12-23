@@ -1,7 +1,7 @@
 import { type Habit, SKIP_VALUE, addDays, checkInId, indexCheckIns, isAvoid, periodProgressUntil, weekStart } from '@habit/core';
 import { memo, useEffect, useRef, useState } from 'react';
-import { commit, isPaused, valueAfter } from '../lib/checkin';
-import { cueLabel, fmtNum, habitScheduleLabel, progressLabel, shortDate } from '../lib/format';
+import { commit, commitMini, hasMini, isPaused, valueAfter } from '../lib/checkin';
+import { clip, cueLabel, fmtNum, habitScheduleLabel, progressLabel, shortDate } from '../lib/format';
 import { MOODS, NoteDialog } from './NoteDialog';
 import { TimerDialog, isTimed } from './TimerDialog';
 import { celebrate, haptic } from '../lib/platform';
@@ -39,8 +39,8 @@ function weekCheckins(all: Record<string, CheckIn>, habitId: string, date: strin
   return out;
 }
 
-export const HabitRow = memo(function HabitRow({ habit, value, done: dayDone, skipped, date, locked, onEdit }: {
-  habit: Habit; value: number; done: boolean; skipped?: boolean; date: string; locked?: boolean; onEdit: (h: Habit) => void;
+export const HabitRow = memo(function HabitRow({ habit, value, done: dayDone, mini, skipped, nudge, date, locked, onEdit }: {
+  habit: Habit; value: number; done: boolean; mini?: boolean; skipped?: boolean; /** Tawarkan versi kecil di bawah baris. */ nudge?: boolean; date: string; locked?: boolean; onEdit: (h: Habit) => void;
 }) {
   const avoid = isAvoid(habit);
   const weekly = habit.frequency.kind === 'weeklyTotal';
@@ -134,6 +134,7 @@ export const HabitRow = memo(function HabitRow({ habit, value, done: dayDone, sk
         ? `Tambah ${step} ${habit.unit} untuk ${habit.name}`
         : `Tandai ${habit.name} selesai`;
 
+  const canMini = hasMini(habit) && !done && !skipped && !locked;
   const canSkip = !avoid && !['perWeek', 'perMonth', 'weeklyTotal'].includes(habit.frequency.kind) && !locked;
   const timed = isTimed(habit) && !locked && !done && !skipped;
   // Tombol tambahan duduk di kiri lingkaran, sehingga semua lingkaran sejajar dalam satu kolom.
@@ -144,6 +145,7 @@ export const HabitRow = memo(function HabitRow({ habit, value, done: dayDone, sk
   const skipsLeft = canSkip && !skipped ? MAX_SKIPS_PER_WEEK - skipsThisWeek(habit.id, date) : 0;
 
   return (
+    <>
     <li className={`habit-row${done && !avoid ? ' is-done' : ''}${avoid ? ' is-avoid' : ''}${slips ? ' slipped' : ''}${flash ? ' flash' : ''}${skipped ? ' is-skipped' : ''}${extra ? ' has-extra' : ''}`} style={{ ['--habit' as string]: habit.color, ['--fill' as string]: `${fill}%` }}>
       <button
         className="habit-main"
@@ -168,6 +170,7 @@ export const HabitRow = memo(function HabitRow({ habit, value, done: dayDone, sk
               <>
                 <span className="lbl">{avoid
                   ? (slips ? `Terjadi ${fmtNum(slips)}× hari ini` : locked ? 'Dihindari' : 'Bersih hari ini')
+                  : mini ? `Versi kecil${habit.mini ? `: ${habit.mini}` : ''}`
                   : multi ? progressLabel(habit, shownValue) : cueLabel(habit) || habitScheduleLabel(habit)}</span>
                 {multi && habit.cue && !done && <span className="lbl cue">{cueLabel(habit)}</span>}
               </>
@@ -204,8 +207,9 @@ export const HabitRow = memo(function HabitRow({ habit, value, done: dayDone, sk
         <Menu
           label={`Pilihan untuk ${habit.name}`}
           items={[
-            multi && !done && !locked && { label: 'Tandai selesai', icon: <Icon name="check" size={16} />, run: complete },
-            isTimed(habit) && !done && !locked && !skipped && { label: 'Mulai timer', icon: <Icon name="timer" size={16} />, run: () => setTimerOpen(true) },
+            canMini && { label: `Versi kecil: ${clip(habit.mini!, 28)}`, hint: habit.mini, icon: <Icon name="check" size={16} />, run: () => commitMini(habit, date) },
+            ((multi && !done) || mini) && !locked && { label: mini ? 'Selesaikan penuh' : 'Tandai selesai', icon: <Icon name="check" size={16} />, run: complete },
+            isTimed(habit) && (!done || mini) && !locked && !skipped && { label: 'Mulai timer', icon: <Icon name="timer" size={16} />, run: () => setTimerOpen(true) },
             multi && value > 0 && !done && !locked && { label: `Kurangi ${step} ${habit.unit}`, icon: <Icon name="minus" size={16} />, run: () => actions.setValue(habit.id, date, Math.max(0, value - step)) },
             avoid && slips > 0 && !locked && { label: 'Hapus catatan kejadian', icon: <Icon name="undo" size={16} />, run: () => commit(habit, date, 0, `${habit.name}: kembali bersih`, 'undo') },
             !locked && { label: note || mood ? 'Ubah catatan…' : 'Catatan & suasana hati…', icon: <Icon name="note" size={16} />, run: () => setAskNote(true) },
@@ -246,5 +250,9 @@ export const HabitRow = memo(function HabitRow({ habit, value, done: dayDone, sk
         commit(habit, date, v, `${habit.name}: ${progressLabel(habit, v)}`);
       }} />}
     </li>
+    {nudge && canMini && (
+      <li className="mini-line"><button className="chip" onClick={() => commitMini(habit, date)}><span className="muted">Versi kecil:</span> {habit.mini}</button></li>
+    )}
+    </>
   );
 });

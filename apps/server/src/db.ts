@@ -97,10 +97,12 @@ const MIGRATIONS: string[] = [
      used_at INTEGER,
      PRIMARY KEY (user_id, hash)
    );`,
+  // v1.10.0: hari yang diselesaikan lewat versi kecil.
+  'ALTER TABLE checkins ADD COLUMN mini INTEGER;',
 ];
 
 
-// Skema Postgres setara dengan semua migrasi SQLite di atas. Waktu dalam milidetik -> BIGINT.
+// Skema Postgres setara dengan migrasi SQLite di atas; yang pertama merangkum semuanya sampai v1.5.0. Waktu dalam milidetik -> BIGINT.
 const PG_MIGRATIONS: string[] = [
   `CREATE TABLE IF NOT EXISTS users (
      id TEXT PRIMARY KEY,
@@ -187,6 +189,7 @@ const PG_MIGRATIONS: string[] = [
    ALTER TABLE pair_codes ENABLE ROW LEVEL SECURITY;
    ALTER TABLE snapshots ENABLE ROW LEVEL SECURITY;
    ALTER TABLE recovery_codes ENABLE ROW LEVEL SECURITY;`,
+  'ALTER TABLE checkins ADD COLUMN IF NOT EXISTS mini INTEGER;',
 ];
 
 /** Buka database: URL postgres://... memakai Postgres, selain itu path file SQLite (atau ':memory:'). */
