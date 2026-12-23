@@ -14,6 +14,7 @@ cd apps/client/android
 bash ./gradlew assembleDebug --console=plain ${GRADLE_ARGS:-}
 F=app/build/outputs/apk/debug/app-debug.apk
 T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-"$T/apksigner" verify --print-certs "$F" | tee /dev/stderr | grep -qi 26fef78260d23c1db19a1db22b0f3be451a91d2ec8925a458c8092abafc25e8c
+CERT=$("$T/apksigner" verify --print-certs "$F")
+grep -i 26fef78260d23c1db19a1db22b0f3be451a91d2ec8925a458c8092abafc25e8c <<< "$CERT"
 if unzip -l "$F" | grep '\.map$'; then echo "Peta sumber ikut di APK"; exit 1; fi
 cp "$F" "$OUT"
