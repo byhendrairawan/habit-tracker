@@ -108,6 +108,16 @@ export async function notifyNow(title: string, body: string, habitId?: string) {
   }
 }
 
+/** Keadaan pembaruan dari proses utama Electron (apps/desktop/updater.cjs). */
+export interface DesktopUpdateState {
+  supported: boolean;
+  mode?: 'auto' | 'manual';
+  status?: 'idle' | 'checking' | 'current' | 'downloading' | 'ready' | 'installing' | 'error';
+  version?: string;
+  progress?: number;
+  message?: string;
+}
+
 /** Jembatan Electron (preload.cjs). */
 interface DesktopBridge {
   notify?: (o: { title: string; body: string; habitId?: string }) => void;
@@ -115,6 +125,13 @@ interface DesktopBridge {
   setTray?: (o: { title: string; items: { id: string; label: string; done: boolean }[] }) => void;
   setAutostart?: (on: boolean) => void;
   getAutostart?: () => Promise<boolean>;
+  update?: {
+    get: () => Promise<DesktopUpdateState>;
+    check: () => Promise<DesktopUpdateState>;
+    install: () => Promise<boolean>;
+    setAuto: (on: boolean) => void;
+    onState: (fn: (s: DesktopUpdateState) => void) => void;
+  };
   backup?: {
     list: () => Promise<{ name: string; size: number; mtime: number }[]>;
     write: (name: string, data: string) => Promise<boolean>;
@@ -152,7 +169,9 @@ async function snooze(h: Habit) {
     await LocalNotifications.schedule({ notifications: [{ id: SNOOZE_ID + (notifId(h.id) % 100_000), title: h.name, body: reminderBody(h), actionTypeId: ACTION_TYPE, extra: { habitId: h.id }, schedule: { at, allowWhileIdle: true } }] });
     return;
   }
+  snoozed++;
   setTimeout(() => {
+    snoozed--;
     if (needsReminder(getState(), h.id, today())) void notifyNow(h.name, reminderBody(h), h.id);
   }, SNOOZE_MIN * 60_000);
   toast({ title: `Diingatkan lagi ${SNOOZE_MIN} menit`, body: h.name, icon: 'bell' });
@@ -186,6 +205,18 @@ export function initReminderActions(actions: { setValue: (habitId: string, date:
 
 
 let webTimer: ReturnType<typeof setTimeout> | null = null;
+/** Waktu pengingat desktop berikutnya dan jumlah pengingat yang ditunda; keduanya hilang bila aplikasi dimulai ulang. */
+let nextFireAt = 0;
+let snoozed = 0;
+
+/** Sedang ada pekerjaan yang akan terputus bila aplikasi dimulai ulang untuk pembaruan? */
+export function isBusy(now = Date.now()) {
+  if (snoozed > 0 || (nextFireAt >= now - 5_000 && nextFireAt - now < 2 * 60_000)) return true;
+  if ([...document.querySelectorAll('[role="dialog"]')].some((el) => !el.matches('.lock-screen, .onboard'))) return true;
+  const el = document.activeElement;
+  return (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button'].includes(el.type) && el.value !== '') || (el instanceof HTMLTextAreaElement && el.value !== '');
+}
+
 /** Jadwal terakhir yang dipasang di Android; jadwal yang sama tidak dipasang ulang. */
 let lastPlan = '';
 /** Android membatasi alarm per aplikasi (500); sisakan ruang untuk ringkasan dan tunda. */
@@ -285,6 +316,7 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
   }
 
   if (webTimer) clearTimeout(webTimer);
+  nextFireAt = 0;
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   const nowD = new Date();
   const mins = nowD.getHours() * 60 + nowD.getMinutes();
@@ -323,6 +355,7 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
   }
   const due = next[0]!.at;
   const delay = (due - mins) * 60_000 - nowD.getSeconds() * 1000;
+  nextFireAt = Date.now() + delay;
   webTimer = setTimeout(() => {
     next.filter((e) => e.at === due).forEach((e) => e.fire());
     void scheduleNotifications(getState());

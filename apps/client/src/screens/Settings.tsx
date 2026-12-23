@@ -13,7 +13,7 @@ import { type Accent, type FontStyle, type Settings as SettingsT, type TextSize,
 import { signOut, syncNow } from '../lib/sync';
 import { toast } from '../lib/toast';
 import { DEMO } from '../lib/demo';
-import { APP_VERSION, applyUpdate, checkForUpdate, useUpdate } from '../lib/update';
+import { APP_VERSION, applyUpdate, checkForUpdate, setAutoUpdate, useUpdate } from '../lib/update';
 
 export { APP_VERSION };
 
@@ -79,6 +79,9 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   const updateLine =
     update.status === 'checking' ? 'Memeriksa…'
     : update.status === 'available' ? `Versi ${update.info.version} tersedia`
+    : update.status === 'downloading' ? `Mengunduh versi ${update.info.version} · ${update.progress}%`
+    : update.status === 'ready' ? `Versi ${update.info.version} siap. ${update.auto ? 'Dipasang sendiri saat aplikasi tidak dipakai.' : 'Tekan Pasang untuk memperbarui.'}`
+    : update.status === 'installing' ? `Memasang versi ${update.info.version}…`
     : update.status === 'current' ? `Sudah versi terbaru · dicek ${new Date(update.checkedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`
     : update.status === 'error' ? `Gagal memeriksa: ${update.message}`
     : update.status === 'unavailable' ? (DEMO ? 'Tidak tersedia di prototipe' : 'Atur alamat server di bagian Akun untuk memeriksa pembaruan')
@@ -216,12 +219,14 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           <Row title="Pembaruan" sub={<span role="status">{updateLine}</span>}>
             {update.status === 'available' ? (
               <button className="btn primary" onClick={() => void applyUpdate(update.info)}><Glyph name="update" size={18} /> {platformName() === 'Web' ? 'Muat ulang' : 'Unduh'}</button>
+            ) : update.status === 'ready' ? (
+              <button className="btn primary" onClick={() => void applyUpdate(update.info)}><Glyph name="update" size={18} /> Pasang</button>
             ) : (
-              <button className="btn ghost" onClick={() => void checkForUpdate()} disabled={update.status === 'checking'}><Icon name="sync" size={16} /> Periksa pembaruan</button>
+              <button className="btn ghost" onClick={() => void checkForUpdate()} disabled={['checking', 'downloading', 'installing'].includes(update.status)}><Icon name="sync" size={16} /> Periksa pembaruan</button>
             )}
           </Row>
-          <Row title="Periksa otomatis" sub="Saat aplikasi dibuka dan setiap 12 jam">
-            <input type="checkbox" className="toggle" aria-label="Periksa pembaruan otomatis" checked={settings.updateCheck} onChange={(e) => actions.setSettings({ updateCheck: e.target.checked })} />
+          <Row title="Perbarui otomatis" sub={platformName() === 'Web' ? 'Diperiksa saat dibuka dan setiap 6 jam' : 'Diunduh di latar belakang, lalu dipasang saat aplikasi tidak dipakai'}>
+            <input type="checkbox" className="toggle" aria-label="Perbarui otomatis" checked={settings.updateCheck} onChange={(e) => { actions.setSettings({ updateCheck: e.target.checked }); setAutoUpdate(e.target.checked); }} />
           </Row>
           {update.status === 'available' && update.info.notes && <p className="notice small"><Glyph name="star" size={18} /> {update.info.notes}</p>}
         </div>

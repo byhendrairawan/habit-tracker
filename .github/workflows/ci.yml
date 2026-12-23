@@ -44,3 +44,42 @@ jobs:
       - run: npx vitest run --no-file-parallelism
         working-directory: apps/server
         env: { TEST_DATABASE_URL: 'postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' }
+
+  # Paket desktop sungguhan memperbarui diri dari versi ini ke versi berikutnya.
+  desktop-update:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, windows-latest] }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build -w @habit/client
+      - run: node e2e/desktop-update.mjs build
+      - name: Linux (AppImage)
+        if: runner.os == 'Linux'
+        run: ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a node e2e/desktop-update.mjs run
+      - name: Windows (pasang di atas v1.7.0 yang sedang berjalan, lalu pembaruan otomatis)
+        if: runner.os == 'Windows'
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download v1.7.0 -p 'HabitTracker-Setup-*.exe' -D old
+          pip install -q pywinauto
+          OLD_SETUP="$PWD/old/HabitTracker-Setup-1.7.0.exe" node e2e/desktop-update.mjs run
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
+      - run: npm run build -w @habit/client && cd apps/client && npx cap sync android
+      - run: chmod +x gradlew && ./gradlew assembleDebug
+        working-directory: apps/client/android
