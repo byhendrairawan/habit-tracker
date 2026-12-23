@@ -87,13 +87,19 @@ async function linux() {
 }
 
 async function windows() {
-  const exe = path.join(process.env.LOCALAPPDATA, 'Programs', 'Habit Tracker', 'habit-tracker.exe');
-  const installed = () => (existsSync(exe) ? ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`) : '');
+  // Folder pemasangan dibaca dari daftar aplikasi Windows, sama seperti yang dilihat pengguna.
+  const find = () => ps(`Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' -ErrorAction SilentlyContinue | ? { $_.DisplayName -like 'Habit Tracker*' } | % { ($_.DisplayIcon -split ',')[0] } | Select-Object -First 1`);
+  let exe = '';
+  const installed = () => {
+    exe = find() || exe;
+    return exe && existsSync(exe) ? ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`) : '';
+  };
   const running = () => ps(`(Get-Process habit-tracker -ErrorAction SilentlyContinue | Measure-Object).Count`) !== '0';
   const setup = path.join(out(CURRENT), `HabitTracker-Setup-${CURRENT}.exe`);
   if (process.env.OLD_SETUP) {
     execFileSync(process.env.OLD_SETUP, ['/S', '/currentuser']);
-    await until(`versi lama ${installed()} terpasang`, 60_000, () => installed() && !installed().startsWith(CURRENT));
+    await until('versi lama terpasang', 60_000, () => installed() && !installed().startsWith(CURRENT));
+    console.log(`    ${installed()} di ${exe}`);
     start(exe);
     await until('versi lama berjalan', 60_000, running);
     await sleep(5000);
