@@ -21,6 +21,8 @@ export interface LockSettings {
   /** Kunci lagi setelah aplikasi ditinggal sekian detik (0 = langsung). */
   after: number;
   biometric: boolean;
+  /** Hash kode pemulihan PIN; tidak ada pada kunci yang dibuat sebelum v1.14.2. */
+  code?: { hash: string; salt: string };
 }
 
 export interface Auth {

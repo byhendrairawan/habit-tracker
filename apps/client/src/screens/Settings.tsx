@@ -219,7 +219,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           <>
         <div className="card">
           <CardHead title="Keamanan & kesehatan" />
-          <Row title="Kunci aplikasi" sub={settings.lock ? `Aktif · ${settings.lock.biometric ? 'PIN atau biometrik' : 'PIN'}` : 'Minta PIN saat aplikasi dibuka'}>
+          <Row title="Kunci aplikasi" sub={settings.lock ? `Aktif · ${settings.lock.biometric ? 'PIN atau biometrik' : 'PIN'}${settings.lock.code ? '' : ' · belum ada kode pemulihan'}` : 'Minta PIN saat aplikasi dibuka'}>
             <button className="btn ghost small" onClick={() => setShowLock(true)}><Icon name="lock" size={16} /> {settings.lock ? 'Atur' : 'Aktifkan'}</button>
           </Row>
           {healthAvailable() && <HealthRow />}

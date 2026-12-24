@@ -103,6 +103,12 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Lupa PIN (v1.14.2)
+
+- Pemilik membuat PIN baru tanpa kehilangan data dengan sidik jari, kata sandi akun, atau **kode pemulihan PIN** yang diberikan saat kunci diaktifkan (`apps/client/src/lib/lock.ts`).
+- Tanpa bukti itu, perangkat dikosongkan. Catatan terakhir dan semua cadangan di perangkat disandikan (AES-GCM, `apps/client/src/lib/seal.ts`) dan hanya terbuka dengan PIN lama atau kode pemulihannya.
+- Kunci menutup aplikasi, bukan berkas. Selama perangkat belum dikosongkan, cadangan di folder Dokumen tetap JSON biasa.
+
 ### Perbaikan bug (v1.14.1)
 
 - Hitungan tidak lagi bertambah sendiri saat jawaban sinkron hilang di jalan. Server mengingat kiriman terakhir tiap perangkat di kolom `checkins.op`, yang ditambahkan otomatis saat server mulai.
