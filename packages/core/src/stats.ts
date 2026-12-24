@@ -226,13 +226,20 @@ export type Insight =
   | { kind: 'topStreak'; habitId: string; name: string; streak: Streak }
   | { kind: 'needsAttention'; habitId: string; name: string; rate: number };
 
+/** Tujuh hari terakhir dibanding tujuh hari sebelumnya. Hari ini belum selesai, jadi dihitung sampai kemarin. */
+export function weekTrend(habits: Habit[], idx: CheckInIndex, todayKey: DateKey) {
+  return {
+    now: completionRate(habits, idx, addDays(todayKey, -7), addDays(todayKey, -1)),
+    before: completionRate(habits, idx, addDays(todayKey, -14), addDays(todayKey, -8)),
+  };
+}
+
 export function insights(habits: Habit[], idx: CheckInIndex, todayKey: DateKey): Insight[] {
   const active = habits.filter((h) => !h.deleted && !h.archived);
   if (active.length === 0) return [];
   const out: Insight[] = [];
 
-  const thisWeek = completionRate(active, idx, addDays(todayKey, -6), todayKey);
-  const lastWeek = completionRate(active, idx, addDays(todayKey, -13), addDays(todayKey, -7));
+  const { now: thisWeek, before: lastWeek } = weekTrend(active, idx, todayKey);
   // Hanya tampilkan tren bila bergerak minimal 3 poin; tren datar tidak memberi info baru.
   if (thisWeek !== null && lastWeek !== null && Math.abs(thisWeek - lastWeek) >= 0.03) out.push({ kind: 'trend', thisWeek, lastWeek });
 
@@ -263,7 +270,7 @@ export function insights(habits: Habit[], idx: CheckInIndex, todayKey: DateKey):
   let worst: Insight | null = null;
   for (const h of active) {
     if (diffDays(todayKey, h.startDate) < 7) continue;
-    const r = completionRate([h], idx, addDays(todayKey, -29), todayKey);
+    const r = completionRate([h], idx, addDays(todayKey, -30), addDays(todayKey, -1));
     if (r !== null && r < 0.5 && (!worst || (worst.kind === 'needsAttention' && r < worst.rate)))
       worst = { kind: 'needsAttention', habitId: h.id, name: h.name, rate: r };
   }

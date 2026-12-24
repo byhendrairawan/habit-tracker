@@ -25,7 +25,7 @@ export function ValueDialog({ habit, value, date, weekly, onClose, onSave }: { h
         <div className="chips-row">
           <button type="button" className="chip" onClick={() => setV(String(Math.round(((Number.isFinite(n) ? n : 0) + step) * 1000) / 1000))}>+{fmtNum(step)}</button>
           {[0.25, 0.5, 1].map((f) => {
-            const x = Math.round(target * f * 100) / 100;
+            const x = f === 1 ? target : Math.round(target * f * 100) / 100;
             return <button type="button" key={f} className="chip" onClick={() => setV(String(x))}>{fmtNum(x)} {habit.unit}</button>;
           })}
         </div>

@@ -1,6 +1,6 @@
 import { type Habit, habitOn } from '@habit/core';
 import { useRef, useState } from 'react';
-import { hasMini, isTimed, progressOn, stepFor, valueAfter } from '../lib/checkin';
+import { fromMinutes, hasMini, isTimed, progressOn, stepFor, valueAfter } from '../lib/checkin';
 import { fmtNum, habitScheduleLabel, pairLabel, progressLabel, whereLabel } from '../lib/format';
 import { useToday } from '../lib/hooks';
 import { celebrate, haptic } from '../lib/platform';
@@ -72,7 +72,7 @@ export function Routine({ title, habits, onClose }: { title: string; habits: Hab
       {h && timer && (
         <TimerDialog habit={h} already={progressOn(h, date)} onClose={() => setTimer(false)} onSave={(minutes) => {
           setTimer(false);
-          const add = h.unit === 'jam' ? Math.round((minutes / 60) * 100) / 100 : minutes;
+          const add = fromMinutes(h, minutes);
           if (add > 0) put(h, valueAfter(h, date, add));
         }} />
       )}

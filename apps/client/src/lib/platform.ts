@@ -1,4 +1,4 @@
-import { type Habit, type Task, addDays, aimOf, checkInId, dayScore, habitStreak, type CheckInIndex, countsOn, isAvoid, isDoneOn, isDueOn, isScheduled, openTasks, periodMet, periodOf, plantOf, stageOf, periodProgressUntil, remindersOf, targetOn, today, valueOn, weekday } from '@habit/core';
+import { type Habit, type Task, addDays, aimOf, checkInId, dayScore, habitStreak, type CheckInIndex, countsOn, isAvoid, isDoneOn, isDueOn, isScheduled, openTasks, periodMet, periodOf, plantOf, stageOf, periodProgressUntil, remindersOf, targetOn, toKey, today, valueOn, weekday } from '@habit/core';
 import { Capacitor } from '@capacitor/core';
 import type { LocalNotificationSchema } from '@capacitor/local-notifications';
 import { HABIT_GLYPHS, habitGlyphKey } from '../components/Glyph';
@@ -105,7 +105,7 @@ export async function notifyNow(title: string, body: string, habitId?: string) {
   }
   const desk = desktopBridge();
   if (desk?.notify) {
-    // Electron: notifikasi native dengan tombol Selesai / Tunda (lihat apps/desktop/main.cjs).
+    // Electron: notifikasi native (lihat apps/desktop/main.cjs).
     desk.notify({ title, body, habitId });
     return;
   }
@@ -157,14 +157,14 @@ export function handleReminderAction(action: string, habitId: string | undefined
   if (habitId.startsWith(TASK_PREFIX)) {
     const x = s.tasks[habitId.slice(TASK_PREFIX.length)];
     if (!x || x.deleted || x.doneOn) return;
-    if (action === 'snooze') return void snooze(habitId, x.text, TASK_BODY);
+    if (action === 'snooze') return void snooze(habitId, x.text, TASK_BODY, k);
     if (action !== 'done') return;
     actionsRef?.updateTask(x.id, { doneOn: k });
     toast({ title: `${x.text} selesai`, icon: 'check' });
     return;
   }
   const h = s.habits[habitId];
-  if (!h || h.deleted) return;
+  if (!h || h.deleted || h.archived) return;
   if (action === 'done') {
     if (isAvoid(h)) return;
     const idx = indexOf(s.checkins);
@@ -174,7 +174,7 @@ export function handleReminderAction(action: string, habitId: string | undefined
     toast({ title: `${h.name} selesai`, icon: 'check' });
     celebrate(h.id, k);
   } else if (action === 'snooze') {
-    void snooze(h.id, h.name, reminderBody(h));
+    void snooze(h.id, h.name, reminderBody(h), k);
   }
 }
 
@@ -191,11 +191,11 @@ function stillOpen(s: Pick<State, 'habits' | 'checkins' | 'tasks'>, id: string) 
 let snoozedIds: Set<string> | null = null;
 const snoozeNotifId = (id: string) => SNOOZE_ID + ((notifId(id) / 200) % 100_000);
 
-async function snooze(id: string, title: string, body: string) {
+async function snooze(id: string, title: string, body: string, date: string) {
   const at = new Date(Date.now() + SNOOZE_MIN * 60_000);
   if (isNative()) {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
-    await LocalNotifications.schedule({ notifications: [{ id: snoozeNotifId(id), title, body, actionTypeId: ACTION_TYPE, extra: { habitId: id }, schedule: { at, allowWhileIdle: true } }] });
+    await LocalNotifications.schedule({ notifications: [{ id: snoozeNotifId(id), title, body, actionTypeId: ACTION_TYPE, extra: { habitId: id, date }, schedule: { at, allowWhileIdle: true } }] });
     snoozedIds?.add(id);
     return;
   }
@@ -243,8 +243,8 @@ export function initReminderActions(actions: ReminderActions) {
     void registerActions().catch(() => undefined);
     void import('@capacitor/local-notifications').then(({ LocalNotifications }) =>
       LocalNotifications.addListener('localNotificationActionPerformed', (a) => {
-        const id = (a.notification.extra as { habitId?: string } | undefined)?.habitId;
-        if (a.actionId === 'done' || a.actionId === 'snooze') handleReminderAction(a.actionId, id);
+        const extra = a.notification.extra as { habitId?: string; date?: string; time?: string } | undefined;
+        if (a.actionId === 'done' || a.actionId === 'snooze') handleReminderAction(a.actionId, extra?.habitId, reminderDay(extra));
       }),
     ).catch(() => undefined);
   }
@@ -252,6 +252,21 @@ export function initReminderActions(actions: ReminderActions) {
 }
 
 
+/** Hari yang dimaksud sebuah pengingat Android. Pengingat berulang hanya membawa jam: jam yang belum tiba berarti kemarin. */
+export function reminderDay(extra: { date?: string; time?: string } | undefined, nowD = new Date()) {
+  const T = toKey(nowD);
+  if (extra?.date) return extra.date < T ? extra.date : T;
+  if (!extra?.time) return T;
+  const [h, m] = hm(extra.time);
+  return h * 60 + m > nowD.getHours() * 60 + nowD.getMinutes() ? addDays(T, -1) : T;
+}
+
+/** Pengingat jatuh tempo diperiksa sesering ini: penghitung waktu berhenti saat komputer tidur, jam sistem tidak. */
+const CHECK_MS = 30_000;
+/** Pengingat sampai saat ini sudah ditampilkan; yang terlewat selama tidur ditampilkan begitu komputer bangun. */
+let firedUntil = 0;
+/** Pengingat pada jadwal terakhir; hanya ini yang boleh menyusul, bukan jam lampau yang baru saja ditambahkan. */
+let planned = new Set<string>();
 let webTimer: ReturnType<typeof setTimeout> | null = null;
 /** Waktu pengingat desktop berikutnya dan jumlah pengingat yang ditunda; keduanya hilang bila aplikasi dimulai ulang. */
 let nextFireAt = 0;
@@ -284,8 +299,8 @@ export function planReminders(habits: Habit[], idx: CheckInIndex, T: string, now
   const out = habits.flatMap((h) =>
     remindersOf(h).flatMap((time, r): LocalNotificationSchema[] => {
       const [hour, minute] = hm(time);
-      const base = { title: h.name, body: reminderBody(h), actionTypeId: ACTION_TYPE, extra: { habitId: h.id }, ...(label(h) ? { summaryText: label(h) } : {}) };
-      const once = (d: string, slot: number) => ({ ...base, id: notifId(h.id, r, slot), schedule: { at: at(d, hour, minute), allowWhileIdle: true } });
+      const base = { title: h.name, body: reminderBody(h), actionTypeId: ACTION_TYPE, extra: { habitId: h.id, time }, ...(label(h) ? { summaryText: label(h) } : {}) };
+      const once = (d: string, slot: number) => ({ ...base, extra: { habitId: h.id, date: d }, id: notifId(h.id, r, slot), schedule: { at: at(d, hour, minute), allowWhileIdle: true } });
       if (!repeatable(h)) {
         // Jadwal fleksibel: kirim sekali per hari yang benar-benar terjadwal, 14 hari ke depan.
         return Array.from({ length: 14 }, (_, i) => i)
@@ -377,14 +392,19 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
 
   if (webTimer) clearTimeout(webTimer);
   nextFireAt = 0;
-  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   const nowD = new Date();
+  const since = firedUntil;
+  const before = planned;
+  firedUntil = nowD.getTime();
+  planned = new Set();
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   const mins = nowD.getHours() * 60 + nowD.getMinutes();
-  type Ev = { at: number; fire: () => void };
+  type Ev = { key: string; at: number; fire: () => void };
   const events: Ev[] = withReminder.flatMap((h) =>
     remindersOf(h).map((time) => {
       const [hh, mm] = hm(time);
       return {
+        key: h.id,
         at: hh * 60 + mm,
         fire: () => {
           const s = getState();
@@ -393,10 +413,11 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
       };
     }),
   );
-  const timed = reminders ? timedTasks(Object.values(state.tasks), nowD.getTime()) : [];
+  const timed = reminders ? timedTasks(Object.values(state.tasks), since || nowD.getTime()) : [];
   for (const { task, when } of timed) {
     if (task.date !== T) continue;
     events.push({
+      key: task.id,
       at: when.getHours() * 60 + when.getMinutes(),
       fire: () => {
         const cur = getState().tasks[task.id];
@@ -407,6 +428,7 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
   if (dailySummary) {
     const [hh, mm] = hm(summaryTime);
     events.push({
+      key: '',
       at: hh * 60 + mm,
       fire: () => {
         const s = summaryText(getState(), today());
@@ -414,23 +436,23 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
       },
     });
   }
-  const next = events.filter((e) => e.at > mins).sort((a, b) => a.at - b.at);
-  if (!next.length) {
-    // Tidak ada lagi hari ini: bangun lagi lewat tengah malam agar jadwal besok terpasang
-    // (penting untuk aplikasi desktop yang tetap berjalan di system tray).
-    if (events.length || timed.length) {
-      const toMidnight = (24 * 60 - mins) * 60_000 - nowD.getSeconds() * 1000 + 30_000;
-      webTimer = setTimeout(() => void scheduleNotifications(getState()), toMidnight);
-    }
-    return;
-  }
-  const due = next[0]!.at;
-  const delay = (due - mins) * 60_000 - nowD.getSeconds() * 1000;
-  nextFireAt = Date.now() + delay;
-  webTimer = setTimeout(() => {
-    next.filter((e) => e.at === due).forEach((e) => e.fire());
-    void scheduleNotifications(getState());
-  }, delay);
+  // Yang jatuh tempo sejak pemeriksaan terakhir, satu kali per kebiasaan.
+  const midnight = at(T, 0, 0).getTime();
+  const due = events.filter((e) => { const t = at(T, 0, e.at).getTime(); return before.has(`${e.key}@${e.at}`) && t > Math.max(since, midnight - 1) && t <= nowD.getTime(); });
+  planned = new Set(events.map((e) => `${e.key}@${e.at}`));
+  new Map(due.map((e) => [e.key, e])).forEach((e) => e.fire());
+  if (!events.length && !timed.length) return;
+  const next = events.filter((e) => e.at > mins).sort((a, b) => a.at - b.at)[0];
+  // Tidak ada lagi hari ini: bangun lagi lewat tengah malam agar jadwal besok terpasang
+  // (penting untuk aplikasi desktop yang tetap berjalan di system tray).
+  const wakeAt = next ? at(T, 0, next.at).getTime() : at(addDays(T, 1), 0, 0).getTime() + 30_000;
+  if (next) nextFireAt = wakeAt;
+  const wait = () => {
+    const left = wakeAt - Date.now();
+    if (left <= 0) return void scheduleNotifications(getState());
+    webTimer = setTimeout(wait, Math.min(left, CHECK_MS));
+  };
+  wait();
 }
 
 const MILESTONES = [3, 7, 14, 21, 30, 50, 100, 200, 365];

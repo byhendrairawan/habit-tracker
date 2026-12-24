@@ -33,7 +33,7 @@ export function InsightList() {
     <>
     {level && <LevelCard habit={level} />}
     <ul className="insights">
-      {list.filter((i) => !(i.kind === 'needsAttention' && i.name === level?.name)).map((i, n) => {
+      {list.filter((i) => !(i.kind === 'needsAttention' && i.habitId === level?.id)).map((i, n) => {
         const x = insightText(i);
         return (
           <li key={n}>

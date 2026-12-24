@@ -103,6 +103,11 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Perbaikan bug (v1.14.1)
+
+- Hitungan tidak lagi bertambah sendiri saat jawaban sinkron hilang di jalan. Server mengingat kiriman terakhir tiap perangkat di kolom `checkins.op`, yang ditambahkan otomatis saat server mulai.
+- Deploy server lebih dulu, baru rilis aplikasi. Aplikasi lama tetap cocok dengan server baru.
+
 ### Pustaka kebiasaan dan layar lebih ringkas (v1.14)
 
 - **Jelajahi kebiasaan** (`apps/client/src/lib/ideas.ts`): 106 kebiasaan siap pakai dalam sembilan kategori bawaan, dengan jadwal, jumlah, dan versi kecilnya. Tombol + langsung menambahkan; mengetuk barisnya membuka formulir yang sudah terisi. Kebiasaan awal di sambutan diambil dari daftar yang sama.

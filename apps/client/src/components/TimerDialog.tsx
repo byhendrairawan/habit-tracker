@@ -93,7 +93,7 @@ function useWakeLock(on: boolean) {
  */
 export function TimerDialog({ habit, already, onClose, onSave }: { habit: Habit; already: number; onClose: () => void; onSave: (minutes: number) => void }) {
   const perUnit = habit.unit.trim().toLowerCase() === 'jam' ? 60 : 1;
-  const remainingMin = Math.max(1, Math.round((habit.target - already) * perUnit));
+  const remainingMin = Math.max(1, Math.ceil((habit.target - already) * perUnit - 1e-6));
   const [goalMin, setGoalMin] = useState(remainingMin);
   const [elapsed, setElapsed] = useState(0);
   const [running, setRunning] = useState(false);

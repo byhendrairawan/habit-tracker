@@ -1,6 +1,6 @@
-import { mergeInto, validateCategory, validateCheckIn, validateDayNote, validateHabit, validateReview, validateScore, validateTask } from '@habit/core';
+import { type CheckIn, mergeInto, validateCategory, validateCheckIn, validateDayNote, validateHabit, validateReview, validateScore, validateTask } from '@habit/core';
 import { ApiError, api } from './api';
-import { type State, actions, getState, isCounter, setChangeHandler, setState } from './store';
+import { type State, actions, getState, isCounter, setChangeHandler, setState, stamp } from './store';
 
 let running: Promise<void> | null = null;
 let again = false;
@@ -45,26 +45,31 @@ async function pushPull(): Promise<number | null> {
   // Catatan yang tidak lolos validasi membuat server menolak seluruh permintaan. Lepaskan dari antrean
   // (tetap tersimpan di perangkat) agar satu catatan rusak tidak menghentikan sinkron selamanya.
   const bad = new Set<string>();
-  const take = <T>(ids: string[], map: Record<string, T>, check: (r: T) => string | null, max: number) => {
+  let room = BATCH;
+  const take = <T>(ids: string[], map: Record<string, T>, check: (r: T) => string | null) => {
     const out: T[] = [];
     for (const id of ids) {
-      if (out.length >= max) break;
+      if (room <= 0) break;
       const r = map[id];
       if (r === undefined || check(r)) bad.add(id);
-      else out.push(r);
+      else {
+        out.push(r);
+        room--;
+      }
     }
     return out;
   };
-  const habits = take(s.dirtyHabits, s.habits, validateHabit, BATCH);
-  const categories = take(s.dirtyCategories, s.categories, validateCategory, BATCH);
-  const reviews = take(s.dirtyReviews, s.reviews, validateReview, BATCH);
-  const scores = take(s.dirtyScores, s.scores, validateScore, BATCH);
-  const tasks = take(s.dirtyTasks, s.tasks, validateTask, BATCH);
-  const days = take(s.dirtyDays, s.days, validateDayNote, BATCH);
-  const checkins = take(s.dirtyCheckins, s.checkins, validateCheckIn, Math.max(1, BATCH - habits.length - categories.length - reviews.length - scores.length - tasks.length - days.length))
+  const habits = take(s.dirtyHabits, s.habits, validateHabit);
+  const categories = take(s.dirtyCategories, s.categories, validateCategory);
+  const reviews = take(s.dirtyReviews, s.reviews, validateReview);
+  const scores = take(s.dirtyScores, s.scores, validateScore);
+  const tasks = take(s.dirtyTasks, s.tasks, validateTask);
+  const days = take(s.dirtyDays, s.days, validateDayNote);
+  const checkins = take(s.dirtyCheckins, s.checkins, validateCheckIn)
     .map((c) => (s.bases[c.id] !== undefined && c.value >= 0 && isCounter(s.habits[c.habitId]) ? { ...c, base: s.bases[c.id] } : c));
   const prefs = s.prefsDirty && s.prefsUpdatedAt > 0 ? [actions.prefsDoc()] : [];
   const sent = new Map<string, number>([...habits, ...checkins, ...categories, ...reviews, ...scores, ...tasks, ...days].map((r) => [r.id, r.updatedAt]));
+  const sentCheckins = new Map(checkins.map((c) => [c.id, c]));
   const sentPrefs = s.prefsUpdatedAt;
   // Keluar, ganti akun, atau hapus data selama permintaan berjalan: jawabannya bukan lagi untuk data yang sekarang.
   const sameSession = () => getState().auth === s.auth;
@@ -102,7 +107,25 @@ async function pushPull(): Promise<number | null> {
         return next;
       };
       const hs = merge(st.habits, res.habits);
-      const cs = merge(st.checkins, res.checkins);
+      // Hitungan yang ditambah lagi selama permintaan berjalan: pindahkan tambahannya ke atas nilai server yang baru,
+      // supaya yang sudah terkirim tidak dihitung dua kali dan yang belum terkirim tidak hilang.
+      const bases = { ...st.bases };
+      const local = { ...st.checkins };
+      let moved = false;
+      const cs = merge(local, res.checkins.filter((c) => {
+        const mine = local[c.id];
+        const was = sentCheckins.get(c.id);
+        const base = bases[c.id];
+        if (!mine || base === undefined || mine.value < 0 || c.value < 0 || !st.dirtyCheckins.includes(c.id) || was?.updatedAt === mine.updatedAt || !isCounter(hs[c.habitId])) return true;
+        const server = c.deleted ? 0 : c.value;
+        const value = Math.max(0, Math.round((server + mine.value - (was ? Math.max(0, was.value) : base)) * 1e6) / 1e6);
+        const next: CheckIn = { ...mine, value, updatedAt: stamp(c), deleted: value === 0 && !mine.note && !mine.mood && !mine.mini };
+        local[c.id] = next;
+        bases[c.id] = server;
+        moved = true;
+        return false;
+      }));
+      const checkinMap = cs === local && !moved ? st.checkins : cs;
       const ks = merge(st.categories, cats);
       const rs = merge(st.reviews, revs);
       const ss = merge(st.scores, scs);
@@ -116,7 +139,7 @@ async function pushPull(): Promise<number | null> {
       const waiting = new Set(dirtyCheckins);
       return {
         habits: hs,
-        checkins: cs,
+        checkins: checkinMap,
         categories: ks,
         reviews: rs,
         scores: ss,
@@ -130,7 +153,7 @@ async function pushPull(): Promise<number | null> {
         dirtyScores: still(st.dirtyScores, ss),
         dirtyTasks: still(st.dirtyTasks, ts),
         dirtyDays: still(st.dirtyDays, ds),
-        bases: Object.fromEntries(Object.entries(st.bases).filter(([id]) => waiting.has(id))),
+        bases: Object.fromEntries(Object.entries(bases).filter(([id]) => waiting.has(id))),
         prefsDirty: st.prefsDirty && st.prefsUpdatedAt !== sentPrefs,
         sync,
       };
@@ -163,6 +186,8 @@ export function syncSoon(ms = 1500) {
 export async function signedIn(server: string, token: string, email: string) {
   setState((s) => ({
     auth: { server, token, email },
+    // Baru masuk di perangkat ini: setelan akun yang dipakai. Setelan di sini hanya terunggah bila akunnya belum punya.
+    ...(s.cursor === 0 && s.prefsUpdatedAt > 0 && { prefsUpdatedAt: 1 }),
     cursor: 0,
     dirtyHabits: Object.keys(s.habits),
     dirtyCheckins: Object.keys(s.checkins),

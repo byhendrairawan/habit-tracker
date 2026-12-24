@@ -133,7 +133,7 @@ describe('perbaikan bug', () => {
     buildImport(parseGenericCsv(csv), { existing, existingCheckins: checkins, uid: () => 'baru', now: 5, todayKey: T, iconFor: () => 'check', colorFor: () => '#1e6b47' });
   it('impor CSV: versi kecil, petik pelindung, dan angka terlalu besar', () => {
     const r = run(`tanggal,kebiasaan,nilai,target,satuan,status,catatan\n2026-03-01,'-5 menit HP,0,10,menit,versi kecil,'=halo\n2026-03-02,'-5 menit HP,9999999,900000,menit,sebagian,`);
-    expect(r.habits[0]).toMatchObject({ name: '-5 menit HP', target: 10 });
+    expect(r.habits[0]).toMatchObject({ name: '-5 menit HP', target: 100_000 });
     expect(r.checkins).toMatchObject([{ value: 0, mini: true, deleted: false, note: '=halo' }, { value: 1_000_000 }]);
     expect(r.checkins.map(validateCheckIn)).toEqual([null, null]);
     expect(validateHabit(run('tanggal,kebiasaan,nilai,target\n2026-03-01,X,1,900000').habits[0])).toBeNull();

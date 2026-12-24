@@ -1,4 +1,4 @@
-import { type BackupData, type Category, type CheckIn, DAY_NOTE_MAX, DEFAULT_CATEGORIES, type DayNote, type Habit, type PrefsDoc, type Rating, REVIEW_MAX, type Review, SKIP_VALUE, STEPS_MAX, STEP_TEXT_MAX, type ScoreItem, TASK_MAX, type Task, type TaskRepeat, type TaskStep, catKey, checkInId, followUp, isAvoid, mergeInto, pastAfter, planRestore, shouldReplace, today, undoneFollowUps } from '@habit/core';
+import { type BackupData, type Category, type CheckIn, DAY_NOTE_MAX, DEFAULT_CATEGORIES, type DayNote, type Habit, type PrefsDoc, type Rating, REVIEW_MAX, type Review, SKIP_VALUE, STEPS_MAX, STEP_TEXT_MAX, type ScoreItem, TASK_MAX, type Task, type TaskRepeat, type TaskStep, catKey, checkInId, followUp, isAvoid, mergeInto, pastAfter, planRestore, shouldReplace, targetOn, today, undoneFollowUps } from '@habit/core';
 import { useSyncExternalStore } from 'react';
 import { noteChange } from './data';
 import { type Packed, packCheckIns, unpackCheckIns } from './persist';
@@ -276,6 +276,11 @@ export const uid = () =>
 /** Waktu monotonik agar dua edit cepat tetap berurutan untuk LWW. */
 let lastTs = 0;
 const now = () => (lastTs = Math.max(Date.now(), lastTs + 1));
+/** Waktu untuk perubahan atas `prev`: selalu lebih baru dari versi yang diganti, walau jam perangkat ini tertinggal. */
+export const stamp = (prev?: { updatedAt: number }) => Math.max(now(), (prev?.updatedAt ?? 0) + 1);
+
+/** Nilai terbesar yang diterima server untuk satu check-in. */
+const VALUE_MAX = 1_000_000;
 
 const addUnique = (arr: string[], id: string) => (arr.includes(id) ? arr : [...arr, id]);
 
@@ -321,7 +326,7 @@ export const actions = {
   updateHabit(id: string, patch: Partial<Habit>, keepUntil?: string) {
     const cur = state.habits[id];
     if (!cur) return;
-    const h: Habit = { ...cur, ...patch, id, updatedAt: now() };
+    const h: Habit = { ...cur, ...patch, id, updatedAt: stamp(cur) };
     if (patch.target !== undefined || patch.frequency !== undefined || patch.kind !== undefined) {
       const past = pastAfter(cur, h, today(), keepUntil);
       if (past) h.past = past;
@@ -354,8 +359,8 @@ export const actions = {
   setValue(habitId: string, date: string, value: number, mini?: boolean) {
     const id = checkInId(habitId, date);
     // Jumlah pecahan (0,1 + 0,2) tidak boleh berakhir sedikit di bawah target.
-    const v = value === SKIP_VALUE ? SKIP_VALUE : Math.max(0, Math.round(value * 1e6) / 1e6);
-    putCheckIn({ id, habitId, date, value: v, updatedAt: now(), ...extras(state.checkins[id], v, mini) });
+    const v = value === SKIP_VALUE ? SKIP_VALUE : Math.min(VALUE_MAX, Math.max(0, Math.round(value * 1e6) / 1e6));
+    putCheckIn({ id, habitId, date, value: v, updatedAt: stamp(state.checkins[id]), ...extras(state.checkins[id], v, mini) });
     onChange?.();
   },
 
@@ -376,7 +381,7 @@ export const actions = {
     const value = prev && !prev.deleted ? prev.value : 0;
     const mini = !!prev && !prev.deleted && !!prev.mini;
     const n = note.trim().slice(0, 280);
-    const c: CheckIn = { id, habitId, date, value, updatedAt: now(), deleted: value === 0 && !n && !mood && !mini, ...(n && { note: n }), ...(mood && { mood }), ...(mini && { mini }) };
+    const c: CheckIn = { id, habitId, date, value, updatedAt: stamp(prev), deleted: value === 0 && !n && !mood && !mini, ...(n && { note: n }), ...(mood && { mood }), ...(mini && { mini }) };
     putCheckIn(c);
     onChange?.();
   },
@@ -386,7 +391,8 @@ export const actions = {
     const h = state.habits[habitId];
     if (!h) return;
     const v = actions.valueOf(habitId, date);
-    actions.setValue(habitId, date, v >= h.target ? 0 : h.target);
+    const target = targetOn(h, date);
+    actions.setValue(habitId, date, v >= target ? 0 : target);
   },
 
   increment(habitId: string, date: string, delta: number) {
@@ -406,10 +412,11 @@ export const actions = {
       const checkins = { ...s.checkins };
       const dirty = new Set(s.dirtyCheckins);
       let bases = s.bases;
-      for (const { habitId, date, value } of list) {
+      for (const { habitId, date, value: raw } of list) {
+        const value = Math.min(VALUE_MAX, raw);
         const id = checkInId(habitId, date);
         bases = withBase({ ...s, bases }, id);
-        checkins[id] = { id, habitId, date, value, updatedAt: now(), ...extras(checkins[id], value) };
+        checkins[id] = { id, habitId, date, value, updatedAt: stamp(checkins[id]), ...extras(checkins[id], value) };
         dirty.add(id);
       }
       noteChange(s.checkins, checkins, list.map((x) => checkInId(x.habitId, x.date)));
@@ -429,7 +436,7 @@ export const actions = {
     const base = Math.min(...ids.map((id) => state.habits[id]?.sortOrder ?? 0));
     ids.forEach((id, i) => {
       const h = state.habits[id];
-      if (h && h.sortOrder !== base + i) changed[id] = { ...h, sortOrder: base + i, updatedAt: now() };
+      if (h && h.sortOrder !== base + i) changed[id] = { ...h, sortOrder: base + i, updatedAt: stamp(h) };
     });
     if (!Object.keys(changed).length) return;
     setState((s) => ({ habits: { ...s.habits, ...changed }, dirtyHabits: [...new Set([...s.dirtyHabits, ...Object.keys(changed)])] }));
@@ -438,7 +445,7 @@ export const actions = {
 
   setSettings(patch: Partial<Settings>) {
     const synced = (Object.keys(patch) as (keyof Settings)[]).some((k) => (SYNCED_PREFS as readonly string[]).includes(k) && patch[k] !== state.settings[k]);
-    setState((s) => ({ settings: { ...s.settings, ...patch }, ...(synced && { prefsUpdatedAt: now(), prefsDirty: true }) }));
+    setState((s) => ({ settings: { ...s.settings, ...patch }, ...(synced && { prefsUpdatedAt: stamp({ updatedAt: s.prefsUpdatedAt }), prefsDirty: true }) }));
     if (synced) onChange?.();
   },
 
@@ -460,10 +467,9 @@ export const actions = {
     const name = patch.name !== undefined ? patch.name.trim().slice(0, 24) : cur.name;
     if (!name) return false;
     if (catKey(name) !== catKey(cur.name) && liveCats().some((c) => c.id !== cur.id && catKey(c.name) === catKey(name))) return false;
-    const t = now();
-    const c: Category = { ...cur, ...patch, name, updatedAt: t };
+    const c: Category = { ...cur, ...patch, name, updatedAt: stamp(cur) };
     const renamed = Object.values(state.habits).filter((h) => !h.deleted && h.category && catKey(h.category) === catKey(cur.name) && h.category !== name);
-    const hs = Object.fromEntries(renamed.map((h) => [h.id, { ...h, category: name, updatedAt: now() }]));
+    const hs = Object.fromEntries(renamed.map((h) => [h.id, { ...h, category: name, updatedAt: stamp(h) }]));
     setState((s) => ({
       categories: { ...s.categories, [c.id]: c },
       dirtyCategories: addUnique(s.dirtyCategories, c.id),
@@ -482,10 +488,10 @@ export const actions = {
     const affected = Object.values(state.habits).filter((h) => !h.deleted && h.category && catKey(h.category) === catKey(name));
     const hs = Object.fromEntries(affected.map((h) => {
       const { category: _c, ...rest } = h;
-      return [h.id, { ...rest, updatedAt: now() } as Habit];
+      return [h.id, { ...rest, updatedAt: stamp(h) } as Habit];
     }));
     setState((s) => ({
-      ...(cur && { categories: { ...s.categories, [id]: { ...cur, deleted: true, updatedAt: now() } }, dirtyCategories: addUnique(s.dirtyCategories, id) }),
+      ...(cur && { categories: { ...s.categories, [id]: { ...cur, deleted: true, updatedAt: stamp(cur) } }, dirtyCategories: addUnique(s.dirtyCategories, id) }),
       habits: { ...s.habits, ...hs },
       dirtyHabits: [...new Set([...s.dirtyHabits, ...Object.keys(hs)])],
     }));
@@ -497,7 +503,7 @@ export const actions = {
     const changed: Record<string, Category> = {};
     ids.forEach((id, i) => {
       const c = state.categories[id];
-      if (c && c.sortOrder !== i) changed[id] = { ...c, sortOrder: i, updatedAt: now() };
+      if (c && c.sortOrder !== i) changed[id] = { ...c, sortOrder: i, updatedAt: stamp(c) };
     });
     if (!Object.keys(changed).length) return;
     setState((s) => ({ categories: { ...s.categories, ...changed }, dirtyCategories: [...new Set([...s.dirtyCategories, ...Object.keys(changed)])] }));
@@ -509,7 +515,7 @@ export const actions = {
   /** Simpan tinjauan satu bulan ('YYYY-MM'); ketiganya kosong berarti dihapus. */
   saveReview(month: string, a: Pick<Review, 'good' | 'hard' | 'change'>) {
     const cut = (x: string) => x.trim().slice(0, REVIEW_MAX);
-    const r: Review = { id: month, good: cut(a.good), hard: cut(a.hard), change: cut(a.change), updatedAt: now(), deleted: false };
+    const r: Review = { id: month, good: cut(a.good), hard: cut(a.hard), change: cut(a.change), updatedAt: stamp(state.reviews[month]), deleted: false };
     r.deleted = !r.good && !r.hard && !r.change;
     if (r.deleted && !state.reviews[month]) return;
     setState((s) => ({ reviews: { ...s.reviews, [month]: r }, dirtyReviews: addUnique(s.dirtyReviews, month) }));
@@ -528,7 +534,7 @@ export const actions = {
     const cur = state.scores[id];
     if (!cur) return;
     const text = patch.text === undefined ? cur.text : patch.text.trim().slice(0, 60) || cur.text;
-    putScores([{ ...cur, ...patch, text, updatedAt: now() }]);
+    putScores([{ ...cur, ...patch, text, updatedAt: stamp(cur) }]);
   },
 
   /* ---------- Tugas dan catatan hari ---------- */
@@ -557,17 +563,17 @@ export const actions = {
     const steps = cleanSteps(pick('steps'));
     const r: Task = {
       id, text: patch.text?.trim().slice(0, TASK_MAX) || cur.text, date: patch.date ?? cur.date, ...(time && { time }), ...(doneOn && { doneOn }),
-      ...(repeat && { repeat }), ...(steps && { steps }), createdAt: cur.createdAt, updatedAt: now(), deleted: patch.deleted ?? cur.deleted,
+      ...(repeat && { repeat }), ...(steps && { steps }), createdAt: cur.createdAt, updatedAt: stamp(cur), deleted: patch.deleted ?? cur.deleted,
     };
     const all = Object.values(state.tasks);
     if (!r.deleted && r.doneOn && !cur.doneOn) {
       const f = followUp(all, r);
-      const next = f && { ...f, createdAt: now(), updatedAt: now() };
+      const next = f && { ...f, createdAt: now(), updatedAt: stamp(state.tasks[f.id]) };
       putTasks(next ? [r, next] : [r]);
       return next;
     }
     const back = cur.doneOn && !r.doneOn ? undoneFollowUps(all, r) : [];
-    putTasks([r, ...back.map((x) => ({ ...x, deleted: true, updatedAt: now() }))]);
+    putTasks([r, ...back.map((x) => ({ ...x, deleted: true, updatedAt: stamp(x) }))]);
     return null;
   },
 
@@ -577,7 +583,7 @@ export const actions = {
     const cur = saved && !saved.deleted ? saved : undefined;
     const note = (patch.note ?? cur?.note ?? '').trim().slice(0, DAY_NOTE_MAX);
     const mood = patch.mood === undefined ? cur?.mood : patch.mood ?? undefined;
-    const r: DayNote = { id: date, note, ...(mood && { mood }), updatedAt: now(), deleted: !note && !mood };
+    const r: DayNote = { id: date, note, ...(mood && { mood }), updatedAt: stamp(saved), deleted: !note && !mood };
     if (r.deleted && !saved) return;
     setState((s) => ({ days: { ...s.days, [date]: r }, dirtyDays: addUnique(s.dirtyDays, date) }));
     onChange?.();
@@ -587,13 +593,13 @@ export const actions = {
 
   /** Terapkan setelan tersinkron dari perangkat lain bila lebih baru. */
   applyRemotePrefs(p: PrefsDoc) {
-    if (p.updatedAt < state.prefsUpdatedAt) {
+    const mine = actions.prefsDoc().data;
+    if (SYNCED_PREFS.every((k) => p.data[k] === mine[k])) {
       // Isi yang sama dengan waktu lebih awal: jam perangkat ini terlalu maju dan dipotong server. Ikuti waktu server.
-      const mine = actions.prefsDoc().data;
-      if (SYNCED_PREFS.every((k) => p.data[k] === mine[k])) setState({ prefsUpdatedAt: p.updatedAt });
+      if (p.updatedAt !== state.prefsUpdatedAt) setState({ prefsUpdatedAt: p.updatedAt });
       return;
     }
-    if (p.updatedAt === state.prefsUpdatedAt) return;
+    if (p.updatedAt < state.prefsUpdatedAt) return;
     const def = initial().settings;
     const patch: Partial<Settings> = {};
     for (const k of SYNCED_PREFS) {

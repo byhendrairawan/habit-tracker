@@ -73,11 +73,11 @@ export function planRestore<T extends SyncFields>(current: Record<string, T>, ba
     const cur = current[r.id];
     if (cur && sameContent(cur, r)) continue;
     if (!cur && r.deleted) continue;
-    out.push({ ...r, updatedAt: now });
+    out.push({ ...r, updatedAt: Math.max(now, (cur?.updatedAt ?? 0) + 1) });
   }
   for (const cur of Object.values(current)) {
     if (keep.has(cur.id) || cur.deleted) continue;
-    out.push({ ...cur, deleted: true, updatedAt: now });
+    out.push({ ...cur, deleted: true, updatedAt: Math.max(now, cur.updatedAt + 1) });
   }
   return out;
 }

@@ -88,6 +88,13 @@ const pickTask = (r: Task): Task => ({
 });
 const pickDay = (r: DayNote): DayNote => ({ id: r.id, note: r.note, ...(r.mood !== undefined && { mood: r.mood }), updatedAt: r.updatedAt, deleted: r.deleted });
 
+/** Hitungan terakhir yang diterima dari satu perangkat: [waktu di perangkat, base, nilai, seq]. */
+type Op = [at: number, base: number, value: number, seq: number];
+type Ops = Record<string, Op>;
+/** Perangkat yang diingat per check-in; lebih dari ini yang terlama dibuang. */
+const MAX_OPS = 6;
+const parseOps = (s: string | null | undefined): Ops => (s ? (JSON.parse(s) as Ops) : {});
+
 type CRow = { id: string; habit_id: string; date: string; value: number; updated_at: number; deleted: number; note: string | null; mood: number | null; mini: number | null };
 const rowToCheckIn = (r: CRow): CheckIn => ({
   id: r.id, habitId: r.habit_id, date: r.date, value: r.value, updatedAt: r.updated_at, deleted: r.deleted === 1,
@@ -196,12 +203,15 @@ async function reserveSeq(db: DB, n: number): Promise<number> {
   return Number(r!.value) - n + 1;
 }
 
-export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date.now()): Promise<SyncResponse> {
+export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date.now(), sessionId: string | null = null): Promise<SyncResponse> {
   return pool.tx(async (db) => {
+    // Dua perangkat bisa sinkron bersamaan. Di Postgres satu akun diproses bergiliran, supaya hitungan yang dibaca di bawah
+    // tidak berubah sebelum ditulis (SQLite sudah bergiliran).
+    if (db.dialect === 'pg') await db.get('SELECT 1 FROM users WHERE id = ? FOR NO KEY UPDATE', userId);
     const incoming = req.habits.length + req.checkins.length + (req.categories?.length ?? 0) + (req.prefs?.length ?? 0) + (req.reviews?.length ?? 0) + (req.scores?.length ?? 0) +
       (req.tasks?.length ?? 0) + (req.days?.length ?? 0);
     if (incoming > 0) await ensureSnapshot(db, userId, now);
-    const clamp = (t: number) => (t > now + MAX_FUTURE_MS ? now : t);
+    const clamp = (t: number) => (t > now + MAX_FUTURE_MS ? now : Math.max(0, Math.trunc(t)));
     const rejected = { habits: [] as string[], checkins: [] as string[], items: [] as string[] };
 
     // Habit: last-write-wins per id. Peta `cur` diperbarui berjalan agar duplikat dalam satu batch tetap benar.
@@ -224,16 +234,36 @@ export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date
 
     // Check-in: LWW, kecuali hitungan dengan `base` yang digabung (selisih lokal ditambahkan ke nilai server).
     const curC = new Map(
-      (await fetchByIds<CRow>(db, 'SELECT id, habit_id, date, value, updated_at, deleted, note, mood, mini FROM checkins', 'id', userId, req.checkins.map((c) => c.id)))
-        .map((r) => [r.id, { ...r, value: Number(r.value), updated_at: Number(r.updated_at), deleted: Number(r.deleted) }]),
+      (await fetchByIds<CRow & { op: string | null }>(db, 'SELECT id, habit_id, date, value, updated_at, deleted, note, mood, mini, op FROM checkins', 'id', userId, req.checkins.map((c) => c.id)))
+        // Baris terhapus tidak lagi punya progres, walau nilai lamanya masih tercatat.
+        .map((r) => [r.id, {
+          ...r, updated_at: Number(r.updated_at), deleted: Number(r.deleted),
+          ...(Number(r.deleted) ? { value: 0, note: null, mood: null, mini: null } : { value: Number(r.value) }),
+        }]),
     );
     const outC = new Map<string, CheckIn>();
+    const ops = new Map([...curC].map(([id, r]) => [id, parseOps(r.op)]));
+    /** Hitungan yang diterima di permintaan ini; seq-nya baru diketahui saat ditulis. */
+    const counted = new Set<string>();
     for (const raw of req.checkins) {
       const { base, ...rest } = raw;
       let c: CheckIn = { ...rest, updatedAt: clamp(raw.updatedAt) };
       const cur = curC.get(c.id);
-      if (cur && base !== undefined && c.value >= 0 && cur.value >= 0 && (cur.value !== base || c.updatedAt <= cur.updated_at)) {
-        const value = Math.max(0, Math.round((cur.value + (c.value - base)) * 1000) / 1000);
+      const count = base !== undefined && c.value >= 0;
+      // Jawaban atas kiriman sebelumnya tidak sampai ke perangkat ini (seq-nya melewati cursor): selisihnya sudah masuk hitungan.
+      const op = count && sessionId ? ops.get(c.id)?.[sessionId] : undefined;
+      const unseen = op && op[3] > req.cursor && op[1] === base ? op : undefined;
+      if (unseen && unseen[0] === raw.updatedAt) {
+        rejected.checkins.push(c.id);
+        continue;
+      }
+      const from = unseen ? unseen[2] : base ?? 0;
+      if (count && sessionId) {
+        ops.set(c.id, { ...ops.get(c.id), [sessionId]: [raw.updatedAt, base, c.value, 0] });
+        counted.add(c.id);
+      }
+      if (cur && count && cur.value >= 0 && (cur.value !== from || c.updatedAt <= cur.updated_at)) {
+        const value = Math.min(1_000_000, Math.max(0, Math.round((cur.value + (c.value - from)) * 1e6) / 1e6));
         const mine = c.updatedAt > cur.updated_at;
         const note = mine ? c.note : cur.note ?? undefined;
         const mood = mine ? c.mood : cur.mood ?? undefined;
@@ -247,12 +277,18 @@ export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date
         continue;
       }
       curC.set(c.id, {
-        id: c.id, habit_id: c.habitId, date: c.date, value: c.value, updated_at: c.updatedAt, deleted: c.deleted ? 1 : 0,
-        note: c.note ?? null, mood: c.mood ?? null, mini: c.mini ? 1 : null,
+        id: c.id, habit_id: c.habitId, date: c.date, value: c.deleted ? 0 : c.value, updated_at: c.updatedAt, deleted: c.deleted ? 1 : 0,
+        note: c.note ?? null, mood: c.mood ?? null, mini: c.mini ? 1 : null, op: null,
       });
       outC.delete(c.id);
       outC.set(c.id, c);
     }
+    const opsJson = (id: string, seq: number) => {
+      const o = ops.get(id) ?? {};
+      if (sessionId && counted.has(id)) o[sessionId] = [o[sessionId]![0], o[sessionId]![1], o[sessionId]![2], seq];
+      const list = Object.entries(o).sort((x, y) => y[1][3] - x[1][3]).slice(0, MAX_OPS);
+      return list.length ? JSON.stringify(Object.fromEntries(list)) : null;
+    };
 
     // Kategori, preferensi, tinjauan, kartu skor, tugas, dan catatan hari: LWW per (jenis, id).
     const items: [string, Item][] = [
@@ -287,8 +323,8 @@ export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date
     let seq = await reserveSeq(db, outH.size + outC.size + outI.size);
     await upsertMany(db, 'habits', ['user_id', 'id', 'data', 'updated_at', 'deleted', 'seq'], ['user_id', 'id'],
       [...outH.values()].map((h) => [userId, h.id, JSON.stringify(h), h.updatedAt, h.deleted ? 1 : 0, seq++]));
-    await upsertMany(db, 'checkins', ['user_id', 'id', 'habit_id', 'date', 'value', 'updated_at', 'deleted', 'seq', 'note', 'mood', 'mini'], ['user_id', 'id'],
-      [...outC.values()].map((c) => [userId, c.id, c.habitId, c.date, c.value, c.updatedAt, c.deleted ? 1 : 0, seq++, c.note ?? null, c.mood ?? null, c.mini ? 1 : null]));
+    await upsertMany(db, 'checkins', ['user_id', 'id', 'habit_id', 'date', 'value', 'updated_at', 'deleted', 'seq', 'note', 'mood', 'mini', 'op'], ['user_id', 'id'],
+      [...outC.values()].map((c) => [userId, c.id, c.habitId, c.date, c.value, c.updatedAt, c.deleted ? 1 : 0, seq, c.note ?? null, c.mood ?? null, c.mini ? 1 : null, opsJson(c.id, seq++)]));
     await upsertMany(db, 'items', ['user_id', 'kind', 'id', 'data', 'updated_at', 'deleted', 'seq'], ['user_id', 'kind', 'id'],
       [...outI.values()].map(([kind, r]) => [userId, kind, r.id, JSON.stringify(r), r.updatedAt, r.deleted ? 1 : 0, seq++]));
 

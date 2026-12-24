@@ -1,6 +1,6 @@
-import { type Habit, SKIP_VALUE, addDays, checkInId, habitOn, indexCheckIns, isAvoid, periodProgressUntil, weekStart } from '@habit/core';
+import { type Habit, SKIP_VALUE, addDays, checkInId, habitOn, indexCheckIns, isAvoid, periodProgressUntil, today, weekStart } from '@habit/core';
 import { memo, useEffect, useRef, useState } from 'react';
-import { commit, commitMini, hasMini, isPaused, isTimed, stepFor, valueAfter } from '../lib/checkin';
+import { commit, commitMini, fromMinutes, hasMini, isPaused, isTimed, stepFor, valueAfter } from '../lib/checkin';
 import { clip, fmtNum, habitScheduleLabel, pairLabel, progressLabel, shortDate, whereLabel } from '../lib/format';
 import { MOODS, NoteDialog } from './NoteDialog';
 import { lazyPart } from '../lib/parts';
@@ -58,6 +58,7 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
   // Di samping jumlah atau jam pengingat, rencananya akan terpotong di HP: beri baris sendiri.
   const ownLine = !!context && !done && !skipped && (multi || !!habit.reminder);
   const step = stepFor(habit);
+  const when = date === today() ? 'hari ini' : 'hari itu';
   const [askValue, setAskValue] = useState(false);
   const [askNote, setAskNote] = useState(false);
   const [askPause, setAskPause] = useState(false);
@@ -90,13 +91,13 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
     }
     if (locked) return;
     if (avoid) {
-      commit(habit, date, value + 1, value ? `${habit.name}: tercatat ${value + 1}× hari ini` : `${habit.name}: kejadian dicatat`, 'alert');
+      commit(habit, date, value + 1, value ? `${habit.name}: tercatat ${value + 1}× ${when}` : `${habit.name}: kejadian dicatat`, 'alert');
       haptic();
       return;
     }
     if (weekly) {
       if (done) {
-        if (value > 0) commit(habit, date, 0, `${habit.name}: isian hari ini dibatalkan`, 'undo');
+        if (value > 0) commit(habit, date, 0, `${habit.name}: isian ${when} dibatalkan`, 'undo');
         haptic();
         return;
       }
@@ -171,11 +172,11 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
           <span className="habit-name">{habit.name}</span>
           <span className="habit-sub">
             {skipped ? (
-              <span className="lbl">{isPaused(habit, date) ? `Dijeda sampai ${shortDate(habit.pausedUntil!)}` : 'Dilewati hari ini'}</span>
+              <span className="lbl">{isPaused(habit, date) ? `Dijeda sampai ${shortDate(habit.pausedUntil!)}` : `Dilewati ${when}`}</span>
             ) : (
               <>
                 <span className="lbl">{avoid
-                  ? (slips ? `Terjadi ${fmtNum(slips)}× hari ini` : locked ? 'Dihindari' : 'Bersih hari ini')
+                  ? (slips ? `Terjadi ${fmtNum(slips)}× ${when}` : locked ? 'Dihindari' : `Bersih ${when}`)
                   : mini ? `Versi kecil${habit.mini ? `: ${habit.mini}` : ''}`
                   : multi ? progressLabel(habit, shownValue) : (ownLine ? '' : context) || habitScheduleLabel(habit)}</span>
               </>
@@ -223,7 +224,7 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
             canSkip && !done && !isPaused(habit, date) && (skipped
               ? { label: 'Batalkan lewati', icon: <Icon name="undo" size={16} />, run: () => commit(habit, date, 0, `${habit.name} tidak lagi dilewati`, 'undo') }
               : {
-                  label: 'Lewati hari ini', icon: <Icon name="skip" size={16} />, disabled: skipsLeft <= 0,
+                  label: `Lewati ${when}`, icon: <Icon name="skip" size={16} />, disabled: skipsLeft <= 0,
                   hint: skipsLeft <= 0 ? `Maksimal ${MAX_SKIPS_PER_WEEK}× per minggu` : 'Tidak memutus streak',
                   run: () => commit(habit, date, SKIP_VALUE, `${habit.name} dilewati`, 'skip'),
                 }),
@@ -236,7 +237,7 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
       {askPause && <PauseDialog habit={current} onClose={() => setAskPause(false)} />}
       {timer && <TimerDialog habit={habit} already={shownValue} onClose={() => setTimerOpen(false)} onSave={(minutes) => {
         setTimerOpen(false);
-        const add = habit.unit === 'jam' ? Math.round((minutes / 60) * 100) / 100 : minutes;
+        const add = fromMinutes(habit, minutes);
         if (add <= 0) return;
         const value = valueAfter(habit, date, 0);
         if (shownValue + add >= habit.target && !done) {
@@ -253,7 +254,7 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
           celebrate(habit.id, date);
           return;
         }
-        commit(habit, date, v, `${habit.name}: ${progressLabel(habit, v)}`);
+        commit(habit, date, v, `${habit.name}: ${progressLabel(habit, weekly ? weekTotal - value + v : v)}`);
       }} />}
     </li>
     {nudge && canMini && (
