@@ -193,6 +193,8 @@ export interface SyncRequest {
 
 export interface SyncResponse {
   cursor: number;
+  /** Token baru bila yang dipakai sudah lebih dari sehari (sejak v1.14.3). */
+  token?: string;
   habits: Habit[];
   checkins: CheckIn[];
   categories: Category[];

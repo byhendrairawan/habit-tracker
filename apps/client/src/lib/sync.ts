@@ -77,6 +77,7 @@ async function pushPull(): Promise<number | null> {
   try {
     const res = await api.sync(s.auth.server, s.auth.token, { cursor: s.cursor, habits, checkins, categories, prefs, reviews, scores, tasks, days });
     if (!sameSession()) return null;
+    if (res.token) setState((st) => ({ auth: st.auth && { ...st.auth, token: res.token! } }));
     const cats = res.categories ?? [];
     const revs = res.reviews ?? [];
     const scs = res.scores ?? [];
@@ -164,7 +165,7 @@ async function pushPull(): Promise<number | null> {
     if (!sameSession()) return null;
     const err = e instanceof ApiError ? e : new ApiError(0, String(e));
     if (err.status === 401) {
-      setState((st) => ({ auth: null, sync: { ...st.sync, status: 'error', error: 'Sesi berakhir, silakan masuk lagi' } }));
+      setState({ auth: null, ended: { server: s.auth.server, email: s.auth.email }, sync: { status: 'idle', lastSyncAt: null, error: null } });
       return null;
     }
     setState((st) => ({ sync: { ...st.sync, status: err.status === 0 ? 'offline' : 'error', error: err.message } }), false);
@@ -186,6 +187,7 @@ export function syncSoon(ms = 1500) {
 export async function signedIn(server: string, token: string, email: string) {
   setState((s) => ({
     auth: { server, token, email },
+    ended: null,
     // Baru masuk di perangkat ini: setelan akun yang dipakai. Setelan di sini hanya terunggah bila akunnya belum punya.
     ...(s.cursor === 0 && s.prefsUpdatedAt > 0 && { prefsUpdatedAt: 1 }),
     cursor: 0,
@@ -209,7 +211,7 @@ export function signOut(clearData: boolean) {
     .then(({ sessions }) => sessions.find((x) => x.current))
     .then((cur) => cur && api.revokeSession(auth.server, auth.token, cur.id))
     .catch(() => undefined);
-  setState({ auth: null, cursor: 0, bases: {}, sync: { status: 'idle', lastSyncAt: null, error: null } });
+  setState({ auth: null, ended: null, cursor: 0, bases: {}, sync: { status: 'idle', lastSyncAt: null, error: null } });
   if (clearData) actions.clearLocal();
 }
 

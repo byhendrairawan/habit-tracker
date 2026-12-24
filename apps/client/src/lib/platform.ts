@@ -65,6 +65,29 @@ export async function requestNotificationPermission(): Promise<boolean> {
   return (await Notification.requestPermission()) === 'granted';
 }
 
+/**
+ * Izin "Alarm & pengingat" (Android 12 ke atas). Tanpa izin ini pengingat tetap muncul, tetapi bisa terlambat.
+ * Diminta hanya lewat tombol: bawaan plugin membuka layar izin itu setiap kali notifikasi dijadwalkan.
+ */
+export async function exactAlarms(): Promise<boolean> {
+  if (!isNative()) return true;
+  const { LocalNotifications } = await import('@capacitor/local-notifications');
+  return LocalNotifications.checkExactNotificationSetting().then((r) => r.exact_alarm === 'granted', () => false);
+}
+export async function requestExactAlarms(): Promise<boolean> {
+  const { LocalNotifications } = await import('@capacitor/local-notifications');
+  await LocalNotifications.changeExactNotificationSetting();
+  const ok = await exactAlarms();
+  // Pasang ulang agar pengingat yang sudah terjadwal ikut tepat waktu.
+  await scheduleNotifications(getState());
+  return ok;
+}
+async function scheduleNative(notifications: LocalNotificationSchema[], exact?: boolean) {
+  const { LocalNotifications } = await import('@capacitor/local-notifications');
+  const isExactNotification = exact ?? (await exactAlarms());
+  await LocalNotifications.schedule({ notifications: notifications.map((n) => ({ ...n, isExactNotification })) });
+}
+
 const label = (h: Habit) => HABIT_GLYPHS[habitGlyphKey(h.icon) ?? '']?.label ?? '';
 export const reminderBody = (h: Habit) => [whereLabel(h), pairLabel(h), reminderDetail(h)].filter(Boolean).join('. ');
 const reminderDetail = (h: Habit) =>
@@ -99,8 +122,7 @@ function summaryText(state: Pick<State, 'habits' | 'checkins' | 'tasks'>, date: 
 /** Kirim notifikasi sistem sekarang (desktop/web) atau beberapa detik lagi (Android). */
 export async function notifyNow(title: string, body: string, habitId?: string) {
   if (isNative()) {
-    const { LocalNotifications } = await import('@capacitor/local-notifications');
-    await LocalNotifications.schedule({ notifications: [{ id: TEST_ID, title, body, schedule: { at: new Date(Date.now() + 1500), allowWhileIdle: true } }] });
+    await scheduleNative([{ id: TEST_ID, title, body, schedule: { at: new Date(Date.now() + 1500), allowWhileIdle: true } }]);
     return;
   }
   const desk = desktopBridge();
@@ -194,8 +216,7 @@ const snoozeNotifId = (id: string) => SNOOZE_ID + ((notifId(id) / 200) % 100_000
 async function snooze(id: string, title: string, body: string, date: string) {
   const at = new Date(Date.now() + SNOOZE_MIN * 60_000);
   if (isNative()) {
-    const { LocalNotifications } = await import('@capacitor/local-notifications');
-    await LocalNotifications.schedule({ notifications: [{ id: snoozeNotifId(id), title, body, actionTypeId: ACTION_TYPE, extra: { habitId: id, date }, schedule: { at, allowWhileIdle: true } }] });
+    await scheduleNative([{ id: snoozeNotifId(id), title, body, actionTypeId: ACTION_TYPE, extra: { habitId: id, date }, schedule: { at, allowWhileIdle: true } }]);
     snoozedIds?.add(id);
     return;
   }
@@ -373,7 +394,8 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
         });
       }
     }
-    const plan = JSON.stringify(notifications);
+    const exact = await exactAlarms();
+    const plan = JSON.stringify([exact, notifications]);
     if (plan === lastPlan) return;
     lastPlan = plan;
     try {
@@ -382,7 +404,7 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
       const ours = pending.notifications.filter((n) => n.id !== TEST_ID && !(n.id >= SNOOZE_ID && n.id < SNOOZE_ID + 100_000));
       if (ours.length) await LocalNotifications.cancel({ notifications: ours.map((n) => ({ id: n.id })) });
       await registerActions();
-      if (notifications.length) await LocalNotifications.schedule({ notifications });
+      if (notifications.length) await scheduleNative(notifications, exact);
     } catch (e) {
       lastPlan = ''; // belum terpasang: coba lagi pada perubahan berikutnya
       throw e;

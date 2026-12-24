@@ -109,45 +109,67 @@ export function dayItems(habits: Habit[], idx: CheckInIndex, date: DateKey, toda
   return { items, done: counted.filter((i) => i.done).length, total: counted.length };
 }
 
-/** Persentase penyelesaian (0..1) pada rentang tanggal inklusif; null bila tidak ada jadwal. */
-export function completionRate(habits: Habit[], idx: CheckInIndex, from: DateKey, to: DateKey): number | null {
+/** Jumlah yang jatuh tempo dan yang selesai untuk satu kebiasaan pada rentang inklusif. */
+function tally(h: Habit, idx: CheckInIndex, from: DateKey, to: DateKey): { due: number; done: number } {
   let due = 0;
   let done = 0;
-  for (const h of habits) {
-    if (h.deleted || h.archived) continue;
-    const start = h.startDate > from ? h.startDate : from;
-    if (start > to) continue;
-    const p = periodOf(h);
-    if (p) {
-      for (let ps = p.start(start); ps <= to; ps = nextPeriod(p.unit, ps, p.end)) {
-        const pe = p.end(ps);
-        const a = ps < start ? start : ps;
-        const b = pe > to ? to : pe;
-        const len = diffDays(pe, ps) + 1;
-        const span = diffDays(b, a) + 1;
-        const quota = periodQuota(h, idx, ps);
-        if (quota <= 0) continue;
-        let n = 0;
-        for (let k = a; k <= b; k = addDays(k, 1)) n += p.sum ? valueOn(idx, h.id, k) : isDoneOn(h, idx, k) ? 1 : 0;
-        if (p.sum) {
-          const pDue = span / len;
-          due += pDue;
-          done += Math.min(n / quota, pDue);
-        } else {
-          const pDue = (quota * span) / len;
-          due += pDue;
-          done += Math.min(n, pDue);
-        }
+  const start = h.startDate > from ? h.startDate : from;
+  if (h.deleted || h.archived || start > to) return { due, done };
+  const p = periodOf(h);
+  if (p) {
+    for (let ps = p.start(start); ps <= to; ps = nextPeriod(p.unit, ps, p.end)) {
+      const pe = p.end(ps);
+      const a = ps < start ? start : ps;
+      const b = pe > to ? to : pe;
+      const len = diffDays(pe, ps) + 1;
+      const span = diffDays(b, a) + 1;
+      const quota = periodQuota(h, idx, ps);
+      if (quota <= 0) continue;
+      let n = 0;
+      for (let k = a; k <= b; k = addDays(k, 1)) n += p.sum ? valueOn(idx, h.id, k) : isDoneOn(h, idx, k) ? 1 : 0;
+      if (p.sum) {
+        const pDue = span / len;
+        due += pDue;
+        done += Math.min(n / quota, pDue);
+      } else {
+        const pDue = (quota * span) / len;
+        due += pDue;
+        done += Math.min(n, pDue);
       }
-      continue;
     }
-    for (let k = start; k <= to; k = addDays(k, 1)) {
-      if (!countsOn(h, idx, k)) continue;
-      due++;
-      if (isDoneOn(h, idx, k)) done++;
-    }
+    return { due, done };
   }
-  return due === 0 ? null : done / due;
+  for (let k = start; k <= to; k = addDays(k, 1)) {
+    if (!countsOn(h, idx, k)) continue;
+    due++;
+    if (isDoneOn(h, idx, k)) done++;
+  }
+  return { due, done };
+}
+
+const rateOf = (list: { due: number; done: number }[]) => {
+  const due = list.reduce((n, x) => n + x.due, 0);
+  return due === 0 ? null : list.reduce((n, x) => n + x.done, 0) / due;
+};
+
+/** Persentase penyelesaian (0..1) pada rentang tanggal inklusif; null bila tidak ada jadwal. */
+export function completionRate(habits: Habit[], idx: CheckInIndex, from: DateKey, to: DateKey): number | null {
+  return rateOf(habits.map((h) => tally(h, idx, from, to)));
+}
+
+/**
+ * Seperti completionRate sampai hari ini, tetapi hari ini baru dihitung bila hasilnya sudah pasti: kebiasaannya
+ * selesai, atau yang dihindari terlanjur terjadi. Tanpa ini angkanya turun setiap pagi. null bila belum ada yang bisa dihitung.
+ */
+export function rateToDate(habits: Habit[], idx: CheckInIndex, from: DateKey, todayKey: DateKey): number | null {
+  return rateOf(habits.map((h) => {
+    const past = tally(h, idx, from, addDays(todayKey, -1));
+    const settled = isAvoid(h) ? valueOn(idx, h.id, todayKey) > 0 : isDoneOn(h, idx, todayKey);
+    if (!settled) return past;
+    const all = tally(h, idx, from, todayKey);
+    // Jatah mingguan atau bulanan bertambah tiap hari: mengisi sedikit tidak boleh menurunkan angkanya.
+    return periodOf(h) && past.due > 0 && all.done / all.due < past.done / past.due ? past : all;
+  }));
 }
 
 /** Hari berturut-turut di mana semua habit terjadwal selesai. */

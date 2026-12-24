@@ -100,6 +100,8 @@ export interface State {
   lastBackupAt: number | null;
   cursor: number;
   auth: Auth | null;
+  /** Akun yang sesinya berakhir tanpa diminta; ajakan masuk lagi tampil sampai masuk atau ditutup. */
+  ended: { server: string; email: string } | null;
   settings: Settings;
   sync: { status: SyncStatus; lastSyncAt: number | null; error: string | null };
   /** Tanggal yang sedang dilihat di layar Hari Ini (tidak disimpan). */
@@ -107,7 +109,7 @@ export interface State {
 }
 
 const KEY = 'habit-tracker:v1';
-const PERSISTED: (keyof State)[] = ['habits', 'checkins', 'categories', 'dirtyHabits', 'dirtyCheckins', 'dirtyCategories', 'reviews', 'dirtyReviews', 'scores', 'dirtyScores', 'tasks', 'dirtyTasks', 'days', 'dirtyDays', 'prefsUpdatedAt', 'prefsDirty', 'bases', 'lastBackupAt', 'cursor', 'auth', 'settings'];
+const PERSISTED: (keyof State)[] = ['habits', 'checkins', 'categories', 'dirtyHabits', 'dirtyCheckins', 'dirtyCategories', 'reviews', 'dirtyReviews', 'scores', 'dirtyScores', 'tasks', 'dirtyTasks', 'days', 'dirtyDays', 'prefsUpdatedAt', 'prefsDirty', 'bases', 'lastBackupAt', 'cursor', 'auth', 'ended', 'settings'];
 
 export const DEFAULT_SERVER = (import.meta.env.VITE_DEFAULT_SERVER as string | undefined) ?? '';
 
@@ -133,6 +135,7 @@ function initial(): State {
     lastBackupAt: null,
     cursor: 0,
     auth: null,
+    ended: null,
     settings: {
       name: '', theme: 'system', reminders: false, server: DEFAULT_SERVER, dailySummary: false, summaryTime: '20:00', milestones: true, updateCheck: true,
       sound: false, accent: 'evergreen', amoled: false, groupBy: 'time', todayView: 'day', fontStyle: 'modern', textSize: 'm', backup: 'daily', lock: null, onboarded: false, holiday: '', quotes: true,

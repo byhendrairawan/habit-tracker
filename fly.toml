@@ -11,6 +11,7 @@ primary_region = "sin"            # Singapura, terdekat dari Indonesia
   PORT = "8787"
   DB_PATH = "/data/habits.db"
   STATIC_DIR = "/app/web"
+  CLIENT_IP_HEADER = "fly-client-ip" # selalu diisi proksi Fly, untuk batas percobaan masuk
 
 [[mounts]]
   source = "habit_data"

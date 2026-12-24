@@ -18,6 +18,8 @@ export interface AppOptions {
   logger?: boolean;
   /** Batas percobaan login/daftar per IP per menit. */
   authRateLimit?: number;
+  /** Header berisi alamat pengirim yang selalu ditimpa oleh proksi hosting (mis. 'fly-client-ip'), jadi tidak bisa dipalsukan. */
+  clientIpHeader?: string;
   /** Info rilis untuk pemeriksa pembaruan di aplikasi. */
   release?: ReleaseInfo;
 }
@@ -29,13 +31,14 @@ export interface ReleaseInfo {
 }
 
 /** Harus sama dengan versi di package.json (dicek oleh tes). */
-export const VERSION = '1.14.2';
+export const VERSION = '1.14.3';
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}$/;
 
 declare module 'fastify' {
   interface FastifyRequest {
     userId?: string;
     sessionId?: string | null;
+    tokenAge?: number;
   }
 }
 
@@ -45,6 +48,24 @@ const makeCode = (n: number) => Array.from({ length: n }, () => CODE_ABC[randomI
 const normCode = (s: unknown) => (typeof s === 'string' ? s.toUpperCase().replace(/[^A-Z0-9]/g, '') : '');
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const PAIR_TTL_MS = 5 * 60_000;
+/** Token diganti yang baru bila umurnya sudah sekian, supaya perangkat yang dipakai tidak pernah keluar sendiri. */
+const RENEW_AFTER_MS = 24 * 60 * 60_000;
+/** Batas kata sandi salah per akun, dari alamat mana pun. */
+const LOGIN_TRIES = 20;
+const LOGIN_WINDOW_MS = 15 * 60_000;
+/** Proksi di jaringan sendiri (Caddy, cloudflared). Alamat kiriman pihak lain di X-Forwarded-For tidak dipercaya. */
+const OWN_PROXIES = 'loopback, linklocal, uniquelocal';
+
+/** Halaman petunjuk untuk QR yang dibuka dengan kamera HP. */
+function landing(url?: string) {
+  const link = url && /^https:\/\/[^\s"'<>]+$/.test(url) ? `<p>Belum punya aplikasinya? <a href="${url}">Unduh Habit Tracker</a>.</p>` : '';
+  return `<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Habit Tracker</title>
+<style>:root{color-scheme:light dark}body{font:17px/1.6 system-ui,sans-serif;max-width:32rem;margin:0 auto;padding:3rem 1.5rem}h1{font-size:1.4rem;line-height:1.3}li{margin:.4rem 0}</style></head>
+<body><h1>Pindai kode ini dari aplikasi Habit Tracker</h1>
+<ol><li>Buka Habit Tracker di HP ini.</li><li>Buka Pengaturan, lalu Akun, lalu pilih Kode / QR.</li><li>Tekan Pindai QR dan arahkan ke kode yang sama.</li></ol>
+${link}</body></html>`;
+}
 
 /** Info perangkat dari body permintaan masuk (nama dipotong, platform dibatasi). */
 function deviceOf(body: unknown) {
@@ -55,7 +76,7 @@ function deviceOf(body: unknown) {
 }
 
 export async function buildApp(opts: AppOptions) {
-  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 5 * 1024 * 1024, trustProxy: true });
+  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 5 * 1024 * 1024, trustProxy: OWN_PROXIES });
   const db = opts.db ?? (await openDb(opts.dbPath));
   const tokens = new Tokens(opts.jwtSecret);
   if (!opts.db) app.addHook('onClose', async () => db.close());
@@ -101,7 +122,23 @@ export async function buildApp(opts: AppOptions) {
     // Kode pasangan yang belum dipakai juga jalan masuk ke akun.
     await db.run('DELETE FROM pair_codes WHERE user_id = ?', userId);
   };
-  await app.register(rateLimit, { global: false });
+  const ipHeader = opts.clientIpHeader;
+  await app.register(rateLimit, {
+    global: false,
+    keyGenerator: (req) => {
+      const v = ipHeader ? req.headers[ipHeader] : undefined;
+      return typeof v === 'string' && v ? v : req.ip;
+    },
+  });
+
+  /** Catat satu percobaan masuk ke akun ini; false bila sudah melewati batas. Dicatat sebelum sandi diperiksa agar percobaan serentak ikut terhitung. */
+  const mayTry = async (key: string) => {
+    const t = Date.now();
+    await db.run('DELETE FROM login_tries WHERE reset_at < ?', t);
+    const r = await db.get<{ n: number }>(
+      'INSERT INTO login_tries (key, n, reset_at) VALUES (?, 1, ?) ON CONFLICT (key) DO UPDATE SET n = login_tries.n + 1 RETURNING n', key, t + LOGIN_WINDOW_MS);
+    return r!.n <= LOGIN_TRIES;
+  };
 
   const requireAuth = async (req: FastifyRequest, reply: FastifyReply) => {
     const h = req.headers.authorization;
@@ -118,6 +155,7 @@ export async function buildApp(opts: AppOptions) {
     } else if (tok.iat < u.tokens_valid_after) return deny();
     req.userId = tok.userId;
     req.sessionId = tok.sid;
+    req.tokenAge = Date.now() - tok.iat;
   };
 
   const authLimit = { config: { rateLimit: { max: opts.authRateLimit ?? 10, timeWindow: '1 minute' } } };
@@ -154,9 +192,12 @@ export async function buildApp(opts: AppOptions) {
     const u = await db.get('SELECT id, email, password_hash FROM users WHERE email = ?', email.toLowerCase()) as
       | { id: string; email: string; password_hash: string }
       | undefined;
+    const key = sha(email.toLowerCase());
+    if (!(await mayTry(key))) return reply.code(429).send({ error: 'Terlalu banyak percobaan untuk akun ini. Coba lagi 15 menit lagi, atau masuk dengan kode dari perangkat lain.' });
     // Tetap jalankan scrypt walau user tidak ada agar waktu respons seragam.
     const ok = await verifyPassword(password, u?.password_hash ?? 'scrypt$16384$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=');
     if (!u || !ok) return reply.code(401).send({ error: 'Email atau kata sandi salah' });
+    await db.run('DELETE FROM login_tries WHERE key = ?', key);
     return { token: await startSession(u.id, req.body), user: { id: u.id, email: u.email } };
   });
 
@@ -255,7 +296,8 @@ export async function buildApp(opts: AppOptions) {
 
   app.post('/api/sync', { preHandler: requireAuth }, async (req, reply) => {
     try {
-      return await applySync(db, req.userId!, parseSyncRequest(req.body), Date.now(), req.sessionId);
+      const out = await applySync(db, req.userId!, parseSyncRequest(req.body), Date.now(), req.sessionId);
+      return { ...out, ...(req.tokenAge! > RENEW_AFTER_MS && { token: await tokens.sign(req.userId!, req.sessionId ?? undefined) }) };
     } catch (e) {
       if (e instanceof SyncError) return reply.code(400).send({ error: e.message, details: e.details });
       throw e;
@@ -284,6 +326,9 @@ export async function buildApp(opts: AppOptions) {
       if (req.method === 'GET' && !path.startsWith('/api/') && !/\.[a-z0-9]+$/i.test(path)) return reply.sendFile('index.html');
       return reply.code(404).send({ error: 'Tidak ditemukan' });
     });
+  } else {
+    // Tanpa versi web, QR pemasangan yang dibuka dengan kamera HP berakhir di sini.
+    app.get('/', async (_req, reply) => reply.type('text/html; charset=utf-8').send(landing(opts.release?.url)));
   }
 
   return app;

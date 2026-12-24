@@ -1,4 +1,4 @@
-import { type CheckInIndex, type Habit, addDays, completionRate, dayScore, habitStreak, isAvoid } from '@habit/core';
+import { type CheckInIndex, type Habit, addDays, dayScore, habitStreak, isAvoid, rateToDate } from '@habit/core';
 import { MONTHS, shortDate } from './format';
 
 export type RecapRange = 7 | 30;
@@ -33,7 +33,7 @@ export function buildRecap(habits: Habit[], idx: CheckInIndex, todayKey: string,
     .sort((a, b) => b.s.current - a.s.current)
     .slice(0, 3)
     .map(({ h, s }) => ({ name: h.name, color: h.color, streak: s.current, unit: s.unit === 'days' ? 'hari' : s.unit === 'weeks' ? 'minggu' : 'bulan' }));
-  return { range, from, to: todayKey, rate: completionRate(live, idx, from, todayKey), doneTotal, activeDays, days, top, name };
+  return { range, from, to: todayKey, rate: rateToDate(live, idx, from, todayKey), doneTotal, activeDays, days, top, name };
 }
 
 /** Kanvas tidak memicu unduhan huruf, jadi bobot yang dipakai diminta lebih dulu. */

@@ -70,6 +70,7 @@ export function App() {
   const hasHabits = useStore((s) => Object.values(s.habits).some((h) => !h.deleted));
   const update = useUpdate();
   const auth = useStore((s) => !!s.auth);
+  const ended = useStore((s) => !!s.ended);
   const syncStatus = useStore((s) => s.sync.status);
   const prefersDark = useMedia('(prefers-color-scheme: dark)');
   const todayKey = useToday();
@@ -232,11 +233,19 @@ export function App() {
           {(update.status === 'available' || update.status === 'ready') && (
             <button className="update-badge" onClick={() => void applyUpdate(update.info)}><Glyph name="update" size={18} /> {update.status === 'ready' ? `Pasang versi ${update.info.version}` : `Versi ${update.info.version} tersedia`}</button>
           )}
-          <SyncBadge signedIn={auth} status={syncStatus} onClick={() => go('settings', 'akun')} />
+          <SyncBadge signedIn={auth} ended={ended} status={syncStatus} onClick={() => go('settings', 'akun')} />
         </div>
       </aside>
 
       <main id="main" tabIndex={-1}>
+        {ended && route !== 'settings' && (
+          <div className="strip ended" role="status">
+            <Icon name="cloudOff" size={18} />
+            <span className="grow"><strong>Sesi akun berakhir.</strong> Sinkron berhenti.</span>
+            <button className="btn small" onClick={() => go('settings', 'akun')}>Masuk lagi</button>
+            <button className="icon-btn small" onClick={() => setState({ ended: null })} aria-label="Tutup, tetap tanpa akun"><Icon name="close" size={16} /></button>
+          </div>
+        )}
         <ErrorBoundary resetKey={route}>
         <Suspense fallback={<ScreenSkeleton />}>
           {route === 'today' && <Today onAdd={openAdd} onExplore={openExplore} onEdit={openEdit} onSearch={openSearch} onTask={openTask} />}
@@ -307,10 +316,10 @@ function Tab({ r, on, go }: { r: { id: Route; label: string; icon: string }; on:
   );
 }
 
-function SyncBadge({ signedIn, status, onClick }: { signedIn: boolean; status: string; onClick: () => void }) {
-  const label = !signedIn ? 'Hanya di perangkat ini' : status === 'syncing' ? 'Menyinkronkan…' : status === 'offline' ? 'Offline' : status === 'error' ? 'Sinkron gagal' : 'Tersinkron';
+function SyncBadge({ signedIn, ended, status, onClick }: { signedIn: boolean; ended: boolean; status: string; onClick: () => void }) {
+  const label = ended ? 'Masuk lagi untuk sinkron' : !signedIn ? 'Hanya di perangkat ini' : status === 'syncing' ? 'Menyinkronkan…' : status === 'offline' ? 'Offline' : status === 'error' ? 'Sinkron gagal' : 'Tersinkron';
   return (
-    <button className={`sync-badge ${signedIn ? status : 'local'}`} onClick={onClick}>
+    <button className={`sync-badge ${ended ? 'error' : signedIn ? status : 'local'}`} onClick={onClick}>
       <i aria-hidden="true" /> {label}
     </button>
   );

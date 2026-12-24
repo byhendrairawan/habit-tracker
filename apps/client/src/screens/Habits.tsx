@@ -1,4 +1,4 @@
-import { type CheckIn, type CheckInIndex, type DotState, type Habit, addDays, aimOf, challengeOf, completionRate, dayDots, habitStreak, identityOf, isAvoid, remindersOf, series, volumeStats, weekday } from '@habit/core';
+import { type CheckIn, type CheckInIndex, type DotState, type Habit, addDays, aimOf, challengeOf, rateToDate, dayDots, habitStreak, identityOf, isAvoid, remindersOf, series, volumeStats, weekday } from '@habit/core';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { SearchField } from '../components/Journal';
 import { ValueDialog } from '../components/ValueDialog';
@@ -189,7 +189,7 @@ export function Habits({ onAdd, onExplore, onEdit, openId, onOpened }: { onAdd: 
 const RowBody = memo(function RowBody({ habit: h, today: t, days, onOpen }: { habit: Habit; today: string; days: Map<string, CheckIn> | undefined; onOpen: (id: string) => void }) {
   const idx = soloIndex(h.id, days);
   const st = habitStreak(h, idx, t);
-  const rate = completionRate([h], idx, addDays(t, -29), t);
+  const rate = rateToDate([h], idx, addDays(t, -29), t);
   return (
     <button className="habit-main" onClick={() => onOpen(h.id)} aria-label={`Detail ${h.name}`}>
       <HabitTile icon={h.icon} color={h.color} />
@@ -240,8 +240,8 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
   const checkins = useStore((s) => s.checkins);
   const d = useMemo(() => ({
     st: habitStreak(habit, idx, t),
-    r30: completionRate([habit], idx, addDays(t, -29), t),
-    r90: completionRate([habit], idx, addDays(t, -89), t),
+    r30: rateToDate([habit], idx, addDays(t, -29), t),
+    r90: rateToDate([habit], idx, addDays(t, -89), t),
     heat: series([{ ...habit, archived: false }], idx, addDays(t, -7 * 17 + 1), t),
     ch: challengeOf(habit, idx, t),
     aim: aimOf(habit, idx, t),

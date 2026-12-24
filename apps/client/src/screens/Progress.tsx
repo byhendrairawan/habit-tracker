@@ -1,4 +1,4 @@
-import { activeDayStreak, addDays, badges, weekStart, bestActiveDayStreak, completionRate, weekTrend, habitStreak, identities, isAvoid, lastWeekStart, recapYear, series, totalCheckIns } from '@habit/core';
+import { type DayScore, activeDayStreak, addDays, badges, weekStart, bestActiveDayStreak, completionRate, weekTrend, habitStreak, identities, isAvoid, lastWeekStart, rateToDate, recapYear, series, totalCheckIns } from '@habit/core';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityCalendar, TrendLine, WeekBars } from '../components/Charts';
 import { AimCard } from '../components/AimCard';
@@ -88,7 +88,7 @@ export function Progress() {
     const from = addDays(t, -(range - 1));
     const rows = cats.map((c) => {
       const hs = liveHabits.filter(inCat(c.name));
-      const r = completionRate(hs, idx, from, t);
+      const r = rateToDate(hs, idx, from, t);
       // Tren: 7 hari terakhir dibanding 7 hari sebelumnya.
       const { now: now7, before: prev7 } = weekTrend(hs, idx, t);
       const spark = series(hs, idx, addDays(t, -29), t).map((d) => (d.due ? d.done / d.due : null));
@@ -110,14 +110,14 @@ export function Progress() {
   const hasYear = habits.some((h) => h.startDate <= `${recapOf}-12-01` && (idx.get(h.id)?.size ?? 0) > 0);
   // Hanya tab yang terbuka yang dihitung.
   const sum = useMemo(() => tab !== 'ringkasan' ? null : {
-    rate: completionRate(active, idx, addDays(t, -(range - 1)), t),
+    rate: rateToDate(active, idx, addDays(t, -(range - 1)), t),
     activeDays: activeDayStreak(active, idx, t),
     bestActiveDays: bestActiveDayStreak(active, idx, t),
     total: totalCheckIns(activeCat ? active : habits, idx),
     week: series(active, idx, addDays(t, -6), t),
   }, [tab, active, activeCat, habits, idx, t, range]);
   const charts = useMemo(() => tab !== 'grafik' ? null : {
-    trend: series(active, idx, addDays(t, -(range - 1)), t),
+    trend: settledDays(series(active, idx, addDays(t, -(range - 1)), t)),
     heat: series(active, idx, weekStart(addDays(t, -7 * 52)), t),
   }, [tab, active, idx, t, range]);
   const rows = useMemo(() => tab !== 'kebiasaan' ? null : active.map((h) => ({ h, st: habitStreak(h, idx, t), power: isAvoid(h) ? null : strengthNow(h, idx, t) })), [tab, active, idx, t]);
@@ -293,6 +293,12 @@ export function Progress() {
     </section>
   );
 }
+
+/** Hari ini yang belum selesai tidak digambar, supaya garisnya tidak selalu berakhir turun. */
+const settledDays = (days: DayScore[]) => {
+  const last = days.at(-1);
+  return last && last.done < last.due && days.length > 1 ? days.slice(0, -1) : days;
+};
 
 function Stat({ value, suffix = '', label, hint }: { value: number | null; suffix?: string; label: string; hint?: string }) {
   return (
