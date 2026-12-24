@@ -17,7 +17,13 @@ export async function saveFile(name: string, data: Blob, opts: { share?: boolean
   if (isNative()) {
     const [{ Filesystem, Directory }, { Share }] = await Promise.all([import('@capacitor/filesystem'), import('@capacitor/share')]);
     const w = await Filesystem.writeFile({ path: name, data: await toBase64(data), directory: Directory.Cache });
-    await Share.share({ title: opts.title ?? name, files: [w.uri], dialogTitle: opts.title ?? 'Bagikan' });
+    try {
+      await Share.share({ title: opts.title ?? name, files: [w.uri], dialogTitle: opts.title ?? 'Bagikan' });
+    } catch (e) {
+      // Menutup lembar Bagikan bukan kegagalan.
+      if (/cancel/i.test(String((e as Error)?.message))) return 'cancelled' as const;
+      throw e;
+    }
     return 'shared' as const;
   }
   if (opts.share && typeof navigator !== 'undefined' && navigator.canShare) {

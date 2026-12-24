@@ -51,9 +51,16 @@ export function downloadUrl(info: LatestInfo) {
   return info.downloads?.[platformId()] ?? info.url ?? null;
 }
 
+let seenVersion = '';
 const once = (version: string) => {
-  if (localStorage.getItem('habit-tracker:update-seen') === version) return false;
-  localStorage.setItem('habit-tracker:update-seen', version);
+  if (seenVersion === version) return false;
+  seenVersion = version;
+  try {
+    if (localStorage.getItem('habit-tracker:update-seen') === version) return false;
+    localStorage.setItem('habit-tracker:update-seen', version);
+  } catch {
+    /* penyimpanan penuh atau diblokir: cukup sekali per sesi */
+  }
   return true;
 };
 
@@ -241,9 +248,14 @@ export function setAutoUpdate(on: boolean) {
 /** Beri tahu satu kali setelah versi berganti, karena pembaruan otomatis berjalan tanpa pertanyaan. */
 export function announceUpdated() {
   const KEY = 'habit-tracker:last-version';
-  const last = localStorage.getItem(KEY);
-  if (last === APP_VERSION) return;
-  localStorage.setItem(KEY, APP_VERSION);
+  let last: string | null = null;
+  try {
+    last = localStorage.getItem(KEY);
+    if (last === APP_VERSION) return;
+    localStorage.setItem(KEY, APP_VERSION);
+  } catch {
+    return; // penyimpanan penuh atau diblokir: tanpa pemberitahuan, aplikasi tetap harus terbuka
+  }
   if (last && newer(APP_VERSION, last)) toast({ title: `Diperbarui ke versi ${APP_VERSION}`, icon: 'update', tone: 'green' });
 }
 

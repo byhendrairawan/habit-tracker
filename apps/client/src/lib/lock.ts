@@ -128,7 +128,8 @@ export function startLockWatch() {
   const on = () => {
     const lock = getState().settings.lock;
     if (!lock) return;
-    if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+    // Sudah terkunci: yang menyembunyikan aplikasi bisa jadi dialog sidik jari, dan sesudahnya jangan dikunci lagi.
+    if (document.visibilityState === 'hidden') hiddenAt = locked ? 0 : Date.now();
     else if (hiddenAt && Date.now() - hiddenAt >= lock.after * 1000) lockNow();
   };
   document.addEventListener('visibilitychange', on);

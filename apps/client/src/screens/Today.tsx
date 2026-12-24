@@ -65,7 +65,9 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   const recapFrom = lastWeekStart(todayKey);
   const [recapOpen, setRecapOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [recapHidden, setRecapHidden] = useState(() => recapSeen(recapFrom));
+  // Diingat per minggu dan per tahun: aplikasi yang dibiarkan terbuka tetap menawarkan rekap berikutnya.
+  const [recapDone, setRecapDone] = useState('');
+  const recapHidden = useMemo(() => recapDone === recapFrom || recapSeen(recapFrom), [recapDone, recapFrom]);
   const offerRecap = useMemo(
     () => !recapHidden && [1, 2, 3].includes(weekday(todayKey)) && completionRate(habits.filter((h) => !h.archived), idx, recapFrom, addDays(recapFrom, 6)) !== null,
     [recapHidden, todayKey, habits, idx, recapFrom],
@@ -73,7 +75,8 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   // Rekap tahun: 15 Desember sampai 10 Januari, sekali per tahun.
   const year = recapYear(todayKey);
   const [yearOpen, setYearOpen] = useState(false);
-  const [yearHidden, setYearHidden] = useState(() => yearSeen(year));
+  const [yearDone, setYearDone] = useState(0);
+  const yearHidden = useMemo(() => yearDone === year || yearSeen(year), [yearDone, year]);
   const hasYear = habits.some((h) => h.startDate <= `${year}-12-01` && (idx.get(h.id)?.size ?? 0) > 0);
   // Tinjauan bulanan: akhir bulan dan minggu pertama bulan berikutnya, bila bulan itu cukup terisi.
   const monthly = reviewMonth(todayKey);
@@ -199,14 +202,14 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
               <Icon name="today" size={18} />
               <span className="grow"><strong>Rekap {year}</strong> sudah bisa dilihat</span>
               <button className="btn small" onClick={() => setYearOpen(true)}>Lihat</button>
-              <button className="icon-btn small" onClick={() => { markYearSeen(year); setYearHidden(true); }} aria-label="Sembunyikan rekap tahun"><Icon name="close" size={16} /></button>
+              <button className="icon-btn small" onClick={() => { markYearSeen(year); setYearDone(year); }} aria-label="Sembunyikan rekap tahun"><Icon name="close" size={16} /></button>
             </div>
           ) : offerRecap && (
             <div className="strip">
               <Icon name="book" size={18} />
               <span className="grow"><strong>Rekap minggu lalu</strong> {recapRange({ from: recapFrom, to: addDays(recapFrom, 6) })}</span>
               <button className="btn small" onClick={() => setRecapOpen(true)}>Lihat</button>
-              <button className="icon-btn small" onClick={() => { markRecapSeen(recapFrom); setRecapHidden(true); }} aria-label="Sembunyikan rekap"><Icon name="close" size={16} /></button>
+              <button className="icon-btn small" onClick={() => { markRecapSeen(recapFrom); setRecapDone(recapFrom); }} aria-label="Sembunyikan rekap"><Icon name="close" size={16} /></button>
             </div>
           )}
           <ViewBar view={view} />
@@ -268,9 +271,9 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
       </div>
       {askHoliday && <HolidayDialog onClose={() => setAskHoliday(false)} />}
       {reviewing && <ReviewDialog month={reviewing} onClose={() => setReviewing(null)} />}
-      {recapOpen && <RecapStory from={recapFrom} onClose={() => { setRecapOpen(false); setRecapHidden(true); }} onShare={() => setSharing(true)} />}
+      {recapOpen && <RecapStory from={recapFrom} onClose={() => { setRecapOpen(false); setRecapDone(recapFrom); }} onShare={() => setSharing(true)} />}
       {routine && <Routine {...routine} onClose={() => setRoutine(null)} />}
-      {yearOpen && <YearStory year={year} onClose={() => { setYearOpen(false); setYearHidden(true); }} onShare={() => setSharing(true)} />}
+      {yearOpen && <YearStory year={year} onClose={() => { setYearOpen(false); setYearDone(year); }} onShare={() => setSharing(true)} />}
       {sharing && <ShareDialog onClose={() => setSharing(false)} />}
     </section>
   );

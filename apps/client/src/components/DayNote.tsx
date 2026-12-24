@@ -1,4 +1,4 @@
-import { DAY_NOTE_MAX } from '@habit/core';
+import { DAY_NOTE_MAX, today } from '@habit/core';
 import { useState } from 'react';
 import { longDate } from '../lib/format';
 import { actions, useStore } from '../lib/store';
@@ -16,7 +16,7 @@ export function DayNoteCard({ date }: { date: string }) {
     <section className="card day-note" aria-label="Catatan hari">
       <div className="day-note-head">
         <h3 className="card-title">Catatan hari</h3>
-        <div className="mood-row" role="radiogroup" aria-label="Suasana hati hari ini">
+        <div className="mood-row" role="radiogroup" aria-label={`Suasana hati ${date === today() ? 'hari ini' : longDate(date)}`}>
           {MOODS.map((m, i) => (
             <button key={m.label} role="radio" aria-checked={day?.mood === i + 1} aria-label={m.label} title={m.label} className={`mood-dot${day?.mood === i + 1 ? ' on' : ''}`}
               onClick={() => actions.saveDay(date, { mood: day?.mood === i + 1 ? null : i + 1 })}>
@@ -48,7 +48,7 @@ export function DayNoteDialog({ date, onClose }: { date: string; onClose: () => 
         <MoodPick value={mood} onChange={setMood} />
         <label className="field">
           <span>Catatan (opsional)</span>
-          <textarea rows={6} maxLength={DAY_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Apa yang terjadi hari ini?" />
+          <textarea rows={6} maxLength={DAY_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} placeholder={date === today() ? 'Apa yang terjadi hari ini?' : 'Apa yang terjadi hari itu?'} />
           <span className="muted small counter">{note.length}/{DAY_NOTE_MAX}</span>
         </label>
       </div>

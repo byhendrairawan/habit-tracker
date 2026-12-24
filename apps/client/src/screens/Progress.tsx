@@ -1,4 +1,4 @@
-import { activeDayStreak, addDays, badges, weekStart, bestActiveDayStreak, completionRate, habitStreak, identities, isAvoid, lastWeekStart, recapYear, series, totalCheckIns } from '@habit/core';
+import { activeDayStreak, addDays, badges, weekStart, bestActiveDayStreak, completionRate, weekTrend, habitStreak, identities, isAvoid, lastWeekStart, recapYear, series, totalCheckIns } from '@habit/core';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityCalendar, TrendLine, WeekBars } from '../components/Charts';
 import { AimCard } from '../components/AimCard';
@@ -90,8 +90,7 @@ export function Progress() {
       const hs = liveHabits.filter(inCat(c.name));
       const r = completionRate(hs, idx, from, t);
       // Tren: 7 hari terakhir dibanding 7 hari sebelumnya.
-      const now7 = completionRate(hs, idx, addDays(t, -6), t);
-      const prev7 = completionRate(hs, idx, addDays(t, -13), addDays(t, -7));
+      const { now: now7, before: prev7 } = weekTrend(hs, idx, t);
       const spark = series(hs, idx, addDays(t, -29), t).map((d) => (d.due ? d.done / d.due : null));
       return { cat: c, n: hs.length, r, delta: now7 !== null && prev7 !== null ? Math.round((now7 - prev7) * 100) : null, spark };
     });

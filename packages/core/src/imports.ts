@@ -92,7 +92,8 @@ export function parseDate(s: string): string | null {
   let k: string | null = null;
   if (m) k = `${m[1]}-${m[2]!.padStart(2, '0')}-${m[3]!.padStart(2, '0')}`;
   else if ((m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/.exec(t))) k = `${m[3]}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}`;
-  return k && isValidKey(k) ? k : null;
+  // Tahun salah ketik (1025, 0202) membuat riwayat ratusan tahun yang harus dihitung setiap kali layar digambar.
+  return k && k >= '1990' && isValidKey(k) ? k : null;
 }
 
 function parseValue(raw: string): ImportValue | null {
@@ -119,6 +120,8 @@ export function parseGenericCsv(text: string): ImportResult {
   const iHabit = findCol(head, ['kebiasaan', 'habit', 'name', 'nama', 'habit name']);
   const habits = new Map<string, ImportedHabit>();
   const entries: ImportedEntry[] = [];
+  /** Baris terbaru per kebiasaan: targetnya yang berlaku sekarang, bukan target pada baris pertama. */
+  const newest = new Map<string, string>();
   const habitFor = (name: string, extra: Partial<ImportedHabit> = {}) => {
     const key = name.trim().toLowerCase();
     let h = habits.get(key);
@@ -150,10 +153,14 @@ export function parseGenericCsv(text: string): ImportResult {
         ...(iCat >= 0 && r[iCat]?.trim() && { category: unquote(r[iCat]!.trim()).slice(0, 24) }),
         ...(avoid && { kind: 'avoid' as const }),
       });
+      if (target > 0 && date >= (newest.get(h.key) ?? '')) {
+        h.target = Math.min(target, MAX_TARGET);
+        newest.set(h.key, date);
+      }
       const status = norm(r[iStatus] ?? '');
       const value: ImportValue | null = SKIP_WORDS.has(status) ? 'skip' : iVal >= 0 ? parseValue(r[iVal] ?? '') : 'done';
       const note = iNote >= 0 ? unquote((r[iNote] ?? '').trim()).slice(0, 280) : '';
-      const mood = Number(r[iMood] ?? '');
+      const mood = Math.round(Number(r[iMood] ?? ''));
       const mini = status === 'versi kecil';
       if (value === null && !note && !mini) continue;
       entries.push({ key: h.key, date, value: value ?? 0, ...(mini && { mini }), ...(note && { note }), ...(mood >= 1 && mood <= 5 && { mood }) });
@@ -286,7 +293,7 @@ function startingBy(h: Habit, first: string | undefined, now: number): Habit {
   if (!first || first >= h.startDate || h.goalDays) return h;
   const every = h.frequency.kind === 'everyN' ? h.frequency.every : 1;
   const back = Math.ceil(diffDays(h.startDate, first) / every) * every;
-  return { ...h, startDate: addDays(h.startDate, -back), updatedAt: now };
+  return { ...h, startDate: addDays(h.startDate, -back), updatedAt: Math.max(now, h.updatedAt + 1) };
 }
 
 /**
@@ -298,7 +305,7 @@ export function buildImport(r: ImportResult, o: BuildImportOptions) {
   const firstDate = new Map<string, string>();
   for (const e of r.entries) if (!firstDate.has(e.key) || e.date < firstDate.get(e.key)!) firstDate.set(e.key, e.date);
   const maxOrder = Math.max(-1, ...o.existing.map((h) => h.sortOrder));
-  const habits: Habit[] = [];
+  const made = new Map<string, Habit>();
   let matched = 0;
   const idOf = new Map<string, Habit>();
   r.habits.forEach((ih, i) => {
@@ -306,7 +313,11 @@ export function buildImport(r: ImportResult, o: BuildImportOptions) {
     if (ex) {
       matched++;
       const h = startingBy(ex, firstDate.get(ih.key), o.now);
-      if (h !== ex) habits.push(h);
+      if (h !== ex) {
+        made.set(h.id, h);
+        // Dua kebiasaan di file bisa bernama sama: yang kedua melanjutkan dari hasil yang pertama.
+        byName.set(ih.name.toLowerCase(), h);
+      }
       idOf.set(ih.key, h);
       return;
     }
@@ -317,7 +328,7 @@ export function buildImport(r: ImportResult, o: BuildImportOptions) {
       ...(ih.kind === 'avoid' && { kind: 'avoid' as const }),
       ...(ih.category && { category: ih.category }),
     };
-    habits.push(h);
+    made.set(h.id, h);
     idOf.set(ih.key, h);
   });
   const checkins = new Map<string, CheckIn>();
@@ -338,10 +349,11 @@ export function buildImport(r: ImportResult, o: BuildImportOptions) {
     const mini = nextValue >= 0 && !!(e.mini || prevLive?.mini) && !isAvoid(h) && h.frequency.kind !== 'weeklyTotal';
     if (prevLive && mini === !!prevLive.mini && nextValue === prevLive.value && note === prevLive.note && mood === prevLive.mood) continue;
     checkins.set(id, {
-      id, habitId: h.id, date: e.date, value: nextValue, updatedAt: o.now, deleted: nextValue === 0 && !note && !mood && !mini,
+      id, habitId: h.id, date: e.date, value: nextValue, updatedAt: Math.max(o.now, (prev?.updatedAt ?? 0) + 1), deleted: nextValue === 0 && !note && !mood && !mini,
       ...(note && { note }), ...(mood && { mood }), ...(mini && { mini }),
     });
   }
+  const habits = [...made.values()];
   const known = new Set(o.existing.map((h) => h.id));
   return { habits, created: habits.filter((h) => !known.has(h.id)).length, checkins: [...checkins.values()], matched, skipped };
 }

@@ -60,6 +60,15 @@ export async function buildApp(opts: AppOptions) {
   const tokens = new Tokens(opts.jwtSecret);
   if (!opts.db) app.addHook('onClose', async () => db.close());
 
+  // Pesan bawaan Fastify berbahasa Inggris dan tampil apa adanya di aplikasi.
+  app.setErrorHandler((e: { statusCode?: number }, req, reply) => {
+    const code = e.statusCode && e.statusCode >= 400 ? e.statusCode : 500;
+    if (code >= 500) req.log.error(e);
+    const error = code === 429 ? 'Terlalu banyak percobaan. Coba lagi satu menit lagi.' : code === 413 ? 'Data yang dikirim terlalu besar'
+      : code >= 500 ? 'Server sedang bermasalah. Coba lagi nanti.' : 'Permintaan tidak valid';
+    return reply.code(code).send({ error });
+  });
+
   await app.register(helmet, {
     contentSecurityPolicy: {
       directives: {
@@ -89,6 +98,8 @@ export async function buildApp(opts: AppOptions) {
     const t = Date.now();
     await db.run('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND id IS DISTINCT FROM ?', t, userId, keep);
     await db.run('UPDATE users SET tokens_valid_after = ? WHERE id = ?', t, userId);
+    // Kode pasangan yang belum dipakai juga jalan masuk ke akun.
+    await db.run('DELETE FROM pair_codes WHERE user_id = ?', userId);
   };
   await app.register(rateLimit, { global: false });
 
@@ -129,9 +140,11 @@ export async function buildApp(opts: AppOptions) {
     if (await db.get('SELECT 1 FROM users WHERE email = ?', email.toLowerCase()))
       return reply.code(409).send({ error: 'Email sudah terdaftar' });
     const id = randomUUID();
-    await db.run('INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)', 
+    // Dua pendaftaran bersamaan bisa sama-sama lolos pemeriksaan di atas; yang kedua tidak menyisipkan apa pun.
+    const added = await db.run('INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
       id, email.toLowerCase(), await hashPassword(password), Date.now(),
     );
+    if (!added.changes) return reply.code(409).send({ error: 'Email sudah terdaftar' });
     return reply.code(201).send({ token: await startSession(id, req.body), user: { id, email: email.toLowerCase() } });
   });
 
@@ -154,9 +167,9 @@ export async function buildApp(opts: AppOptions) {
     if (password.length < 8 || password.length > 128) return reply.code(400).send({ error: 'Kata sandi 8–128 karakter' });
     const u = await db.get('SELECT id, email FROM users WHERE email = ?', email.toLowerCase()) as { id: string; email: string } | undefined;
     const hash = sha(normCode(code));
-    const row = u && (await db.get('SELECT 1 FROM recovery_codes WHERE user_id = ? AND hash = ? AND used_at IS NULL', u.id, hash));
-    if (!u || !row) return reply.code(401).send({ error: 'Email atau kode pemulihan salah' });
-    await db.run('UPDATE recovery_codes SET used_at = ? WHERE user_id = ? AND hash = ?', Date.now(), u.id, hash);
+    // Ditandai terpakai dan diperiksa dalam satu perintah, supaya satu kode tidak bisa dipakai dua kali bersamaan.
+    const used = u && (await db.run('UPDATE recovery_codes SET used_at = ? WHERE user_id = ? AND hash = ? AND used_at IS NULL', Date.now(), u.id, hash));
+    if (!u || !used?.changes) return reply.code(401).send({ error: 'Email atau kode pemulihan salah' });
     await db.run('UPDATE users SET password_hash = ? WHERE id = ?', await hashPassword(password), u.id);
     await revokeSessions(u.id, null);
     const left = (await db.get('SELECT COUNT(*) AS n FROM recovery_codes WHERE user_id = ? AND used_at IS NULL', u.id) as { n: number }).n;
@@ -174,8 +187,8 @@ export async function buildApp(opts: AppOptions) {
   app.post('/api/pair/claim', authLimit, async (req, reply) => {
     const code = normCode((req.body as { code?: unknown } | undefined)?.code);
     const row = await db.get('SELECT user_id, expires_at FROM pair_codes WHERE code = ?', code) as { user_id: string; expires_at: number } | undefined;
-    if (!row || row.expires_at < Date.now()) return reply.code(404).send({ error: 'Kode tidak valid atau sudah kedaluwarsa' });
-    await db.run('DELETE FROM pair_codes WHERE code = ?', code);
+    if (!row || row.expires_at < Date.now() || !(await db.run('DELETE FROM pair_codes WHERE code = ?', code)).changes)
+      return reply.code(404).send({ error: 'Kode tidak valid atau sudah kedaluwarsa' });
     const u = await db.get('SELECT id, email FROM users WHERE id = ?', row.user_id) as { id: string; email: string };
     return { token: await startSession(u.id, req.body), user: { id: u.id, email: u.email } };
   });
@@ -242,7 +255,7 @@ export async function buildApp(opts: AppOptions) {
 
   app.post('/api/sync', { preHandler: requireAuth }, async (req, reply) => {
     try {
-      return await applySync(db, req.userId!, parseSyncRequest(req.body));
+      return await applySync(db, req.userId!, parseSyncRequest(req.body), Date.now(), req.sessionId);
     } catch (e) {
       if (e instanceof SyncError) return reply.code(400).send({ error: e.message, details: e.details });
       throw e;

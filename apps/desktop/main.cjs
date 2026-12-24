@@ -288,6 +288,8 @@ app.whenReady().then(() => {
     writePrefs,
     beforeQuit: () => { quitting = true; },
     onState: (s) => {
+      // Pemasangan gagal: aplikasi tidak jadi keluar, jadi tombol tutup kembali menyembunyikan ke tray.
+      if (s.status === 'error') quitting = false;
       if (win && !win.isDestroyed()) win.webContents.send('update-state', s);
       if (s.status === 'ready') updateTray();
     },

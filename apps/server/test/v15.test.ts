@@ -83,7 +83,8 @@ describe('gabung hitungan dari dua perangkat', () => {
     const t = await register();
     await sync(t, { cursor: 0, habits: [habit()], checkins: [ci({ value: 3, updatedAt: 1000 })] });
     // HP: 3 -> 5 (base 3), laptop: 3 -> 4 (base 3), laptop sinkron duluan dengan waktu lebih baru
-    await sync(t, { cursor: 0, checkins: [{ ...ci({ value: 4, updatedAt: 3000 }), base: 3 }] });
+    const laptop = (await login('a@contoh.id', 'rahasia123')).json().token as string;
+    await sync(laptop, { cursor: 0, checkins: [{ ...ci({ value: 4, updatedAt: 3000 }), base: 3 }] });
     const r = (await sync(t, { cursor: 0, checkins: [{ ...ci({ value: 5, updatedAt: 2000 }), base: 3 }] })).json();
     const got = r.checkins.find((c: CheckIn) => c.id === 'h1:2026-12-19');
     expect(got.value).toBe(6);
@@ -229,10 +230,10 @@ describe('migrasi', () => {
     await old.close();
     // turunkan versi skema seolah dibuat v1.4 (2 migrasi) lalu buang tabel baru
     const raw = new DatabaseSync(path);
-    raw.exec('DROP TABLE items; DROP TABLE sessions; DROP TABLE pair_codes; DROP TABLE snapshots; DROP TABLE recovery_codes; ALTER TABLE users DROP COLUMN tokens_valid_after; ALTER TABLE checkins DROP COLUMN mini; UPDATE schema_version SET v = 2;');
+    raw.exec('DROP TABLE items; DROP TABLE sessions; DROP TABLE pair_codes; DROP TABLE snapshots; DROP TABLE recovery_codes; ALTER TABLE users DROP COLUMN tokens_valid_after; ALTER TABLE checkins DROP COLUMN mini; ALTER TABLE checkins DROP COLUMN op; UPDATE schema_version SET v = 2;');
     raw.close();
     const db = await openDb(path);
-    expect(((await db.get('SELECT v FROM schema_version')) as { v: number }).v).toBe(4);
+    expect(((await db.get('SELECT v FROM schema_version')) as { v: number }).v).toBe(5);
     expect(((await db.get('SELECT email FROM users')) as { email: string }).email).toBe('u@x.id');
     await db.close();
   });

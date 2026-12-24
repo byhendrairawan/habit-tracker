@@ -368,7 +368,7 @@ function RecoveryDialog({ onClose }: { onClose: () => void }) {
           <ul className="codes">{codes.map((c) => <li key={c}><code>{c}</code></li>)}</ul>
           <div className="btn-row">
             <button className="btn ghost" onClick={() => void navigator.clipboard?.writeText(text).then(() => toast({ title: 'Disalin', icon: 'check' }))}><Icon name="copy" size={16} /> Salin</button>
-            <button className="btn ghost" onClick={() => void saveFile('habit-tracker-kode-pemulihan.txt', new Blob([text], { type: 'text/plain' }), { title: 'Kode pemulihan' })}><Icon name="download" size={16} /> Simpan file</button>
+            <button className="btn ghost" onClick={() => void saveFile('habit-tracker-kode-pemulihan.txt', new Blob([text], { type: 'text/plain' }), { title: 'Kode pemulihan' }).catch(() => toast({ title: 'File gagal disimpan', body: 'Salin kodenya sebagai gantinya.', icon: 'alert', tone: 'red' }))}><Icon name="download" size={16} /> Simpan file</button>
             <button className="btn primary" onClick={onClose}>Sudah saya simpan</button>
           </div>
         </>

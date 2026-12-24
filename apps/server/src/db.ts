@@ -99,6 +99,8 @@ const MIGRATIONS: string[] = [
    );`,
   // v1.10.0: hari yang diselesaikan lewat versi kecil.
   'ALTER TABLE checkins ADD COLUMN mini INTEGER;',
+  // v1.15.0: hitungan terakhir per perangkat, supaya kiriman ulang tidak dihitung dua kali.
+  'ALTER TABLE checkins ADD COLUMN op TEXT;',
 ];
 
 
@@ -190,6 +192,7 @@ const PG_MIGRATIONS: string[] = [
    ALTER TABLE snapshots ENABLE ROW LEVEL SECURITY;
    ALTER TABLE recovery_codes ENABLE ROW LEVEL SECURITY;`,
   'ALTER TABLE checkins ADD COLUMN IF NOT EXISTS mini INTEGER;',
+  'ALTER TABLE checkins ADD COLUMN IF NOT EXISTS op TEXT;',
 ];
 
 /** Buka database: URL postgres://... memakai Postgres, selain itu path file SQLite (atau ':memory:'). */
@@ -220,22 +223,21 @@ function openSqlite(path: string): DB {
   let lock: Promise<unknown> = Promise.resolve();
   const p = (params: unknown[]) => params as (string | number | bigint | null | Uint8Array)[];
   const make = (inTx: boolean): DB => {
-    const wait = async () => {
-      if (!inTx) await lock;
+    /** Jalankan setelah semua transaksi selesai, termasuk yang mulai mengantre selama menunggu. */
+    const run = async <R>(fn: () => R): Promise<R> => {
+      if (!inTx) for (let l: unknown = null; l !== lock; ) await (l = lock);
+      return fn();
     };
     return {
       dialect: 'sqlite',
       async get<T>(sql: string, ...params: unknown[]) {
-        await wait();
-        return raw.prepare(sql).get(...p(params)) as T | undefined;
+        return run(() => raw.prepare(sql).get(...p(params)) as T | undefined);
       },
       async all<T>(sql: string, ...params: unknown[]) {
-        await wait();
-        return raw.prepare(sql).all(...p(params)) as T[];
+        return run(() => raw.prepare(sql).all(...p(params)) as T[]);
       },
       async run(sql: string, ...params: unknown[]) {
-        await wait();
-        return { changes: Number(raw.prepare(sql).run(...p(params)).changes) };
+        return run(() => ({ changes: Number(raw.prepare(sql).run(...p(params)).changes) }));
       },
       async tx<T>(fn: (t: DB) => Promise<T>) {
         if (inTx) return fn(this);
@@ -285,16 +287,18 @@ async function openPg(url: string): Promise<DB> {
     ssl: /sslmode=disable|@(localhost|127\.0\.0\.1)[:/]/.test(url) ? false : 'require',
   });
   type Q = { unsafe: (q: string, p?: unknown[]) => Promise<Record<string, unknown>[] & { count: number }> };
+  /** Postgres menolak karakter NUL di dalam teks; satu catatan berisi NUL tidak boleh menghentikan sinkron. */
+  const clean = (params: unknown[]) => params.map((x) => (typeof x === 'string' ? x.replaceAll('\0', '') : x)) as never[];
   const make = (q: Q): DB => ({
     dialect: 'pg',
     async get<T>(s: string, ...params: unknown[]) {
-      return (await q.unsafe(toPg(s), params as never[]))[0] as T | undefined;
+      return (await q.unsafe(toPg(s), clean(params)))[0] as T | undefined;
     },
     async all<T>(s: string, ...params: unknown[]) {
-      return [...(await q.unsafe(toPg(s), params as never[]))] as T[];
+      return [...(await q.unsafe(toPg(s), clean(params)))] as T[];
     },
     async run(s: string, ...params: unknown[]) {
-      return { changes: (await q.unsafe(toPg(s), params as never[])).count };
+      return { changes: (await q.unsafe(toPg(s), clean(params))).count };
     },
     async tx<T>(fn: (t: DB) => Promise<T>) {
       return sql.begin((t) => fn(make(t as unknown as Q))) as Promise<T>;

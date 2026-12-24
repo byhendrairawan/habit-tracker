@@ -32,10 +32,13 @@ export function LockScreen() {
     return () => clearInterval(t);
   }, [wait]);
 
+  const checking = useRef(false);
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
-    if (!pin) return;
-    const r = await unlockWithPin(pin);
+    // Enter dua kali cepat: PIN yang sama jangan dihitung sebagai dua percobaan salah.
+    if (!pin || checking.current) return;
+    checking.current = true;
+    const r = await unlockWithPin(pin).finally(() => { checking.current = false; });
     setPin('');
     if (r === 'wrong') setError('PIN salah');
     if (r === 'wait') {

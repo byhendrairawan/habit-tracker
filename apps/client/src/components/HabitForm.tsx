@@ -1,5 +1,5 @@
 import { type Frequency, HEALTH_INFO, type Habit, type HabitKind, type HealthSource, type TimeOfDay, remindersOf, supportsChallenge, today, validateHabit } from '@habit/core';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { CategoryManager, CategoryPicker } from './Categories';
 import { lazyPart } from '../lib/parts';
 import { healthAvailable, requestHealth } from '../lib/health';
@@ -175,6 +175,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
     setMini(t.mini ?? '');
   };
 
+  const hasHistory = useStore((st) => !!habit && Object.values(st.checkins).some((c) => c.habitId === habit.id && !c.deleted && c.value > 0));
   const catNames = useStore((st) => st.categories);
   const ideas = habit || iconTouched ? [] : suggestIdeas(name, avoid);
   const applyIdea = (i: Idea) => {
@@ -182,8 +183,10 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
     applyTemplate({ ...i.habit, ...(c && !c.deleted && !category && { category: c.name }) });
   };
 
+  const saving = useRef(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (saving.current) return; // menunggu izin Health Connect: Simpan kedua akan membuat dua kebiasaan
     const input: HabitInput = {
       name: name.trim(), icon, color, frequency, target: avoid ? 1 : Number(target), unit: avoid ? 'kali' : unit.trim() || 'kali', timeOfDay,
       reminder: cleanReminders[0] ?? null, reminders: cleanReminders, startDate,
@@ -195,7 +198,8 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
       aim: aimOn && !avoid ? { total: Number(aimTotal), from: habit?.aim?.from ?? (startDate > today() ? startDate : today()), ...(aimBy && { by: aimBy }) } : undefined,
     };
     const probe = { ...input, id: 'x', archived: false, sortOrder: 0, createdAt: 0, updatedAt: 0, deleted: false };
-    const err = validateHabit(probe);
+    // Tahun salah ketik (0202) lolos sebagai tanggal, tetapi membuat riwayat ribuan tahun.
+    const err = validateHabit(probe) ?? (startDate < '1990' && startDate !== habit?.startDate ? 'startDate' : null);
     if (err) {
       const msg: Record<string, string> = {
         name: 'Nama wajib diisi (maks. 80 karakter).', target: 'Target harus lebih dari 0 dan paling banyak 100.000.', 'frequency.days': 'Pilih minimal satu hari.',
@@ -206,6 +210,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
       if (['target', 'startDate', 'reminder', 'reminders', 'goalDays', 'category', 'cue', 'place', 'pair', 'mini', 'identity', 'step', 'aim'].includes(err)) setMore(true);
       return;
     }
+    saving.current = true;
     if (input.health && input.health !== habit?.health && !(await requestHealth([input.health]))) {
       toast({ title: 'Izin Health Connect belum diberikan', body: 'Progres tetap bisa diisi manual. Izinkan nanti lewat Pengaturan.', icon: 'alert', tone: 'gold' });
     }
@@ -253,6 +258,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
           <button type="button" className={!avoid ? 'on' : ''} aria-pressed={!avoid} onClick={() => setHabitKind('build')}>Bangun kebiasaan</button>
           <button type="button" className={avoid ? 'on' : ''} aria-pressed={avoid} onClick={() => setHabitKind('avoid')}>Hindari kebiasaan</button>
         </div>
+        {habit && habitKind !== (habit.kind ?? 'build') && hasHistory && <p className="muted small" role="note">{avoid ? 'Hari yang dulu dicentang akan dibaca sebagai kejadian.' : 'Kejadian yang dulu dicatat akan dibaca sebagai hari selesai.'} Untuk menjaga riwayat, arsipkan kebiasaan ini dan buat yang baru.</p>}
         {avoid && <p className="muted small">Contoh: tidak merokok, kurangi kopi. Setiap hari dihitung bersih kecuali kamu mencatat kejadian.</p>}
         {!habit && !name && !avoid && (
           <div className="templates" aria-label="Templat cepat">
@@ -267,7 +273,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
           <legend>Ikon <span className="muted small">· {HABIT_GLYPHS[icon]?.label ?? 'Ikon khusus'}{!iconTouched && name && suggestIcon(name) ? ' (disarankan)' : ''}</span></legend>
           <div className="icon-grid" style={{ ['--pick' as string]: color }}>
             {shownIcons.map((i) => (
-              <button type="button" key={i} className={`icon-pick${i === icon ? ' on' : ''}`} onClick={() => pickIcon(i)} aria-pressed={i === icon} aria-label={`Ikon ${HABIT_GLYPHS[i]!.label}`} title={HABIT_GLYPHS[i]!.label}>
+              <button type="button" key={i} className={`icon-pick${i === icon ? ' on' : ''}`} onClick={() => pickIcon(i)} aria-pressed={i === icon} aria-label={`Ikon ${HABIT_GLYPHS[i]?.label ?? 'khusus'}`} title={HABIT_GLYPHS[i]?.label ?? 'Ikon khusus'}>
                 <Glyph name={i} size={22} />
               </button>
             ))}

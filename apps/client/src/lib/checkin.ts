@@ -28,6 +28,9 @@ function votesFor(h: Habit) {
 /** Kebiasaan bersatuan waktu bisa memakai timer. */
 export const isTimed = (h: Habit) => h.kind !== 'avoid' && /^(menit|mnt|min|jam)$/i.test(h.unit.trim());
 
+/** Menit dari timer dalam satuan kebiasaannya. Penulisan satuan bebas ("Jam", " jam "), sama dengan isTimed. */
+export const fromMinutes = (h: Habit, minutes: number) => (/^jam$/i.test(h.unit.trim()) ? Math.round((minutes / 60) * 100) / 100 : minutes);
+
 /** Bulatkan ke angka yang enak dihitung: 1, 2, 2,5, atau 5 dikali sepuluh pangkat. */
 function round125(x: number): number {
   const base = 10 ** Math.floor(Math.log10(x));
