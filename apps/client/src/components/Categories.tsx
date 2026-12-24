@@ -125,7 +125,7 @@ export function CategoryManager({ onClose }: { onClose: () => void }) {
           return (
             <li key={c.id}>
               <CatTile cat={c} size={36} />
-              <span className="grow"><strong>{c.name}</strong><span className="muted small">{count(c.name)} kebiasaan{orphan ? ' · belum diatur' : ''}</span></span>
+              <span className="grow"><strong>{c.name}</strong><span className="muted small">{count(c.name)} kebiasaan{orphan ? ', belum diatur' : ''}</span></span>
               {!orphan && (
                 <span className="order-btns">
                   <button className="icon-btn small" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Naikkan ${c.name}`}><Icon name="up" size={16} /></button>

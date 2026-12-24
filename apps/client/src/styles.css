@@ -344,10 +344,6 @@ main { padding: max(20px, env(safe-area-inset-top)) 16px calc(var(--tabbar-h) + 
 .insights li { padding: 12px 0; border-top: 1px solid var(--hairline); }
 .insights li:first-child { padding-top: 0; border-top: 0; }
 .insights li:last-child { padding-bottom: 0; }
-@media (min-width: 1000px) {
-  .progress .insights { flex-direction: row; gap: 24px; }
-  .progress .insights li { flex: 1; padding: 0; border: 0; }
-}
 .insights strong { font-weight: 500; font-size: var(--fs-3); }
 
 /* ---------- Progress ---------- */
@@ -726,7 +722,7 @@ main:focus-visible { outline: none; }
 
 /* ---------- Daftar kebiasaan: jadwal satu baris + 7 titik ---------- */
 .habit-meta { font-size: var(--fs-2); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.habit-meta > span:not(:last-child)::after { content: '\a0· '; }
+.habit-meta > span + span::before { content: ', '; }
 .week-dots { display: flex; gap: 5px; margin-top: 7px; }
 .wd { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 14px; }
 .wd small { font-size: calc(12px * var(--ts)); line-height: 1; color: var(--faint); font-weight: 600; }
@@ -1050,7 +1046,7 @@ main:focus-visible { outline: none; }
 .strip { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; min-height: 48px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--hairline); font-size: var(--fs-3); }
 .strip > svg { color: var(--accent); flex-shrink: 0; }
 .strip strong { font-weight: 600; }
-.view-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.view-bar { align-self: flex-start; }
 
 /* Baris selesai: rona tipis warna kebiasaan, sehingga yang tersisa langsung terlihat. */
 .habit-row { transition: background .25s; }
@@ -1173,9 +1169,9 @@ main:focus-visible { outline: none; }
 .today .hero-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
 .hero-stats { padding: 8px 0; }
 .group-title { min-height: 28px; }
-.link-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-xs); background: var(--primary-soft); color: var(--primary-strong); font-weight: 600; font-size: var(--fs-2); position: relative; }
+.link-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 6px; border: 0; border-radius: var(--r-xs); background: none; color: var(--primary); font-weight: 600; font-size: var(--fs-2); position: relative; }
 .link-btn::after { content: ''; position: absolute; inset: -8px -4px; } /* bidang sentuh 44px */
-.link-btn:hover { background: color-mix(in srgb, var(--primary) 18%, var(--surface)); }
+.link-btn:hover { background: var(--primary-soft); }
 .habit-sub { flex-wrap: nowrap; }
 .habit-sub .lbl { flex: 0 1 auto; }
 @media (max-width: 759px) { .today-main { gap: 12px; } .hero-head { padding: 12px 16px 6px; } }
@@ -1441,3 +1437,47 @@ button:disabled > .pack-check { visibility: hidden; }
 .journal-notes .notes-list li:has(p) { align-items: flex-start; }
 .note-edit { flex-shrink: 0; margin: -6px -10px -6px -8px; }
 .challenge.aim { gap: 0; background: var(--surface-2); }
+
+/* Angka ringkasan berbagi satu permukaan bergaris tipis, bukan satu kartu per angka. */
+.stats-grid { gap: 1px; background: var(--hairline); border: 1px solid var(--hairline); border-radius: var(--radius); overflow: hidden; }
+.stats-grid > .stat { border: 0; border-radius: 0; gap: 2px; padding: 14px 16px; }
+
+/* Kebiasaan di HP: jadwal dan jumlah saja; waktu dan kategori ada di rincian dan saringan. */
+@media (max-width: 899px) { .habit-meta .extra { display: none; } }
+.segmented .num { font-weight: 500; color: var(--muted); margin-left: 2px; }
+.center-btn { align-self: center; }
+.today-side .kbd-hint { padding: 0 4px; }
+
+/* Jelajahi kebiasaan */
+.explore-tools { position: sticky; top: -8px; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: -8px; padding: 8px 0 10px; background: var(--surface); }
+.explore-tools .filter-row { margin: 0 -20px; padding: 0 20px 2px; }
+.explore-packs { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; border: 1px solid var(--border); border-radius: var(--r-sm); background: none; text-align: left; }
+.explore-packs:hover { background: var(--surface-2); }
+.explore-packs > svg { color: var(--faint); flex-shrink: 0; }
+.explore-packs .grow, .explore-main .grow { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.explore-packs strong, .explore-main strong { font-weight: 500; }
+.explore-group { margin-top: 16px; }
+.explore-group:first-of-type { margin-top: 8px; }
+.explore-packs ~ .explore-group { margin-top: 20px; }
+.explore-group .group-title { margin: 0 0 2px; }
+.explore-list { list-style: none; margin: 0; padding: 0; }
+.explore-list li { display: flex; align-items: center; gap: 4px; }
+.explore-list li + li { border-top: 1px solid var(--hairline); }
+.explore-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 0; border: 0; background: none; text-align: left; }
+.explore-main:hover:not(:disabled) strong { text-decoration: underline; text-underline-offset: 3px; }
+.explore-main:disabled { opacity: 1; cursor: default; }
+.explore-main:disabled :is(strong, .tile) { opacity: .55; }
+.explore-list :is(.icon-btn, .explore-known) { margin-right: -10px; }
+.explore-list .icon-btn { color: var(--primary); flex-shrink: 0; }
+.explore-known { width: 44px; height: 44px; display: grid; place-items: center; color: var(--primary); flex-shrink: 0; }
+.explore-none { display: grid; gap: 12px; justify-items: center; padding: 32px 0; overflow-wrap: anywhere; }
+.explore-none .btn { max-width: 100%; white-space: normal; }
+@media (min-width: 760px) { .explore-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; } .explore-list li:nth-child(2) { border-top: 0; } }
+
+/* Saran saat nama diketik */
+.name-ideas { list-style: none; margin: -6px 0 0; padding: 0; border: 1px solid var(--hairline); border-radius: var(--r-sm); }
+.name-ideas li + li { border-top: 1px solid var(--hairline); }
+.name-ideas button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 12px 6px 8px; border: 0; background: none; text-align: left; font-size: var(--fs-3); }
+.name-ideas button:hover { background: var(--surface-2); }
+.name-ideas .small { text-align: right; }
+@media (min-width: 760px) { .explore-tools .filter-row { flex-wrap: wrap; } }

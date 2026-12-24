@@ -14,8 +14,8 @@ android {
         applicationId "id.habittracker.app"
         minSdkVersion rootProject.ext.minSdkVersion
         // Diisi CI dari tag rilis (mis. v1.2.3 -> 10203); default untuk build lokal.
-        versionCode = (System.getenv("VERSION_CODE") ?: "11100").toInteger()
-        versionName = System.getenv("VERSION_NAME") ?: "1.13.0"
+        versionCode = (System.getenv("VERSION_CODE") ?: "11400").toInteger()
+        versionName = System.getenv("VERSION_NAME") ?: "1.14.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

@@ -103,6 +103,14 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Pustaka kebiasaan dan layar lebih ringkas (v1.14)
+
+- **Jelajahi kebiasaan** (`apps/client/src/lib/ideas.ts`): 106 kebiasaan siap pakai dalam sembilan kategori bawaan, dengan jadwal, jumlah, dan versi kecilnya. Tombol + langsung menambahkan; mengetuk barisnya membuka formulir yang sudah terisi. Kebiasaan awal di sambutan diambil dari daftar yang sama.
+- **Saran nama:** formulir menawarkan sampai tiga kebiasaan yang cocok saat nama diketik.
+- Dua belas paket (sebelumnya enam) dan 58 ikon (sebelumnya 37). Perangkat dengan versi lama menampilkan ikon centang untuk ikon yang belum dikenalnya.
+- Susunan menurut waktu atau kategori di Hari Ini pindah ke menu ⋯. Angka ringkasan di Progres berbagi satu permukaan.
+- Tidak ada data atau kolom baru, jadi server lama tetap cocok.
+
 ### Tugas berulang, langkah, sasaran, dan tampilan bulan (v1.13)
 
 - **Tugas berulang** (`Task.repeat`): tiap hari, hari kerja, minggu, bulan, atau tahun. Giliran berikutnya dibuat saat tugas dicentang, dengan id `idAwal~TANGGAL`, jadi dua perangkat yang mencentang bersamaan tidak membuat dua salinan. Membatalkan centang menghapus giliran itu.
@@ -118,7 +126,7 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Tugas** (`Task`): urusan sekali selesai di bawah daftar kebiasaan, dengan tanggal dan pengingat opsional. Yang belum selesai terbawa ke hari ini. Tidak dihitung dalam persentase dan streak.
 - **Catatan hari** (`DayNote`, satu per tanggal): suasana hati satu ketukan dan catatan untuk hari itu, juga tampil di Jurnal.
 - **Kebiasaan dan suasana hati** (`packages/core/src/mood.ts`): rata-rata suasana hati pada hari kebiasaan dilakukan dan tidak. Baru tampil bila ada minimal lima hari di tiap sisi dan selisihnya minimal 0,3.
-- **Paket kebiasaan** (`apps/client/src/lib/packs.ts`): enam kumpulan kebiasaan siap pakai, bisa dipilih sebagian.
+- **Paket kebiasaan** (`apps/client/src/lib/packs.ts`): kumpulan kebiasaan siap pakai, bisa dipilih sebagian.
 - **Pencarian**: kebiasaan, tugas, catatan, dan menu. Ctrl+K di komputer, menu ⋯ di Hari Ini pada HP. Tombol G membuat tugas baru.
 - Tugas dan catatan hari disimpan di tabel `items` (tanpa migrasi). Deploy server lebih dulu, baru rilis aplikasi; server lama membuat keduanya menunggu di perangkat.
 

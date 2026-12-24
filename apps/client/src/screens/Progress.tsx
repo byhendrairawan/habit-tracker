@@ -280,7 +280,7 @@ export function Progress() {
               <li key={b.id} className={b.earned ? 'earned' : 'locked'} title={b.desc}>
                 <Medal badge={b} fresh={fresh.includes(b.id)} />
                 <strong>{b.title}</strong>
-                <span className="muted small">{b.earned ? `${TIER_LABEL[tierOf(b.id)]} · ${b.desc}` : `${Math.round(b.progress * 100)}% · ${b.desc}`}</span>
+                <span className="muted small">{b.earned ? `${TIER_LABEL[tierOf(b.id)]}. ${b.desc}` : `${Math.round(b.progress * 100)}%. ${b.desc}`}</span>
               </li>
             ))}
           </ul>

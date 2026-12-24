@@ -46,7 +46,8 @@ describe('Hari Ini per kategori', () => {
     actions.addHabit({ name: 'Minum air', icon: 'water', color: '#2f6fb0', frequency: { kind: 'daily' }, target: 1, unit: 'kali', timeOfDay: 'morning', reminder: null, startDate: addDays(t, -1), category: 'Kesehatan' });
     actions.addHabit({ name: 'Membaca', icon: 'read', color: '#6d55c7', frequency: { kind: 'daily' }, target: 1, unit: 'kali', timeOfDay: 'evening', reminder: null, startDate: addDays(t, -1), category: 'Belajar' });
     const { container } = render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /Kategori/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pilihan layar Hari Ini' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Susun menurut kategori' }));
     expect(getState().settings.groupBy).toBe('category');
     const titles = [...container.querySelectorAll('.group-title.by-cat')].map((e) => e.textContent);
     expect(titles.some((x) => x?.includes('Kesehatan'))).toBe(true);

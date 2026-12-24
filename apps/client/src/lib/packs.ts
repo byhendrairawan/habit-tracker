@@ -24,8 +24,8 @@ export const PACKS: Pack[] = [
     id: 'pagi', name: 'Pagi yang tenang', icon: 'sun', color: '#b7802f', category: 'cat-produktivitas', about: 'Empat langkah pendek sebelum membuka HP.',
     habits: [
       h('Minum segelas air', 'water', '#2f6fb0', 'morning', { cue: 'bangun tidur' }),
-      h('Merapikan tempat tidur', 'clean', '#56657a', 'morning', { cue: 'minum segelas air' }),
-      h('Peregangan', 'run', '#cf6a2c', 'morning', { target: 5, unit: 'menit', cue: 'merapikan tempat tidur', mini: 'regangkan bahu 1 menit' }),
+      h('Merapikan tempat tidur', 'bed', '#6d55c7', 'morning', { cue: 'minum segelas air' }),
+      h('Peregangan', 'stretch', '#14857a', 'morning', { target: 5, unit: 'menit', cue: 'merapikan tempat tidur', mini: 'regangkan bahu 1 menit' }),
       h('Rencanakan hari', 'journal', '#2f6fb0', 'morning', { cue: 'peregangan', mini: 'tulis 1 hal terpenting' }),
     ],
   },
@@ -39,12 +39,12 @@ export const PACKS: Pack[] = [
     ],
   },
   {
-    id: 'ibadah', name: 'Ibadah harian', icon: 'pray', color: '#1e6b47', category: 'cat-rohani', about: 'Salat lima waktu, mengaji, dan sedekah.',
+    id: 'ibadah', name: 'Ibadah harian', icon: 'mosque', color: '#1e6b47', category: 'cat-rohani', about: 'Salat lima waktu, mengaji, dan sedekah.',
     habits: [
-      h('Salat lima waktu', 'pray', '#1e6b47', 'anytime', { target: 5 }),
+      h('Salat lima waktu', 'mosque', '#1e6b47', 'anytime', { target: 5 }),
       h('Membaca Al-Quran', 'read', '#14857a', 'evening', { target: 1, unit: 'halaman', cue: 'salat Magrib', mini: 'baca 3 ayat' }),
       h('Zikir pagi', 'sun', '#b7802f', 'morning', { cue: 'salat Subuh' }),
-      h('Sedekah', 'gratitude', '#c2415d', 'anytime', { frequency: { kind: 'perWeek', times: 1 } }),
+      h('Sedekah', 'gift', '#c2415d', 'anytime', { frequency: { kind: 'perWeek', times: 1 } }),
     ],
   },
   {
@@ -68,7 +68,60 @@ export const PACKS: Pack[] = [
     habits: [
       h('Catat pengeluaran', 'save', '#b7802f', 'evening', { mini: 'catat 1 pengeluaran' }),
       h('Menyisihkan tabungan', 'grow', '#1e6b47', 'anytime', { frequency: { kind: 'perWeek', times: 1 } }),
-      h('Belanja impulsif', 'save', '#c2415d', 'anytime', { kind: 'avoid' }),
+      h('Belanja impulsif', 'cart', '#c2415d', 'anytime', { kind: 'avoid' }),
+    ],
+  },
+  {
+    id: 'layar', name: 'Kurangi layar', icon: 'detox', color: '#56657a', category: 'cat-pikiran', about: 'Memberi jarak dari HP di pagi, saat makan, dan malam.',
+    habits: [
+      h('Pagi tanpa HP', 'sun', '#b7802f', 'morning', { target: 30, unit: 'menit', cue: 'bangun tidur', mini: '5 menit pertama' }),
+      h('Makan tanpa HP', 'meal', '#cf6a2c', 'anytime'),
+      h('Jalan sore tanpa HP', 'walk', '#14857a', 'afternoon', { frequency: { kind: 'perWeek', times: 3 }, target: 15, unit: 'menit', mini: 'jalan 2 menit' }),
+      h('Isi daya HP di luar kamar', 'detox', '#56657a', 'evening'),
+    ],
+  },
+  {
+    id: 'rumah', name: 'Rumah rapi', icon: 'home', color: '#cf6a2c', category: 'cat-rumah', about: 'Sedikit setiap hari, supaya akhir pekan tidak habis untuk beres-beres.',
+    habits: [
+      h('Merapikan tempat tidur', 'bed', '#6d55c7', 'morning', { cue: 'bangun tidur' }),
+      h('Cuci piring sebelum tidur', 'cook', '#cf6a2c', 'evening', { cue: 'makan malam' }),
+      h('Rapikan satu ruangan', 'clean', '#14857a', 'evening', { target: 10, unit: 'menit', cue: 'mencuci piring', mini: 'rapikan 5 barang' }),
+      h('Mencuci baju', 'laundry', '#2f6fb0', 'morning', { frequency: { kind: 'perWeek', times: 2 } }),
+      h('Buang sampah', 'trash', '#56657a', 'evening', { frequency: { kind: 'everyN', every: 2 } }),
+    ],
+  },
+  {
+    id: 'ujian', name: 'Persiapan ujian', icon: 'learn', color: '#b7802f', category: 'cat-belajar', about: 'Belajar sedikit tiap hari, bukan semalam suntuk.',
+    habits: [
+      h('Belajar satu topik', 'learn', '#b7802f', 'afternoon', { target: 45, unit: 'menit', mini: 'baca 1 halaman catatan' }),
+      h('Kerjakan latihan soal', 'puzzle', '#14857a', 'afternoon', { target: 5, unit: 'soal', cue: 'belajar satu topik', mini: '1 soal' }),
+      h('Ulangi yang kemarin', 'read', '#6d55c7', 'evening', { target: 10, unit: 'menit', mini: 'sebutkan 3 hal' }),
+      h('Tidur sebelum jam 11', 'sleep', '#6d55c7', 'evening'),
+    ],
+  },
+  {
+    id: 'meja', name: 'Seharian di depan laptop', icon: 'work', color: '#56657a', category: 'cat-kesehatan', about: 'Jeda pendek untuk mata, bahu, dan kaki di hari kerja.',
+    habits: [
+      h('Istirahatkan mata', 'eye', '#2f6fb0', 'anytime', { frequency: { kind: 'weekdays', days: [1, 2, 3, 4, 5] }, target: 4, mini: 'lihat jauh 20 detik' }),
+      h('Berdiri dan berjalan sebentar', 'walk', '#14857a', 'anytime', { frequency: { kind: 'weekdays', days: [1, 2, 3, 4, 5] }, target: 4 }),
+      h('Regangkan leher dan bahu', 'stretch', '#14857a', 'afternoon', { frequency: { kind: 'weekdays', days: [1, 2, 3, 4, 5] }, cue: 'makan siang', mini: 'satu gerakan' }),
+      h('Selesai kerja tepat waktu', 'work', '#56657a', 'afternoon', { frequency: { kind: 'weekdays', days: [1, 2, 3, 4, 5] } }),
+    ],
+  },
+  {
+    id: 'keluarga', name: 'Waktu untuk keluarga', icon: 'family', color: '#cf6a2c', category: 'cat-sosial', about: 'Hal kecil yang membuat orang terdekat merasa diperhatikan.',
+    habits: [
+      h('Makan bersama keluarga', 'family', '#cf6a2c', 'evening', { frequency: { kind: 'perWeek', times: 4 } }),
+      h('Mengobrol tanpa HP', 'smile', '#b7802f', 'evening', { target: 15, unit: 'menit', cue: 'makan malam', mini: 'tanya kabar harinya' }),
+      h('Telepon orang tua', 'call', '#1e6b47', 'anytime', { frequency: { kind: 'perWeek', times: 1 }, mini: 'kirim 1 pesan' }),
+    ],
+  },
+  {
+    id: 'puasa', name: 'Puasa sunah', icon: 'meal', color: '#1e6b47', category: 'cat-rohani', about: 'Senin dan Kamis, dari sahur sampai berbuka.',
+    habits: [
+      h('Sahur', 'meal', '#cf6a2c', 'morning', { frequency: { kind: 'weekdays', days: [1, 4] } }),
+      h('Puasa Senin Kamis', 'mosque', '#1e6b47', 'anytime', { frequency: { kind: 'weekdays', days: [1, 4] } }),
+      h('Minum air saat berbuka', 'water', '#2f6fb0', 'evening', { frequency: { kind: 'weekdays', days: [1, 4] }, target: 2, unit: 'gelas', cue: 'azan Magrib' }),
     ],
   },
 ];

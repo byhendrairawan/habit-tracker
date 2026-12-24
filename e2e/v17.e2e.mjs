@@ -87,7 +87,7 @@ try {
   await syncNow(desktop.page);
   await desktop.page.goto(BASE + '#hari-ini', { waitUntil: 'networkidle0' });
   await waitText(desktop.page, 'Sedang libur');
-  await waitText(desktop.page, '1 dari 1');
+  await waitText(desktop.page, 'Hari sempurna');
   await clickText(desktop.page, 'button', 'Akhiri');
   await waitText(desktop.page, '1 dari 4');
   log('Libur ikut ke komputer dan bisa diakhiri dari sana');

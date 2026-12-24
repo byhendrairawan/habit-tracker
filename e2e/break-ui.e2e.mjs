@@ -108,6 +108,7 @@ try {
     await page.keyboard.press('Escape');
     await page.goto(`${BASE}#kebiasaan`, { waitUntil: 'load' });
     await dialog('button[aria-label="Pilihan layar Kebiasaan"]', 'paket', 'Paket');
+    await dialog('button[aria-label="Pilihan layar Kebiasaan"]', 'jelajah', 'Jelajahi kebiasaan');
     await dialog('button[aria-label^="Detail Membaca minimal"]', 'detail');
     await dialog('button[aria-label="Pilihan layar Kebiasaan"]', 'kartu-skor', 'Kartu skor');
     await page.goto(`${BASE}#progres/jurnal`, { waitUntil: 'load' });
