@@ -32,6 +32,12 @@ export function timeFromName(name: string): number | null {
   return new Date(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +(m[6] ?? 0)).getTime();
 }
 
+/** Ada yang layak dicadangkan, termasuk bila hanya memakai tugas atau catatan hari. */
+const hasData = () => {
+  const s = getState();
+  return [s.habits, s.tasks, s.days].some((m) => Object.keys(m).length > 0);
+};
+
 export function currentData(): BackupData {
   const s = getState();
   return {
@@ -193,8 +199,7 @@ export function parseBackupText(text: string) {
 
 /** Pulihkan: buat cadangan keadaan sekarang dulu agar bisa dibatalkan, lalu terapkan. */
 export async function restoreFrom(data: BackupData) {
-  const s = getState();
-  if (Object.keys(s.habits).length) await backupNow().catch(() => undefined);
+  if (hasData()) await backupNow().catch(() => undefined);
   const r = actions.restore(data);
   const prefs = data.prefs?.[0];
   if (prefs) {
@@ -227,7 +232,7 @@ export function startAutoBackup() {
   let busy = false;
   const tick = async () => {
     const s = getState();
-    if (busy || !Object.keys(s.habits).length || !backupDue(s.settings.backup, s.lastBackupAt)) return;
+    if (busy || !hasData() || !backupDue(s.settings.backup, s.lastBackupAt)) return;
     busy = true;
     try {
       await backupNow();

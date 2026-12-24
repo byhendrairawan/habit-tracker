@@ -36,6 +36,13 @@ export interface PastTarget {
   times?: number;
 }
 
+/** Sasaran total: jumlah semua nilai sejak `from`, bila ada `by` sampai dan termasuk tanggal itu. */
+export interface Aim {
+  total: number;
+  from: DateKey;
+  by?: DateKey;
+}
+
 export interface Habit extends SyncFields {
   name: string;
   icon: string;
@@ -73,6 +80,10 @@ export interface Habit extends SyncFields {
   tunedAt?: DateKey;
   /** Isi progres otomatis dari Health Connect (Android). Satuan mengikuti sumbernya. */
   health?: HealthSource;
+  /** Jumlah yang ditambahkan sekali ketuk, mis. 250 (ml). Tanpa ini dipilihkan dari besarnya target. */
+  step?: number;
+  /** Sasaran total jangka panjang, mis. 1.000 km sampai akhir tahun. */
+  aim?: Aim;
   archived: boolean;
   sortOrder: number;
   startDate: DateKey;
@@ -127,7 +138,20 @@ export interface ScoreItem extends SyncFields {
   sortOrder: number;
 }
 
-/** Tugas sekali selesai. Tidak dihitung dalam persentase kebiasaan. */
+export type RepeatUnit = 'day' | 'weekday' | 'week' | 'month' | 'year';
+
+/** Pola tugas berulang. `from` menetapkan harinya, jadi tanggal 31 kembali ke 31 setelah Februari. */
+export interface TaskRepeat {
+  every: RepeatUnit;
+  from: DateKey;
+}
+
+export interface TaskStep {
+  text: string;
+  done: boolean;
+}
+
+/** Tugas. Tidak dihitung dalam persentase kebiasaan. */
 export interface Task extends SyncFields {
   text: string;
   /** Tanggal dijadwalkan. Bila lewat dan belum selesai, tampil di hari ini. */
@@ -136,6 +160,10 @@ export interface Task extends SyncFields {
   time?: string;
   /** Tanggal diselesaikan. */
   doneOn?: DateKey;
+  /** Setelah selesai, giliran berikutnya dibuat sebagai tugas baru (id: akar~tanggal). */
+  repeat?: TaskRepeat;
+  /** Langkah-langkah kecil di dalam tugas. */
+  steps?: TaskStep[];
   createdAt: number;
 }
 

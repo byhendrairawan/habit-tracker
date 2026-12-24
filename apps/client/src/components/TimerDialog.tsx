@@ -7,9 +7,6 @@ import { Icon } from './Icon';
 import { useFocusTrap } from './Modal';
 import { ProgressRing } from './ProgressRing';
 
-/** Kebiasaan bersatuan waktu bisa memakai timer. */
-export const isTimed = (h: Habit) => h.kind !== 'avoid' && /^(menit|mnt|min|jam)$/i.test(h.unit.trim());
-
 const fmt = (sec: number) => {
   const s = Math.max(0, Math.round(sec));
   const h = Math.floor(s / 3600);

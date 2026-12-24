@@ -71,6 +71,8 @@ const pickHabit = (h: Habit): Habit => ({
   ...(h.past !== undefined && { past: h.past.map((p) => ({ until: p.until, target: p.target, ...(p.times !== undefined && { times: p.times }) })) }),
   ...(h.tunedAt !== undefined && { tunedAt: h.tunedAt }),
   ...(h.pausedUntil !== undefined && { pausedUntil: h.pausedUntil }),
+  ...(h.step !== undefined && { step: h.step }),
+  ...(h.aim !== undefined && { aim: { total: h.aim.total, from: h.aim.from, ...(h.aim.by !== undefined && { by: h.aim.by }) } }),
 });
 const pickCategory = (c: Category): Category => ({
   id: c.id, name: c.name.trim(), icon: c.icon, color: c.color, sortOrder: c.sortOrder, updatedAt: c.updatedAt, deleted: c.deleted,
@@ -80,6 +82,8 @@ const pickReview = (r: Review): Review => ({ id: r.id, good: r.good, hard: r.har
 const pickScore = (r: ScoreItem): ScoreItem => ({ id: r.id, text: r.text.trim(), rating: r.rating, sortOrder: r.sortOrder, updatedAt: r.updatedAt, deleted: r.deleted });
 const pickTask = (r: Task): Task => ({
   id: r.id, text: r.text.trim(), date: r.date, ...(r.time !== undefined && { time: r.time }), ...(r.doneOn !== undefined && { doneOn: r.doneOn }),
+  ...(r.repeat !== undefined && { repeat: { every: r.repeat.every, from: r.repeat.from } }),
+  ...(r.steps !== undefined && { steps: r.steps.map((s) => ({ text: s.text.trim(), done: s.done })) }),
   createdAt: r.createdAt, updatedAt: r.updatedAt, deleted: r.deleted,
 });
 const pickDay = (r: DayNote): DayNote => ({ id: r.id, note: r.note, ...(r.mood !== undefined && { mood: r.mood }), updatedAt: r.updatedAt, deleted: r.deleted });

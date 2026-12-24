@@ -44,6 +44,7 @@ async function device(viewport, state) {
 }
 const xp = (sel, text) => `::-p-xpath(//${sel}[contains(normalize-space(.), "${text}")])`;
 const clickText = async (page, sel, text) => (await page.waitForSelector(xp(sel, text), { timeout: 10_000 })).click();
+const habitsMenu = async (page, item) => { await (await page.waitForSelector('button[aria-label="Pilihan layar Kebiasaan"]')).click(); await clickText(page, 'button[@role="menuitem"]', item); };
 const waitText = (page, text) => page.waitForFunction((t) => document.body.innerText.includes(t), { timeout: 15_000 }, text);
 const open = (page, hash) => page.goto(`${BASE}#${hash}`, { waitUntil: 'networkidle0' });
 const shot = (page, name, fullPage = false) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage });
@@ -105,9 +106,9 @@ try {
 
   // Paket
   await open(p, 'kebiasaan');
-  await waitText(p, 'Kartu skor');
+  await waitText(p, 'Urutkan');
   await shot(p, 'hp-kebiasaan');
-  await clickText(p, 'button', 'Paket');
+  await habitsMenu(p, 'Paket');
   await waitText(p, 'Pagi yang tenang');
   await shot(p, 'hp-paket');
   await clickText(p, 'button', 'Pagi yang tenang');

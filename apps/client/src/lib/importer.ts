@@ -1,5 +1,5 @@
 import { type ImportResult, buildImport, parseGenericCsv, parseLoopExport, today } from '@habit/core';
-import { COLORS } from '../components/HabitForm';
+import { COLORS } from './templates';
 import { actions, getState, uid } from './store';
 
 /** Tebak ikon dari nama kebiasaan (impor dari aplikasi lain tidak membawa ikon kita). */

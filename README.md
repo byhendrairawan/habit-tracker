@@ -103,6 +103,16 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Tugas berulang, langkah, sasaran, dan tampilan bulan (v1.13)
+
+- **Tugas berulang** (`Task.repeat`): tiap hari, hari kerja, minggu, bulan, atau tahun. Giliran berikutnya dibuat saat tugas dicentang, dengan id `idAwal~TANGGAL`, jadi dua perangkat yang mencentang bersamaan tidak membuat dua salinan. Membatalkan centang menghapus giliran itu.
+- **Langkah tugas** (`Task.steps`, maks. 20): daftar kecil di dalam satu tugas.
+- **Sasaran total** (`Habit.aim`, `packages/core/src/aim.ts`): misalnya 1.000 halaman sampai Juni. Dihitung sejak sasaran dipasang, tampil di Progres dan detail kebiasaan bersama laju yang dibutuhkan.
+- **Jumlah sekali ketuk** (`Habit.step`): bawaannya mengikuti target, 2.000 ml bertambah 250 sekali ketuk.
+- **Tampilan bulan** di Hari Ini: yang selesai, suasana hati, dan tugas per hari. Panah ← dan → menggeser hari, minggu, atau bulan sesuai tampilan.
+- Dialog, rekap, dan rutinitas dimuat terpisah (`apps/client/src/lib/parts.tsx`) dan diambil di belakang layar setelah layar pertama tampil.
+- Deploy server lebih dulu, baru rilis aplikasi: server lama membuang `repeat`, `steps`, `step`, dan `aim`.
+
 ### Tugas, catatan hari, paket, dan pencarian (v1.12)
 
 - **Tugas** (`Task`): urusan sekali selesai di bawah daftar kebiasaan, dengan tanggal dan pengingat opsional. Yang belum selesai terbawa ke hari ini. Tidak dihitung dalam persentase dan streak.

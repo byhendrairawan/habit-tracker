@@ -1,4 +1,4 @@
-import { type DateKey, type Frequency, type Habit, type TimeOfDay, fromKey } from '@habit/core';
+import { type DateKey, type Frequency, type Habit, type TimeOfDay, addDays, fromKey, monthEnd, monthStart } from '@habit/core';
 
 export const DAY_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 export const DAY_LONG = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -109,4 +109,12 @@ export function nextLine(next: Pick<Habit, 'name' | 'reminder'> | undefined, tot
   if (total === 0) return 'Tidak ada kebiasaan terjadwal.';
   if (!next) return total === 1 ? 'Satu-satunya kebiasaan hari ini selesai.' : `Semua ${total} kebiasaan selesai.`;
   return `Berikutnya: ${clip(next.name, 30)}${next.reminder ? `, ${next.reminder}` : ''}`;
+}
+
+/** Geser satu bulan; tanggalnya tetap bila ada di bulan itu. */
+export function shiftMonth(date: string, dir: -1 | 1): string {
+  const first = dir < 0 ? monthStart(addDays(monthStart(date), -1)) : addDays(monthEnd(date), 1);
+  const same = `${first.slice(0, 8)}${date.slice(8)}`;
+  const last = monthEnd(first);
+  return same < last ? same : last;
 }

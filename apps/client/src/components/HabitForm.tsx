@@ -1,28 +1,21 @@
 import { type Frequency, HEALTH_INFO, type Habit, type HabitKind, type HealthSource, type TimeOfDay, remindersOf, supportsChallenge, today, validateHabit } from '@habit/core';
 import { type FormEvent, useState } from 'react';
 import { CategoryManager, CategoryPicker } from './Categories';
+import { lazyPart } from '../lib/parts';
 import { healthAvailable, requestHealth } from '../lib/health';
 import { toast } from '../lib/toast';
-import { COLOR_NAME, cleanCue, cleanIdentity, cleanPair, cleanPlace, DAY_SHORT, TIME_LABEL, WEEK_ORDER, fmtNum, planSentence } from '../lib/format';
-import { keepSkips } from '../lib/checkin';
+import { COLOR_NAME, cleanCue, cleanIdentity, cleanPair, cleanPlace, DAY_SHORT, TIME_LABEL, WEEK_ORDER, fmtNum, planSentence, shortDate } from '../lib/format';
+import { keepSkips, stepFor } from '../lib/checkin';
 import { type HabitInput, actions } from '../lib/store';
+import { COLORS, TEMPLATES } from '../lib/templates';
 import { Glyph, HABIT_GLYPHS, HABIT_GLYPH_KEYS, HabitTile, habitGlyphKey } from './Glyph';
 import { Icon } from './Icon';
-import { PackDialog } from './PackDialog';
 import { Modal } from './Modal';
+import { NumberInput } from './NumberInput';
+
+const PackDialog = lazyPart(() => import('./PackDialog').then((m) => m.PackDialog));
 
 export const ICONS = HABIT_GLYPH_KEYS;
-/** Palet permata: zamrud, safir, kecubung, garnet, tembaga, emas, toska, batu tulis. */
-export const COLORS = ['#1e6b47', '#2f6fb0', '#6d55c7', '#c2415d', '#cf6a2c', '#b7802f', '#14857a', '#56657a'];
-
-export const TEMPLATES: HabitInput[] = [
-  { name: 'Minum air', icon: 'water', color: '#2f6fb0', frequency: { kind: 'daily' }, target: 8, unit: 'gelas', timeOfDay: 'anytime', reminder: null, startDate: '', mini: 'minum 1 gelas' },
-  { name: 'Meditasi', icon: 'meditate', color: '#1e6b47', frequency: { kind: 'daily' }, target: 10, unit: 'menit', timeOfDay: 'morning', reminder: '06:30', startDate: '', mini: 'duduk tenang 1 menit' },
-  { name: 'Olahraga', icon: 'strength', color: '#cf6a2c', frequency: { kind: 'weekdays', days: [1, 3, 5] }, target: 1, unit: 'kali', timeOfDay: 'morning', reminder: '07:00', startDate: '', mini: 'peregangan 2 menit' },
-  { name: 'Membaca', icon: 'read', color: '#6d55c7', frequency: { kind: 'daily' }, target: 10, unit: 'halaman', timeOfDay: 'evening', reminder: '20:00', startDate: '', mini: 'baca 1 halaman' },
-  { name: 'Jalan kaki', icon: 'walk', color: '#14857a', frequency: { kind: 'perWeek', times: 3 }, target: 20, unit: 'menit', timeOfDay: 'afternoon', reminder: null, startDate: '', mini: 'jalan 2 menit' },
-];
-
 type FreqKind = Frequency['kind'];
 /** Kelompok di kontrol segmen; pilihan rinci ada di bawahnya. */
 type FreqGroup = 'daily' | 'weekdays' | 'week' | 'other';
@@ -105,6 +98,10 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
   const [pair, setPair] = useState(habit?.pair ?? '');
   const [mini, setMini] = useState(habit?.mini ?? '');
   const [identity, setIdentity] = useState(habit?.identity ?? '');
+  const [step, setStep] = useState(habit?.step ? String(habit.step) : '');
+  const [aimOn, setAimOn] = useState(!!habit?.aim);
+  const [aimTotal, setAimTotal] = useState(habit?.aim ? String(habit.aim.total) : '');
+  const [aimBy, setAimBy] = useState(habit?.aim?.by ?? '');
   const [managing, setManaging] = useState(false);
   const [packs, setPacks] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -120,6 +117,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
     : kind === 'perMonth' ? { kind, times: monthTimes }
     : kind === 'everyN' ? { kind, every }
     : { kind: 'weeklyTotal' };
+  const multi = !avoid && Number(target) > 1;
   const canMini = !avoid && kind !== 'weeklyTotal';
   const plan = avoid ? '' : planSentence({ name, cue: cleanCue(cue), place: cleanPlace(place), pair: cleanPair(pair) }, [...new Set(reminders.filter(Boolean))].sort());
   const group = GROUP_OF[kind];
@@ -163,6 +161,8 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
       health: health && !avoid ? health : undefined, cue: avoid ? undefined : cleanCue(cue) || undefined,
       place: avoid ? undefined : cleanPlace(place) || undefined, pair: avoid ? undefined : cleanPair(pair) || undefined,
       mini: canMini ? mini.trim() || undefined : undefined, identity: cleanIdentity(identity) || undefined,
+      step: multi && step ? Number(step) : undefined,
+      aim: aimOn && !avoid ? { total: Number(aimTotal), from: habit?.aim?.from ?? (startDate > today() ? startDate : today()), ...(aimBy && { by: aimBy }) } : undefined,
     };
     const probe = { ...input, id: 'x', archived: false, sortOrder: 0, createdAt: 0, updatedAt: 0, deleted: false };
     const err = validateHabit(probe);
@@ -170,10 +170,10 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
       const msg: Record<string, string> = {
         name: 'Nama wajib diisi (maks. 80 karakter).', target: 'Target harus lebih dari 0 dan paling banyak 100.000.', 'frequency.days': 'Pilih minimal satu hari.',
         startDate: 'Tanggal mulai tidak valid.', reminder: 'Jam pengingat tidak valid.', reminders: 'Jam pengingat tidak valid.',
-        'frequency.every': 'Jarak hari harus 2–60.', 'frequency.times': 'Jumlah kali tidak valid.', goalDays: 'Lama tantangan 1–366 hari.', category: 'Kategori maks. 24 karakter.', cue: 'Pemicu maks. 60 karakter.', place: 'Tempat maks. 60 karakter.', pair: 'Teman kebiasaan maks. 60 karakter.', mini: 'Versi kecil maks. 60 karakter.', identity: 'Identitas maks. 60 karakter.', health: 'Sumber Health Connect tidak valid.',
+        'frequency.every': 'Jarak hari harus 2–60.', 'frequency.times': 'Jumlah kali tidak valid.', goalDays: 'Lama tantangan 1–366 hari.', category: 'Kategori maks. 24 karakter.', cue: 'Pemicu maks. 60 karakter.', place: 'Tempat maks. 60 karakter.', pair: 'Teman kebiasaan maks. 60 karakter.', mini: 'Versi kecil maks. 60 karakter.', identity: 'Identitas maks. 60 karakter.', health: 'Sumber Health Connect tidak valid.', step: 'Jumlah sekali ketuk harus lebih dari 0.', aim: 'Sasaran harus lebih dari 0, dan tenggatnya tidak boleh sudah lewat.',
       };
       setError(msg[err] ?? `Data tidak valid (${err}).`);
-      if (['target', 'startDate', 'reminder', 'reminders', 'goalDays', 'category', 'cue', 'place', 'pair', 'mini', 'identity'].includes(err)) setMore(true);
+      if (['target', 'startDate', 'reminder', 'reminders', 'goalDays', 'category', 'cue', 'place', 'pair', 'mini', 'identity', 'step', 'aim'].includes(err)) setMore(true);
       return;
     }
     if (input.health && input.health !== habit?.health && !(await requestHealth([input.health]))) {
@@ -274,18 +274,18 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
           )}
           {kind === 'perWeek' && (
             <label className="inline">
-              <input type="number" min={1} max={7} value={times} onChange={(e) => setTimes(Math.max(1, Math.min(7, Number(e.target.value) || 1)))} /> hari per minggu
+              <NumberInput min={1} max={7} value={times} onChange={setTimes} /> hari per minggu
             </label>
           )}
           {kind === 'weeklyTotal' && <p className="muted small">Isi target total per minggu di "Opsi lain", mis. 150 menit. Setiap hari kamu menambah sedikit demi sedikit.</p>}
           {kind === 'everyN' && (
             <label className="inline">
-              Setiap <input type="number" min={2} max={60} value={every} onChange={(e) => setEvery(Math.max(2, Math.min(60, Number(e.target.value) || 2)))} /> hari, mulai dari tanggal mulai
+              Setiap <NumberInput min={2} max={60} value={every} onChange={setEvery} /> hari, mulai dari tanggal mulai
             </label>
           )}
           {kind === 'perMonth' && (
             <label className="inline">
-              <input type="number" min={1} max={31} value={monthTimes} onChange={(e) => setMonthTimes(Math.max(1, Math.min(31, Number(e.target.value) || 1)))} /> kali per bulan
+              <NumberInput min={1} max={31} value={monthTimes} onChange={setMonthTimes} /> kali per bulan
             </label>
           )}
         </fieldset>
@@ -309,6 +309,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
               canMini && mini.trim() ? `versi kecil: ${mini.trim()}` : '',
               cleanReminders.length ? `pengingat ${cleanReminders.join(', ')}` : '',
               category, health && !avoid ? `otomatis: ${HEALTH_INFO[health].label.toLowerCase()}` : '', goalOn && canGoal ? `tantangan ${goalDays} hari` : '',
+              !avoid && aimOn && Number(aimTotal) > 0 ? `sasaran ${fmtNum(Number(aimTotal))} ${unit || 'kali'}` : '',
             ].filter(Boolean).join(' · ')}</span>
           </summary>
           {!avoid && (
@@ -324,6 +325,13 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
               <datalist id="units">{['kali', 'menit', 'gelas', 'halaman', 'langkah', 'km', 'jam'].map((u) => <option key={u} value={u} />)}</datalist>
             </label>
           </div>
+          )}
+          {multi && (
+            <label className="field">
+              <span>Sekali ketuk menambah</span>
+              <input type="number" min={0} step="any" inputMode="decimal" value={step} onChange={(e) => setStep(e.target.value)} placeholder={fmtNum(stepFor({ target: Number(target) }))} aria-label="Jumlah sekali ketuk" />
+              <small className="muted">Kosongkan untuk memakai {fmtNum(stepFor({ target: Number(target) }))} {unit || 'kali'}. Tekan lama barisnya untuk langsung selesai.</small>
+            </label>
           )}
           {!avoid && (
             <label className="field">
@@ -398,8 +406,23 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
               </label>
               {goalOn && (
                 <span className="goal-days">
-                  selama <input type="number" min={1} max={366} value={goalDays} aria-label="Lama tantangan (hari)" onChange={(e) => setGoalDays(Math.max(1, Math.min(366, Number(e.target.value) || 1)))} /> hari
+                  selama <NumberInput min={1} max={366} value={goalDays} label="Lama tantangan (hari)" onChange={setGoalDays} /> hari
                 </span>
+              )}
+            </div>
+          )}
+          {!avoid && (
+            <div className="goal-row">
+              <label className="goal-check">
+                <input type="checkbox" checked={aimOn} onChange={(e) => setAimOn(e.target.checked)} />
+                <span>Pasang sasaran total</span>
+              </label>
+              {aimOn && (
+                <div className="aim-fields">
+                  <label className="field"><span>Jumlah ({unit || 'kali'})</span><input type="number" min={1} step="any" inputMode="decimal" value={aimTotal} onChange={(e) => setAimTotal(e.target.value)} placeholder="mis. 1000" aria-label="Jumlah sasaran" /></label>
+                  <label className="field"><span>Tenggat (opsional)</span><input type="date" min={today()} value={aimBy} onChange={(e) => setAimBy(e.target.value)} aria-label="Tenggat sasaran" /></label>
+                  <p className="muted small">{habit?.aim ? `Dihitung sejak ${shortDate(habit.aim.from)}.` : 'Semua yang tercatat mulai hari ini dijumlahkan sampai angka ini tercapai.'}</p>
+                </div>
               )}
             </div>
           )}

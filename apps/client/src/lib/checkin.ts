@@ -25,6 +25,18 @@ function votesFor(h: Habit) {
   return identityOf(h, Object.values(s.habits).filter((x) => !x.deleted), indexOf(s.checkins), today())?.total ?? 0;
 }
 
+/** Kebiasaan bersatuan waktu bisa memakai timer. */
+export const isTimed = (h: Habit) => h.kind !== 'avoid' && /^(menit|mnt|min|jam)$/i.test(h.unit.trim());
+
+/** Bulatkan ke angka yang enak dihitung: 1, 2, 2,5, atau 5 dikali sepuluh pangkat. */
+function round125(x: number): number {
+  const base = 10 ** Math.floor(Math.log10(x));
+  return base * [1, 2, 2.5, 5, 10].reduce((a, b) => (Math.abs(Math.log(b * base / x)) < Math.abs(Math.log(a * base / x)) ? b : a));
+}
+
+/** Jumlah yang ditambahkan sekali ketuk: pilihan pengguna, atau sekitar seperdelapan untuk target besar (2.000 ml menjadi 250). */
+export const stepFor = (h: Pick<Habit, 'target' | 'step'>) => h.step ?? (h.target > 200 ? round125(h.target / 8) : h.target >= 20 ? 5 : 1);
+
 /** Punya versi kecil yang bisa dipakai: bukan kebiasaan yang dihindari dan bukan total mingguan. */
 export const hasMini = (h: Habit) => !!h.mini && !isAvoid(h) && h.frequency.kind !== 'weeklyTotal';
 

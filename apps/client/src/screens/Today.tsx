@@ -1,15 +1,13 @@
 import { type Habit, type Task, TIME_OF_DAY_ORDER, activeDayStreak, addDays, completionRate, dayItems, dayScore, lastWeekStart, missedOnce, recapYear, reviewMonth, weekStart, weekday } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { HolidayDialog, HolidayStrip, useHoliday } from '../components/HolidayDialog';
-import { WeekView } from '../components/WeekView';
 import { endHoliday, unfilledOn } from '../lib/checkin';
 import { Menu } from '../components/Menu';
 import { DatePick, DateStrip } from '../components/DateStrip';
 import { DayNoteCard } from '../components/DayNote';
-import { PackDialog } from '../components/PackDialog';
 import { TaskGroup } from '../components/Tasks';
 import { HabitRow } from '../components/HabitRow';
-import { TEMPLATES } from '../components/HabitForm';
+import { TEMPLATES } from '../lib/templates';
 import { HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { ProgressRing } from '../components/ProgressRing';
@@ -21,17 +19,23 @@ import { InsightList } from '../components/Insights';
 import { DEMO, loadDemo } from '../lib/demo';
 import { CountUp } from '../components/Flame';
 import { Garden, PlantNote } from '../components/Garden';
-import { RecapStory, markRecapSeen, recapRange, recapSeen } from '../components/Recap';
-import { ReviewDialog, monthLabel, useReviewOffer } from '../components/Review';
-import { Routine } from '../components/Routine';
-import { YearStory, markYearSeen, yearSeason, yearSeen } from '../components/YearRecap';
-import { ShareDialog } from '../components/ShareDialog';
+import { markRecapSeen, markYearSeen, monthLabel, recapRange, recapSeen, useReviewOffer, yearSeason, yearSeen } from '../lib/offers';
+import { lazyPart } from '../lib/parts';
 import { SkyArt } from '../components/Sky';
 import { useSky } from '../lib/sky';
 import { CatTile, useCategories } from '../components/Categories';
 import { type Category, catKey, categoryOf } from '@habit/core';
 import type { GroupBy, TodayView } from '../lib/store';
-import { EmptyGarden } from '../components/Onboarding';
+import { EmptyGarden } from '../components/EmptyGarden';
+
+const MonthView = lazyPart(() => import('../components/MonthView').then((m) => m.MonthView));
+const PackDialog = lazyPart(() => import('../components/PackDialog').then((m) => m.PackDialog));
+const RecapStory = lazyPart(() => import('../components/Recap').then((m) => m.RecapStory));
+const ReviewDialog = lazyPart(() => import('../components/Review').then((m) => m.ReviewDialog));
+const Routine = lazyPart(() => import('../components/Routine').then((m) => m.Routine));
+const ShareDialog = lazyPart(() => import('../components/ShareDialog').then((m) => m.ShareDialog));
+const WeekView = lazyPart(() => import('../components/WeekView').then((m) => m.WeekView));
+const YearStory = lazyPart(() => import('../components/YearRecap').then((m) => m.YearStory));
 
 /** Kunci kelompok "Kembali hari ini"; tidak bisa sama dengan nama kategori karena catKey memangkas spasi. */
 const BACK = ' back';
@@ -50,9 +54,10 @@ export function Today({ onAdd, onEdit, onSearch, onTask }: { onAdd: () => void; 
   const cats = useCategories();
   const holiday = useHoliday();
   const [askHoliday, setAskHoliday] = useState(false);
+  const live = useMemo(() => habits.filter((h) => !h.archived), [habits]);
   const day = useMemo(() => dayItems(habits, idx, selected), [habits, idx, selected]);
   const streak = useMemo(() => activeDayStreak(habits, idx, todayKey), [habits, idx, todayKey]);
-  const week = useMemo(() => completionRate(habits.filter((h) => !h.archived), idx, weekStart(todayKey), todayKey), [habits, idx, todayKey]);
+  const week = useMemo(() => completionRate(live, idx, weekStart(todayKey), todayKey), [live, idx, todayKey]);
   const [showDone, setShowDone] = useState(false);
   const sky = useSky();
   const [plant, setPlant] = useState<string | null>(null);
@@ -61,7 +66,6 @@ export function Today({ onAdd, onEdit, onSearch, onTask }: { onAdd: () => void; 
   const [recapOpen, setRecapOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [packs, setPacks] = useState(false);
-  const hasTasks = useStore((s) => Object.values(s.tasks).some((x) => !x.deleted));
   const [recapHidden, setRecapHidden] = useState(() => recapSeen(recapFrom));
   const offerRecap = useMemo(
     () => !recapHidden && [1, 2, 3].includes(weekday(todayKey)) && completionRate(habits.filter((h) => !h.archived), idx, recapFrom, addDays(recapFrom, 6)) !== null,
@@ -124,7 +128,8 @@ export function Today({ onAdd, onEdit, onSearch, onTask }: { onAdd: () => void; 
             {DEMO && <button className="btn ghost" onClick={loadDemo}>Isi data contoh</button>}
           </div>
         </div>
-        {hasTasks && <TaskGroup date={selected} onEdit={onTask} />}
+        <TaskGroup date={selected} onEdit={onTask} />
+        {selected <= todayKey && <DayNoteCard date={selected} />}
         {packs && <PackDialog onClose={() => setPacks(false)} />}
       </section>
     );
@@ -147,7 +152,7 @@ export function Today({ onAdd, onEdit, onSearch, onTask }: { onAdd: () => void; 
       </header>
       <div className="today-grid">
         <div className="today-main">
-          <DateStrip selected={selected} todayKey={todayKey} ratioFor={ratioFor} onSelect={select} />
+          {view !== 'month' && <DateStrip selected={selected} todayKey={todayKey} ratioFor={ratioFor} onSelect={select} />}
           {selected !== todayKey && (
             <button className="back-today" onClick={() => select(todayKey)}>
               <Icon name="today" size={16} /> Kembali ke hari ini
@@ -207,6 +212,7 @@ export function Today({ onAdd, onEdit, onSearch, onTask }: { onAdd: () => void; 
           )}
           <ViewBar view={view} group={groupBy} hasCats={habits.some((h) => !!h.category)} />
           {view === 'week' && <WeekView habits={habits} selected={selected} todayKey={todayKey} onSelect={(d) => { select(d); actions.setSettings({ todayView: 'day' }); }} />}
+          {view === 'month' && <MonthView habits={live} idx={idx} selected={selected} todayKey={todayKey} onMove={select} onSelect={(d) => { select(d); actions.setSettings({ todayView: 'day' }); }} />}
           {view === 'day' && <>
           {day.items.length === 0 && <p className="muted center pad">Tidak ada kebiasaan terjadwal pada tanggal ini.</p>}
           {collapse && (
@@ -248,9 +254,9 @@ export function Today({ onAdd, onEdit, onSearch, onTask }: { onAdd: () => void; 
             </div>
             );
           })}
-          <TaskGroup date={selected} onEdit={onTask} />
-          {!future && <DayNoteCard date={selected} />}
           </>}
+          {view !== 'month' && <TaskGroup date={selected} onEdit={onTask} />}
+          {view !== 'month' && !future && <DayNoteCard date={selected} />}
         </div>
         <aside className="today-side">
           {quotes && <QuoteCard />}
@@ -260,7 +266,7 @@ export function Today({ onAdd, onEdit, onSearch, onTask }: { onAdd: () => void; 
           </div>
           <div className="card kbd-hint desktop-only">
             <h2 className="card-title">Pintasan</h2>
-            <p className="muted small"><kbd>N</kbd> baru · klik kebiasaan untuk mencentang · <kbd>←</kbd><kbd>→</kbd> ganti hari · <kbd>T</kbd> hari ini · <kbd>1</kbd>–<kbd>4</kbd> menu · <kbd>?</kbd> bantuan</p>
+            <p className="muted small"><kbd>N</kbd> baru · klik kebiasaan untuk mencentang · <kbd>←</kbd><kbd>→</kbd> geser tanggal · <kbd>T</kbd> hari ini · <kbd>1</kbd>–<kbd>4</kbd> menu · <kbd>?</kbd> bantuan</p>
           </div>
         </aside>
       </div>
@@ -294,7 +300,7 @@ function groups(by: GroupBy, items: DayItem[], cats: Category[]): { key: string;
   return TIME_OF_DAY_ORDER.map((t) => ({ key: t, label: TIME_LABEL[t], cat: null as Category | null, items: items.filter((i) => i.habit.timeOfDay === t) })).filter((g) => g.items.length);
 }
 
-/** Hari atau Minggu, dan (di tampilan hari) susunan menurut waktu atau kategori. */
+/** Hari, minggu, atau bulan, dan (di tampilan hari) susunan menurut waktu atau kategori. */
 function ViewBar({ view, group, hasCats }: { view: TodayView; group: GroupBy; hasCats: boolean }) {
   const pick = <T extends string>(label: string, value: T, opts: [T, string][], set: (v: T) => void) => (
     <div className="segmented small" role="group" aria-label={label}>
@@ -303,7 +309,7 @@ function ViewBar({ view, group, hasCats }: { view: TodayView; group: GroupBy; ha
   );
   return (
     <div className="view-bar">
-      {pick('Tampilan', view, [['day', 'Hari'], ['week', 'Minggu']], (v) => actions.setSettings({ todayView: v }))}
+      {pick('Tampilan', view, [['day', 'Hari'], ['week', 'Minggu'], ['month', 'Bulan']], (v) => actions.setSettings({ todayView: v }))}
       {view === 'day' && (hasCats || group === 'category') && pick('Susun menurut', group, [['time', 'Waktu'], ['category', 'Kategori']], (v) => actions.setSettings({ groupBy: v }))}
     </div>
   );

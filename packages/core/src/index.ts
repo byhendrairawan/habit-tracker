@@ -15,3 +15,4 @@ export * from './level';
 export * from './review';
 export * from './tasks';
 export * from './mood';
+export * from './aim';

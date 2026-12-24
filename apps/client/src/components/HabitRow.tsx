@@ -1,9 +1,9 @@
 import { type Habit, SKIP_VALUE, addDays, checkInId, habitOn, indexCheckIns, isAvoid, periodProgressUntil, weekStart } from '@habit/core';
 import { memo, useEffect, useRef, useState } from 'react';
-import { commit, commitMini, hasMini, isPaused, valueAfter } from '../lib/checkin';
+import { commit, commitMini, hasMini, isPaused, isTimed, stepFor, valueAfter } from '../lib/checkin';
 import { clip, fmtNum, habitScheduleLabel, pairLabel, progressLabel, shortDate, whereLabel } from '../lib/format';
 import { MOODS, NoteDialog } from './NoteDialog';
-import { TimerDialog, isTimed } from './TimerDialog';
+import { lazyPart } from '../lib/parts';
 import { celebrate, haptic } from '../lib/platform';
 import { actions, getState, useStore } from '../lib/store';
 import type { CheckIn } from '@habit/core';
@@ -14,7 +14,8 @@ import { PauseDialog, pauseItem } from './PauseDialog';
 import { ValueDialog } from './ValueDialog';
 import { ProgressRing } from './ProgressRing';
 
-export const stepFor = (h: Habit) => (h.target >= 20 ? 5 : 1);
+const TimerDialog = lazyPart(() => import('./TimerDialog').then((m) => m.TimerDialog));
+
 /** Batas "lewati" per kebiasaan per minggu agar tidak jadi jalan pintas. */
 export const MAX_SKIPS_PER_WEEK = 2;
 const LONG_PRESS_MS = 500;
@@ -136,7 +137,7 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
     : done
       ? `Batalkan ${habit.name}`
       : multi
-        ? `Tambah ${step} ${habit.unit} untuk ${habit.name}`
+        ? `Tambah ${fmtNum(step)} ${habit.unit} untuk ${habit.name}`
         : `Tandai ${habit.name} selesai`;
 
   const canMini = hasMini(habit) && !done && !skipped && !locked;
@@ -205,7 +206,7 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
           </button>
         )}
         {extra && !timed && (
-          <button className="icon-btn small row-extra minus-btn" onClick={() => { actions.setValue(habit.id, date, Math.max(0, value - step)); haptic(); }} aria-label={`Kurangi ${step} ${habit.unit}`}>
+          <button className="icon-btn small row-extra minus-btn" onClick={() => { actions.setValue(habit.id, date, Math.max(0, value - step)); haptic(); }} aria-label={`Kurangi ${fmtNum(step)} ${habit.unit}`}>
             <Icon name="minus" size={16} />
           </button>
         )}
@@ -215,7 +216,7 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
             canMini && { label: `Versi kecil: ${clip(habit.mini!, 28)}`, hint: habit.mini, icon: <Icon name="check" size={16} />, run: () => commitMini(habit, date) },
             ((multi && !done) || mini) && !locked && { label: mini ? 'Selesaikan penuh' : 'Tandai selesai', icon: <Icon name="check" size={16} />, run: complete },
             isTimed(habit) && (!done || mini) && !locked && !skipped && { label: 'Mulai timer', icon: <Icon name="timer" size={16} />, run: () => setTimerOpen(true) },
-            multi && value > 0 && !done && !locked && { label: `Kurangi ${step} ${habit.unit}`, icon: <Icon name="minus" size={16} />, run: () => actions.setValue(habit.id, date, Math.max(0, value - step)) },
+            multi && value > 0 && !done && !locked && { label: `Kurangi ${fmtNum(step)} ${habit.unit}`, icon: <Icon name="minus" size={16} />, run: () => actions.setValue(habit.id, date, Math.max(0, value - step)) },
             avoid && slips > 0 && !locked && { label: 'Hapus catatan kejadian', icon: <Icon name="undo" size={16} />, run: () => commit(habit, date, 0, `${habit.name}: kembali bersih`, 'undo') },
             !locked && { label: note || mood ? 'Ubah catatan…' : 'Catatan & suasana hati…', icon: <Icon name="note" size={16} />, run: () => setAskNote(true) },
             multi && !locked && { label: 'Atur jumlah…', icon: <Icon name="hash" size={16} />, run: () => setAskValue(true) },

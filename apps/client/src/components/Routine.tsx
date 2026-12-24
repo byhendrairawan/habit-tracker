@@ -1,16 +1,15 @@
 import { type Habit, habitOn } from '@habit/core';
 import { useRef, useState } from 'react';
-import { hasMini, progressOn, valueAfter } from '../lib/checkin';
+import { hasMini, isTimed, progressOn, stepFor, valueAfter } from '../lib/checkin';
 import { fmtNum, habitScheduleLabel, pairLabel, progressLabel, whereLabel } from '../lib/format';
 import { useToday } from '../lib/hooks';
 import { celebrate, haptic } from '../lib/platform';
 import { actions, useStore } from '../lib/store';
 import { HabitTile } from './Glyph';
-import { stepFor } from './HabitRow';
 import { Icon } from './Icon';
 import { useFocusTrap } from './Modal';
 import { ProgressRing } from './ProgressRing';
-import { TimerDialog, isTimed } from './TimerDialog';
+import { TimerDialog } from './TimerDialog';
 import { ValueDialog } from './ValueDialog';
 
 /**
