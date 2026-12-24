@@ -1,6 +1,7 @@
 import { type BackupData, makeBackup, parseBackup } from '@habit/core';
 import { desktopBridge, isNative } from './platform';
-import { type Settings, SYNCED_PREFS, actions, getState, setState } from './store';
+import { isSealed, seal } from './seal';
+import { type LockSettings, type Settings, SYNCED_PREFS, actions, getState, setState } from './store';
 
 /**
  * Cadangan otomatis lokal (F1).
@@ -186,8 +187,33 @@ export async function backupNow(): Promise<BackupEntry> {
   return { name, at, size: json.length };
 }
 
+/**
+ * Kunci semua cadangan di perangkat ini (lihat seal.ts). `withCurrent`: simpan dulu keadaan sekarang sebagai cadangan.
+ * Yang tidak bisa dikunci dihapus. Melempar bila masih ada yang terbaca, supaya aplikasi tidak dibuka dengan cadangan terbuka.
+ */
+export async function sealBackups(lock: LockSettings, withCurrent: boolean) {
+  if (withCurrent && hasData()) await backupNow();
+  for (const { name } of await listBackups()) {
+    // Berkas yang tidak bisa dibaca aplikasi juga tidak bisa dipulihkan dari sini.
+    const text = await readBackup(name).catch(() => null);
+    if (text === null || isSealed(text)) continue;
+    const locked = await seal(text, lock);
+    try {
+      await writeRaw(name, locked);
+    } catch {
+      /* diperiksa di bawah */
+    }
+    // Android bisa menulis ke folder lain bila berkas lamanya milik pemasangan sebelumnya: pastikan yang terbaca sudah terkunci.
+    if (isSealed(await readBackup(name).catch(() => ''))) continue;
+    await deleteBackup(name);
+    await writeRaw(name, locked);
+    if (!isSealed(await readBackup(name))) throw new Error('Cadangan di perangkat ini tidak bisa dikunci');
+  }
+}
+
 /** Parse isi file cadangan; melempar Error dengan pesan berbahasa Indonesia. */
 export function parseBackupText(text: string) {
+  if (isSealed(text)) throw new Error('Cadangan ini terkunci dengan PIN lama.');
   let raw: unknown;
   try {
     raw = JSON.parse(text);

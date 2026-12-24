@@ -4,6 +4,8 @@ import { ApiError, type SnapshotInfo, api } from '../lib/api';
 import {
   type BackupEntry, KEEP, backupJson, backupNow, deleteBackup, listBackups, locationLabel, openBackupFolder, parseBackupText, readBackup, restoreFrom,
 } from '../lib/backup';
+import { openSealed } from '../lib/lock';
+import { isSealed } from '../lib/seal';
 import { saveFile, toCsv } from '../lib/files';
 import { applyImport, planImport, readImportFile } from '../lib/importer';
 import { type BackupFreq, actions, getState, useStore } from '../lib/store';
@@ -29,6 +31,8 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
   const [pending, setPending] = useState<Pending | null>(null);
   const [snaps, setSnaps] = useState<SnapshotInfo[] | null | 'error'>(null);
   const [importPlan, setImportPlan] = useState<{ name: string; plan: ReturnType<typeof planImport>; source: string } | null>(null);
+  /** Cadangan terkunci yang menunggu PIN lama atau kode. */
+  const [sealed, setSealed] = useState<{ text: string; then: (json: string) => void } | null>(null);
   const jsonRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
 
@@ -48,10 +52,11 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
     }
   };
 
-  const openLocal = async (f: BackupEntry) => {
+  const openLocal = async (f: BackupEntry, json?: string) => {
     try {
-      const { data } = parseBackupText(await readBackup(f.name));
-      setPending({ title: fmtTime(f.at), data, source: 'cadangan lokal' });
+      const text = json ?? (await readBackup(f.name));
+      if (isSealed(text)) return setSealed({ text, then: (j) => void openLocal(f, j) });
+      setPending({ title: fmtTime(f.at), data: parseBackupText(text).data, source: 'cadangan lokal' });
     } catch (e) {
       toast({ title: 'Cadangan tidak bisa dibaca', body: (e as Error).message, icon: 'alert', tone: 'red' });
     }
@@ -114,9 +119,11 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
     }
   };
 
-  const importJson = async (file: File) => {
+  const importJson = async (file: File, json?: string) => {
     try {
-      const { data, skipped } = parseBackupText(await file.text());
+      const text = json ?? (await file.text());
+      if (isSealed(text)) return setSealed({ text, then: (j) => void importJson(file, j) });
+      const { data, skipped } = parseBackupText(text);
       const r = actions.importData(data);
       toast({ title: 'Impor selesai', body: `${r.habits} kebiasaan, ${r.checkins} check-in diperbarui${skipped ? `, ${skipped} record tidak valid dilewati` : ''}.`, icon: 'upload' });
     } catch (e) {
@@ -213,6 +220,7 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
         </section>
       </div>
 
+      {sealed && <UnsealDialog text={sealed.text} onClose={() => setSealed(null)} onOpen={(j) => { setSealed(null); sealed.then(j); }} />}
       {pending && sum && (
         <Modal title="Pulihkan data?" onClose={() => setPending(null)}>
           <p>Kembalikan semua data ke {pending.source} <strong>{pending.title}</strong>: {sum.habits} kebiasaan dan {sum.checkins} check-in.</p>
@@ -240,5 +248,33 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
         </Modal>
       )}
     </div>
+  );
+}
+
+/** Minta PIN lama atau kode pemulihan untuk cadangan yang dikunci lewat "Lupa PIN". */
+function UnsealDialog({ text, onClose, onOpen }: { text: string; onClose: () => void; onOpen: (json: string) => void }) {
+  const [secret, setSecret] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy || !secret) return;
+    setBusy(true);
+    const { r, json } = await openSealed(text, secret).finally(() => setBusy(false));
+    if (json !== null) return onOpen(json);
+    setError(r === 'wait' ? 'Terlalu banyak percobaan. Tunggu 30 detik.' : 'PIN atau kode tidak cocok');
+  };
+  return (
+    <Modal title="Cadangan terkunci" onClose={onClose}>
+      <form className="form" onSubmit={(e) => void submit(e)}>
+        <p>Cadangan ini dikunci saat perangkat dikosongkan lewat Lupa PIN.</p>
+        <label className="field"><span>PIN lama atau kode pemulihan PIN</span><input type="password" autoComplete="off" autoFocus value={secret} onChange={(e) => { setSecret(e.target.value); setError(null); }} /></label>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <div className="btn-row">
+          <button type="button" className="btn ghost" onClick={onClose}>Batal</button>
+          <button className="btn primary" disabled={busy || !secret}>{busy ? 'Membuka…' : 'Buka'}</button>
+        </div>
+      </form>
+    </Modal>
   );
 }
