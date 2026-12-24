@@ -1,10 +1,12 @@
-import type { Habit } from '@habit/core';
+import type { Habit, Task } from '@habit/core';
 import { flushSync } from 'react-dom';
 import { addDays, dayItems } from '@habit/core';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Logo } from './components/Art';
 import { Glyph } from './components/Glyph';
-import { HabitForm } from './components/HabitForm';
+import { HabitForm, type HabitPreset } from './components/HabitForm';
+import { Search } from './components/Search';
+import { TaskDialog } from './components/Tasks';
 import { Icon } from './components/Icon';
 import { Modal, closeTopLayer } from './components/Modal';
 import { Effects } from './components/Effects';
@@ -47,7 +49,11 @@ const readRoute = (): Route => {
 
 export function App() {
   const [route, setRoute] = useState<Route>(readRoute);
-  const [form, setForm] = useState<{ habit?: Habit } | null>(null);
+  const [form, setForm] = useState<{ habit?: Habit; preset?: HabitPreset } | null>(null);
+  const [task, setTask] = useState<{ task?: Task; text?: string } | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const selected = useStore((s) => s.selectedDate);
   const [help, setHelp] = useState(false);
   const theme = useStore((s) => s.settings.theme);
   const onboarded = useStore((s) => s.settings.onboarded);
@@ -154,6 +160,12 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target;
+      // Pencarian juga terbuka saat kursor ada di isian, tetapi tidak di atas dialog lain atau layar kunci.
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (!locked && !document.querySelector('[aria-modal="true"]')) setSearching(true);
+        return;
+      }
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || form || help) return;
       // Dialog lain (detail, timer, rekap) sedang terbuka: pintasan global tidak berlaku.
       if (document.querySelector('[aria-modal="true"]')) return;
@@ -162,6 +174,7 @@ export function App() {
       const idx = ['1', '2', '3', '4'].indexOf(k);
       if (idx >= 0) return go(ROUTES[idx]!.id);
       if (k === 'n') { e.preventDefault(); return setForm({}); }
+      if (k === 'g') { e.preventDefault(); return setTask({}); }
       if (k === '?') return setHelp(true);
       if (route === 'today') {
         const sel = getState().selectedDate;
@@ -172,10 +185,13 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [route, form, help, go, todayKey]);
+  }, [route, form, help, go, todayKey, locked]);
 
   const openAdd = useCallback(() => setForm({}), []);
   const openEdit = useCallback((habit: Habit) => setForm({ habit }), []);
+  const openSearch = useCallback(() => setSearching(true), []);
+  const openTask = useCallback((t: Task | 'new') => setTask(t === 'new' ? {} : { task: t }), []);
+  const clearOpen = useCallback(() => setOpenId(null), []);
   const openHelp = useCallback(() => setHelp(true), []);
 
   return (
@@ -188,6 +204,7 @@ export function App() {
           <strong>Habit Tracker</strong>
         </div>
         <button className="btn primary block" onClick={openAdd}><Icon name="plus" size={18} /> Kebiasaan baru <kbd>N</kbd></button>
+        <button className="side-search" onClick={openSearch}><Icon name="search" size={18} /> <span>Cari</span> <kbd>Ctrl K</kbd></button>
         <nav className="side-nav">
           {ROUTES.map((r, i) => (
             <button key={r.id} className={route === r.id ? 'on' : ''} aria-current={route === r.id ? 'page' : undefined} onClick={() => go(r.id)}>
@@ -207,8 +224,8 @@ export function App() {
       <main id="main" tabIndex={-1}>
         <ErrorBoundary resetKey={route}>
         <Suspense fallback={<ScreenSkeleton />}>
-          {route === 'today' && <Today onAdd={openAdd} onEdit={openEdit} />}
-          {route === 'habits' && <Habits onAdd={openAdd} onEdit={openEdit} />}
+          {route === 'today' && <Today onAdd={openAdd} onEdit={openEdit} onSearch={openSearch} onTask={openTask} />}
+          {route === 'habits' && <Habits onAdd={openAdd} onEdit={openEdit} openId={openId} onOpened={clearOpen} />}
           {route === 'progress' && <Progress />}
           {route === 'settings' && <Settings onShortcuts={openHelp} />}
         </Suspense>
@@ -221,14 +238,25 @@ export function App() {
         {ROUTES.slice(2).map((r) => <Tab key={r.id} r={r} on={route === r.id} go={go} />)}
       </nav>
 
-      {form && <HabitForm habit={form.habit} onClose={() => setForm(null)} />}
+      {form && <HabitForm habit={form.habit} preset={form.preset} onClose={() => setForm(null)} />}
+      {task && <TaskDialog task={task.task} text={task.text} date={route === 'today' ? selected : todayKey} onClose={() => setTask(null)} />}
+      {searching && (
+        <Search
+          onClose={() => setSearching(false)}
+          onHabit={(h) => { setOpenId(h.id); go('habits'); }}
+          onDay={(d) => { setState({ selectedDate: d }, false); actions.setSettings({ todayView: 'day' }); go('today'); }}
+          onGo={go}
+          onNewHabit={(name) => setForm({ preset: { name } })}
+          onNewTask={(text) => setTask({ text })}
+        />
+      )}
       <Effects todayKey={todayKey} />
       <Toasts />
       {showOnboarding && !locked && <Onboarding onSignIn={() => go('settings', 'akun')} />}
       {help && (
         <Modal title="Pintasan keyboard" onClose={() => setHelp(false)}>
           <dl className="shortcuts">
-            {[['N', 'Kebiasaan baru'], ['1 – 4', 'Pindah menu'], ['← / →', 'Hari sebelumnya / berikutnya'], ['T', 'Kembali ke hari ini'], ['Tab / Shift+Tab', 'Pindah fokus'], ['Enter / Spasi', 'Centang kebiasaan yang difokus'], ['Esc', 'Tutup jendela'], ['?', 'Bantuan ini']].map(([k, d]) => (
+            {[['N', 'Kebiasaan baru'], ['G', 'Tugas baru'], ['Ctrl K', 'Cari'], ['1 – 4', 'Pindah menu'], ['← / →', 'Hari sebelumnya / berikutnya'], ['T', 'Kembali ke hari ini'], ['Tab / Shift+Tab', 'Pindah fokus'], ['Enter / Spasi', 'Centang kebiasaan yang difokus'], ['Esc', 'Tutup jendela'], ['?', 'Bantuan ini']].map(([k, d]) => (
               <div key={k}><dt><kbd>{k}</kbd></dt><dd>{d}</dd></div>
             ))}
           </dl>

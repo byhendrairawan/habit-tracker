@@ -127,6 +127,25 @@ export interface ScoreItem extends SyncFields {
   sortOrder: number;
 }
 
+/** Tugas sekali selesai. Tidak dihitung dalam persentase kebiasaan. */
+export interface Task extends SyncFields {
+  text: string;
+  /** Tanggal dijadwalkan. Bila lewat dan belum selesai, tampil di hari ini. */
+  date: DateKey;
+  /** Jam pengingat HH:MM pada `date`. */
+  time?: string;
+  /** Tanggal diselesaikan. */
+  doneOn?: DateKey;
+  createdAt: number;
+}
+
+/** Catatan satu hari, terpisah dari catatan per kebiasaan; id = tanggalnya. */
+export interface DayNote extends SyncFields {
+  note: string;
+  /** Suasana hati 1–5. */
+  mood?: number;
+}
+
 /** Preferensi yang ikut tersinkron antar perangkat (satu record, id 'prefs'). */
 export interface PrefsDoc extends SyncFields {
   data: Record<string, unknown>;
@@ -140,6 +159,8 @@ export interface SyncRequest {
   prefs?: PrefsDoc[];
   reviews?: Review[];
   scores?: ScoreItem[];
+  tasks?: Task[];
+  days?: DayNote[];
 }
 
 export interface SyncResponse {
@@ -148,9 +169,11 @@ export interface SyncResponse {
   checkins: CheckIn[];
   categories: Category[];
   prefs: PrefsDoc[];
-  /** Tidak ada di server v1.10 ke bawah: klien menahan record jenis ini sampai server diperbarui. */
+  /** Tidak ada di server lama (reviews/scores sebelum v1.11, tasks/days sebelum v1.12): klien menahan record jenis ini sampai server diperbarui. */
   reviews?: Review[];
   scores?: ScoreItem[];
+  tasks?: Task[];
+  days?: DayNote[];
 }
 
 /** Isi file cadangan / titik pemulihan. */
@@ -161,6 +184,8 @@ export interface BackupData {
   prefs?: PrefsDoc[];
   reviews?: Review[];
   scores?: ScoreItem[];
+  tasks?: Task[];
+  days?: DayNote[];
 }
 
 export const TIME_OF_DAY_ORDER: TimeOfDay[] = ['morning', 'afternoon', 'evening', 'anytime'];

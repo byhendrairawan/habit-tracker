@@ -1196,7 +1196,7 @@ main:focus-visible { outline: none; }
 .btn.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-strong); }
 @media (max-width: 899px) { .manage-row .week-dots { margin-top: 5px; gap: 6px; } .manage-row .wd { width: 11px; } .manage-row .wd small { display: none; } }
 @media (min-width: 900px) { .manage-row .manage-stats { flex-direction: row; font-size: var(--fs-3); } }
-@media (max-width: 759px) { .habits .screen-head { flex-wrap: wrap; } .habits .head-actions { gap: 6px; flex-wrap: nowrap; } .habits .head-actions .btn { min-height: 40px; padding: 0 12px; font-size: var(--fs-3); } }
+@media (max-width: 759px) { .habits .screen-head { flex-wrap: wrap; } .habits .head-actions { gap: 6px; justify-content: flex-start; } .habits .head-actions .btn { min-height: 40px; padding: 0 12px; font-size: var(--fs-3); } }
 
 /* Kekuatan */
 .strength { margin-bottom: 20px; }
@@ -1303,3 +1303,57 @@ main:focus-visible { outline: none; }
 }
 .form .plan-line { margin-top: 4px; }
 @media (max-width: 560px) { .score-list .segmented button { flex: 1; } }
+
+/* ---------- Tugas, catatan hari, paket, dan pencarian (v1.12) ---------- */
+.task-list { --habit: var(--primary); }
+.task-list > li + li::before { left: 16px; }
+.task-row::after { content: none; }
+.notes-list .small-link { display: flex; align-items: center; width: fit-content; }
+input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; width: 16px; height: 16px; cursor: pointer; background: var(--muted); -webkit-mask: linear-gradient(45deg, transparent 46%, #000 46% 54%, transparent 54%), linear-gradient(-45deg, transparent 46%, #000 46% 54%, transparent 54%); }
+.task-row .check-btn.on { color: var(--on-primary); }
+.task-row.is-done .habit-name { text-decoration: line-through; text-decoration-color: var(--faint); }
+.task-empty { margin: 0 4px; }
+.task-days { align-items: center; }
+.task-days input[type='date'], .task-days input[type='time'] { width: auto; flex: 0 1 170px; min-width: 0; }
+.task-days .chip { min-height: 44px; }
+
+.day-note { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.day-note-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; width: 100%; }
+.day-note-head .card-title { margin: 0; }
+.mood-row { display: flex; gap: 2px; margin-right: -8px; }
+.mood-dot { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid transparent; border-radius: var(--r-sm); background: none; color: var(--muted); }
+.mood-dot:hover { background: var(--surface-2); color: var(--text); }
+.mood-dot.on { border-color: var(--accent); background: var(--accent-soft); color: color-mix(in srgb, var(--accent) 75%, var(--text)); }
+.day-note-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; font-size: var(--fs-3); }
+.day-note > .link { display: inline-flex; align-items: center; gap: 6px; }
+.dd-head { margin: 20px 0 8px; }
+
+.mood-links { list-style: none; margin: 12px 0 0; padding: 0; }
+.mood-links li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--hairline); }
+.mood-links li:last-child { padding-bottom: 0; }
+.mood-links strong { overflow-wrap: anywhere; }
+.mood-bar { display: grid; grid-template-columns: 76px minmax(0, 1fr) 100px; align-items: center; gap: 10px; margin-top: 4px; }
+.mood-bar i { height: 6px; border-radius: 3px; background: var(--ring-track); overflow: hidden; }
+.mood-bar b { display: block; height: 100%; border-radius: 3px; background: var(--control); }
+.mood-bar b.on { background: var(--primary); }
+
+.pack-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.pack-list li + li { border-top: 1px solid var(--hairline); }
+.pack-list button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 4px; border: 0; background: none; text-align: left; }
+.pack-list button:hover:not(:disabled) { background: var(--surface-2); }
+.pack-list button > svg { color: var(--faint); flex-shrink: 0; }
+.pack-list .grow { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.pack-check { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border: 1.5px solid var(--control); border-radius: var(--r-xs); color: transparent; }
+.pack-check.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+button:disabled > .pack-check { visibility: hidden; }
+
+.side-search { display: flex; align-items: center; gap: 12px; margin-top: -12px; min-height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--r-sm); background: none; color: var(--muted); text-align: left; }
+.side-search span { flex: 1; }
+.side-search:hover { background: var(--surface-2); color: var(--text); }
+.search-field.wide { max-width: none; }
+.search-hits { margin-top: 12px; }
+.search-hits h3 { font-size: var(--fs-2); font-weight: 500; color: var(--muted); margin: 12px 8px 4px; }
+.search-hits button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 8px; border: 0; border-radius: var(--r-sm); background: none; text-align: left; }
+.search-hits button.on { background: var(--surface-2); }
+.search-hits .grow { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.hit-ic { display: grid; place-items: center; width: 32px; flex-shrink: 0; color: var(--muted); }

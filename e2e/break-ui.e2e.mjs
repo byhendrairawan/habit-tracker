@@ -92,7 +92,16 @@ try {
       await page.waitForFunction(() => !document.querySelector('[role="dialog"]'));
     };
     if (settings.groupBy !== 'category') await dialog('button[aria-label^="Mulai rutinitas"]', 'rutinitas');
+    await dialog('button[aria-label="Tambah tugas"]', 'tugas');
+    await page.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })));
+    await page.waitForSelector('.search-hits');
+    await page.keyboard.type('a');
+    await new Promise((r) => setTimeout(r, 200));
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${label}-cari.png`.replaceAll(' ', '_') });
+    for (const f of await outside(page)) problems.push(`${label} · cari: ${f}`);
+    await page.keyboard.press('Escape');
     await page.goto(`${BASE}#kebiasaan`, { waitUntil: 'load' });
+    await dialog('.head-actions .btn.ghost::-p-text(Paket)', 'paket');
     await dialog('button[aria-label^="Detail Membaca minimal"]', 'detail');
     await dialog('.head-actions .btn.ghost::-p-text(Kartu skor)', 'kartu-skor');
     await page.goto(`${BASE}#progres/jurnal`, { waitUntil: 'load' });

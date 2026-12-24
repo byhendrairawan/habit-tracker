@@ -19,7 +19,7 @@ import { CatFilter, CatTile, useUsedCategories } from '../components/Categories'
 import { InsightList } from '../components/Insights';
 import { ProgressRing } from '../components/ProgressRing';
 import { Sparkline } from '../components/Charts';
-import { Journal } from '../components/Journal';
+import { Journal, MoodLinks } from '../components/Journal';
 import { ReviewCard } from '../components/Review';
 import { catKey } from '@habit/core';
 
@@ -261,8 +261,9 @@ export function Progress() {
         <ReviewCard />
         <div className="card">
           <h2 className="card-title">Jurnal dan suasana hati</h2>
-          <Journal habits={active} />
+          <Journal habits={active} dayNotes={!activeCat} />
         </div>
+        <MoodLinks habits={active} />
       </section>
       )}
 

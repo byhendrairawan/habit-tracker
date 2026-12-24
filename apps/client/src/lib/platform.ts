@@ -1,4 +1,4 @@
-import { type Habit, addDays, checkInId, dayScore, habitStreak, type CheckInIndex, countsOn, isAvoid, isDoneOn, isDueOn, isScheduled, periodMet, periodOf, plantOf, stageOf, periodProgressUntil, remindersOf, targetOn, today, valueOn, weekday } from '@habit/core';
+import { type Habit, type Task, addDays, checkInId, dayScore, habitStreak, type CheckInIndex, countsOn, isAvoid, isDoneOn, isDueOn, isScheduled, openTasks, periodMet, periodOf, plantOf, stageOf, periodProgressUntil, remindersOf, targetOn, today, valueOn, weekday } from '@habit/core';
 import { Capacitor } from '@capacitor/core';
 import type { LocalNotificationSchema } from '@capacitor/local-notifications';
 import { HABIT_GLYPHS, habitGlyphKey } from '../components/Glyph';
@@ -34,6 +34,8 @@ export function notifId(habitId: string, r = 0, slot = 0) {
 const SUMMARY_ID = 99_000_000;
 const TEST_ID = 99_100_000;
 const SNOOZE_ID = 99_200_000;
+/** Pengingat tugas: 99.300.000 + 0..99.999. */
+const TASK_ID = 99_300_000;
 const ACTION_TYPE = 'HABIT_REMINDER';
 const SNOOZE_MIN = 15;
 /** Jadwal yang bisa diulang oleh sistem tanpa membuka aplikasi. */
@@ -82,12 +84,14 @@ function needsReminder(s: Pick<State, 'habits' | 'checkins'>, habitId: string, k
 }
 const hm = (s: string) => s.split(':').map(Number) as [number, number];
 
-function summaryText(state: Pick<State, 'habits' | 'checkins'>, date: string) {
+function summaryText(state: Pick<State, 'habits' | 'checkins' | 'tasks'>, date: string) {
   const habits = Object.values(state.habits).filter((h) => !h.deleted && !h.archived);
   const idx = indexOf(state.checkins);
   const s = dayScore(habits, idx, date);
   const left = s.due - s.done;
-  return { left, due: s.due, body: left > 0 ? `Masih ada ${left} dari ${s.due} kebiasaan yang belum dicentang hari ini.` : '' };
+  const tasks = openTasks(Object.values(state.tasks), date).length;
+  const body = left > 0 ? `Masih ada ${left} dari ${s.due} kebiasaan${tasks ? ` dan ${tasks} tugas` : ''} yang belum dicentang hari ini.` : tasks ? `Masih ada ${tasks} tugas yang belum selesai hari ini.` : '';
+  return { left: left + tasks, due: s.due, tasks, body };
 }
 
 /** Kirim notifikasi sistem sekarang (desktop/web) atau beberapa detik lagi (Android). */
@@ -270,19 +274,30 @@ export function planReminders(habits: Habit[], idx: CheckInIndex, T: string, now
   return !simple && out.length > MAX_ALARMS ? planReminders(habits, idx, T, nowMs, true) : out;
 }
 
+/** Tugas belum selesai yang jamnya belum lewat, paling banyak 30 yang terdekat (batas alarm Android). */
+const timedTasks = (tasks: Task[], nowMs: number) =>
+  tasks.filter((t) => !t.deleted && !t.doneOn && t.time)
+    .map((t) => ({ task: t, when: at(t.date, ...hm(t.time!)) }))
+    .filter((x) => x.when.getTime() > nowMs)
+    .sort((a, b) => a.when.getTime() - b.when.getTime())
+    .slice(0, 30);
+
+export const planTasks = (tasks: Task[], nowMs: number): LocalNotificationSchema[] =>
+  timedTasks(tasks, nowMs).map(({ task, when }) => ({ id: TASK_ID + ((notifId(task.id) / 200) % 100_000), title: task.text, body: 'Tugas hari ini.', schedule: { at: when, allowWhileIdle: true } }));
+
 /**
  * Jadwalkan ulang semua notifikasi.
  * Android: dijadwalkan sistem (tetap muncul saat aplikasi tertutup).
  * Desktop/web: timer selama aplikasi terbuka; isi dihitung saat waktunya tiba.
  */
-export async function scheduleNotifications(state: Pick<State, 'habits' | 'checkins' | 'settings'>) {
+export async function scheduleNotifications(state: Pick<State, 'habits' | 'checkins' | 'settings' | 'tasks'>) {
   const { reminders, dailySummary, summaryTime } = state.settings;
   const active = Object.values(state.habits).filter((h) => !h.deleted && !h.archived);
   const withReminder = reminders ? active.filter((h) => remindersOf(h).length) : [];
   const T = today();
 
   if (isNative()) {
-    const notifications = planReminders(withReminder, indexOf(state.checkins), T, Date.now());
+    const notifications = [...planReminders(withReminder, indexOf(state.checkins), T, Date.now()), ...(reminders ? planTasks(Object.values(state.tasks), Date.now()) : [])];
     if (dailySummary) {
       // Satu notifikasi per hari untuk 7 hari ke depan, dengan jumlah yang dihitung dari jadwal.
       const [hour, minute] = hm(summaryTime);
@@ -291,10 +306,10 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
         const when = at(d, hour, minute);
         if (when.getTime() <= Date.now()) continue;
         const s = summaryText(state, d);
-        if (s.due === 0 || (i === 0 && s.left === 0)) continue;
+        if ((s.due === 0 && !s.tasks) || (i === 0 && s.left === 0)) continue;
         notifications.push({
           id: SUMMARY_ID + i, title: 'Ringkasan hari ini',
-          body: i === 0 ? s.body : `${s.due} kebiasaan terjadwal hari ini. Sudah dicentang semua?`,
+          body: i === 0 || s.due === 0 ? s.body : `${s.due} kebiasaan terjadwal hari ini. Sudah dicentang semua?`,
           schedule: { at: when, allowWhileIdle: true },
         });
       }
@@ -334,6 +349,17 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
       };
     }),
   );
+  const timed = reminders ? timedTasks(Object.values(state.tasks), nowD.getTime()) : [];
+  for (const { task, when } of timed) {
+    if (task.date !== T) continue;
+    events.push({
+      at: when.getHours() * 60 + when.getMinutes(),
+      fire: () => {
+        const cur = getState().tasks[task.id];
+        if (cur && !cur.deleted && !cur.doneOn) void notifyNow(cur.text, 'Tugas hari ini.');
+      },
+    });
+  }
   if (dailySummary) {
     const [hh, mm] = hm(summaryTime);
     events.push({
@@ -348,7 +374,7 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
   if (!next.length) {
     // Tidak ada lagi hari ini: bangun lagi lewat tengah malam agar jadwal besok terpasang
     // (penting untuk aplikasi desktop yang tetap berjalan di system tray).
-    if (events.length) {
+    if (events.length || timed.length) {
       const toMidnight = (24 * 60 - mins) * 60_000 - nowD.getSeconds() * 1000 + 30_000;
       webTimer = setTimeout(() => void scheduleNotifications(getState()), toMidnight);
     }

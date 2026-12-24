@@ -40,6 +40,8 @@ export function currentData(): BackupData {
     categories: Object.values(s.categories),
     reviews: Object.values(s.reviews),
     scores: Object.values(s.scores),
+    tasks: Object.values(s.tasks),
+    days: Object.values(s.days),
     prefs: [actions.prefsDoc()],
   };
 }

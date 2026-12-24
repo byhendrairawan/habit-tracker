@@ -54,5 +54,10 @@ export function worstCase({ today = new Date(), rows = 0, settings = {} } = {}) 
   }));
   const texts = [WORD.padEnd(60, 'x'), 'Menonton video pendek sampai larut malam di tempat tidur saja', 'X', ...Array.from({ length: 27 }, (_, i) => `Kegiatan nomor ${i + 1}`)];
   const scores = Object.fromEntries(texts.map((text, i) => [`s-${i}`, { id: `s-${i}`, text: text.slice(0, 60), rating: ['bad', 'neutral', 'good'][i % 3], sortOrder: i, updatedAt: 1, deleted: false }]));
-  return { habits, checkins, categories, reviews, scores, settings: { onboarded: true, updateCheck: false, backup: 'off', name: LONG, ...settings } };
+  const tasks = Object.fromEntries([
+    { text: LONG_TEXT.slice(0, 120), date: key(addDays(today, -300)), time: '23:59' }, { text: WORD.padEnd(120, 'x'), date: T, time: '08:00' }, { text: 'X', date: T, doneOn: T },
+    ...Array.from({ length: 12 }, (_, i) => ({ text: `Tugas nomor ${i + 1}`, date: T })),
+  ].map((t, i) => [`t-${i}`, { id: `t-${i}`, createdAt: i, updatedAt: 1, deleted: false, ...t }]));
+  const days = Object.fromEntries(Array.from({ length: 60 }, (_, i) => key(addDays(today, -i))).map((id, i) => [id, { id, note: i % 2 ? LONG_TEXT.repeat(2).slice(0, 1000) : '', mood: 1 + (i % 5), updatedAt: 1, deleted: false }]));
+  return { habits, checkins, categories, reviews, scores, tasks, days, settings: { onboarded: true, updateCheck: false, backup: 'off', name: LONG, ...settings } };
 }

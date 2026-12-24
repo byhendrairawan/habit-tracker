@@ -1,5 +1,5 @@
-import type { BackupData, Category, CheckIn, Habit, PrefsDoc, Review, ScoreItem, SyncFields } from './types';
-import { validateCategory, validateCheckIn, validateHabit, validatePrefs, validateReview, validateScore } from './validate';
+import type { BackupData, Category, CheckIn, DayNote, Habit, PrefsDoc, Review, ScoreItem, SyncFields, Task } from './types';
+import { validateCategory, validateCheckIn, validateDayNote, validateHabit, validatePrefs, validateReview, validateScore, validateTask } from './validate';
 
 export const BACKUP_VERSION = 2;
 
@@ -13,6 +13,7 @@ export function makeBackup(d: BackupData, at = new Date()): BackupFile {
   return {
     app: 'habit-tracker', version: BACKUP_VERSION, exportedAt: at.toISOString(),
     habits: d.habits, checkins: d.checkins, categories: d.categories ?? [], prefs: d.prefs ?? [], reviews: d.reviews ?? [], scores: d.scores ?? [],
+    tasks: d.tasks ?? [], days: d.days ?? [],
   };
 }
 
@@ -28,11 +29,16 @@ export function parseBackup(raw: unknown): { data: BackupData; skipped: number }
   const prefs = arr(o.prefs).filter((p) => validatePrefs(p) === null) as PrefsDoc[];
   const reviews = arr(o.reviews).filter((r) => validateReview(r) === null) as Review[];
   const scores = arr(o.scores).filter((r) => validateScore(r) === null) as ScoreItem[];
-  const kinds = ['habits', 'checkins', 'categories', 'prefs', 'reviews', 'scores'];
+  const tasks = arr(o.tasks).filter((r) => validateTask(r) === null) as Task[];
+  const days = arr(o.days).filter((r) => validateDayNote(r) === null) as DayNote[];
+  const kinds = ['habits', 'checkins', 'categories', 'prefs', 'reviews', 'scores', 'tasks', 'days'];
   const total = kinds.reduce((n, k) => n + arr(o[k]).length, 0);
   return {
-    data: { habits: habits.map(stripBase), checkins: checkins.map(stripBase), categories, prefs, ...(Array.isArray(o.reviews) && { reviews }), ...(Array.isArray(o.scores) && { scores }) },
-    skipped: total - habits.length - checkins.length - categories.length - prefs.length - reviews.length - scores.length,
+    data: {
+      habits: habits.map(stripBase), checkins: checkins.map(stripBase), categories, prefs,
+      ...(Array.isArray(o.reviews) && { reviews }), ...(Array.isArray(o.scores) && { scores }), ...(Array.isArray(o.tasks) && { tasks }), ...(Array.isArray(o.days) && { days }),
+    },
+    skipped: total - habits.length - checkins.length - categories.length - prefs.length - reviews.length - scores.length - tasks.length - days.length,
   };
 }
 

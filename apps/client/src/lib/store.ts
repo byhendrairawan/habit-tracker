@@ -1,4 +1,4 @@
-import { type BackupData, type Category, type CheckIn, DEFAULT_CATEGORIES, type Habit, type PrefsDoc, type Rating, REVIEW_MAX, type Review, SKIP_VALUE, type ScoreItem, catKey, checkInId, isAvoid, mergeInto, pastAfter, planRestore, shouldReplace, today } from '@habit/core';
+import { type BackupData, type Category, type CheckIn, DAY_NOTE_MAX, DEFAULT_CATEGORIES, type DayNote, type Habit, type PrefsDoc, type Rating, REVIEW_MAX, type Review, SKIP_VALUE, type ScoreItem, TASK_MAX, type Task, catKey, checkInId, isAvoid, mergeInto, pastAfter, planRestore, shouldReplace, today } from '@habit/core';
 import { useSyncExternalStore } from 'react';
 import { noteChange } from './data';
 import { type Packed, packCheckIns, unpackCheckIns } from './persist';
@@ -83,6 +83,12 @@ export interface State {
   /** Kartu skor: kegiatan sehari-hari yang dinilai. */
   scores: Record<string, ScoreItem>;
   dirtyScores: string[];
+  /** Tugas sekali selesai. */
+  tasks: Record<string, Task>;
+  dirtyTasks: string[];
+  /** Catatan hari per tanggal. */
+  days: Record<string, DayNote>;
+  dirtyDays: string[];
   /** Waktu perubahan terakhir setelan tersinkron (0 = belum pernah diubah di sini). */
   prefsUpdatedAt: number;
   prefsDirty: boolean;
@@ -99,7 +105,7 @@ export interface State {
 }
 
 const KEY = 'habit-tracker:v1';
-const PERSISTED: (keyof State)[] = ['habits', 'checkins', 'categories', 'dirtyHabits', 'dirtyCheckins', 'dirtyCategories', 'reviews', 'dirtyReviews', 'scores', 'dirtyScores', 'prefsUpdatedAt', 'prefsDirty', 'bases', 'lastBackupAt', 'cursor', 'auth', 'settings'];
+const PERSISTED: (keyof State)[] = ['habits', 'checkins', 'categories', 'dirtyHabits', 'dirtyCheckins', 'dirtyCategories', 'reviews', 'dirtyReviews', 'scores', 'dirtyScores', 'tasks', 'dirtyTasks', 'days', 'dirtyDays', 'prefsUpdatedAt', 'prefsDirty', 'bases', 'lastBackupAt', 'cursor', 'auth', 'settings'];
 
 export const DEFAULT_SERVER = (import.meta.env.VITE_DEFAULT_SERVER as string | undefined) ?? '';
 
@@ -115,6 +121,10 @@ function initial(): State {
     dirtyReviews: [],
     scores: {},
     dirtyScores: [],
+    tasks: {},
+    dirtyTasks: [],
+    days: {},
+    dirtyDays: [],
     prefsUpdatedAt: 0,
     prefsDirty: false,
     bases: {},
@@ -143,7 +153,7 @@ function load(): State {
       return {
         ...s, ...saved,
         // Versi sebelumnya melewati jenis record ini saat menerima dari server: ambil sekali lagi dari awal.
-        cursor: saved.reviews ? saved.cursor ?? 0 : 0,
+        cursor: saved.reviews && saved.tasks ? saved.cursor ?? 0 : 0,
         categories: { ...s.categories, ...saved.categories },
         settings: { ...s.settings, ...saved.settings, onboarded },
         sync: s.sync, selectedDate: s.selectedDate,
@@ -230,11 +240,14 @@ function mergeLocal(fresh: State, mine: State): Partial<State> {
   const k = pick(fresh.categories, mine.categories);
   const r = pick(fresh.reviews, mine.reviews);
   const sc = pick(fresh.scores, mine.scores);
+  const tk = pick(fresh.tasks, mine.tasks);
+  const dy = pick(fresh.days, mine.days);
   const join = (a: string[], b: string[]) => [...new Set([...a, ...b])];
   return {
     habits: h.out, checkins: c.out, categories: k.out,
     dirtyHabits: join(fresh.dirtyHabits, h.ids), dirtyCheckins: join(fresh.dirtyCheckins, c.ids), dirtyCategories: join(fresh.dirtyCategories, k.ids),
     reviews: r.out, scores: sc.out, dirtyReviews: join(fresh.dirtyReviews, r.ids), dirtyScores: join(fresh.dirtyScores, sc.ids),
+    tasks: tk.out, days: dy.out, dirtyTasks: join(fresh.dirtyTasks, tk.ids), dirtyDays: join(fresh.dirtyDays, dy.ids),
     bases: { ...mine.bases, ...fresh.bases },
     ...(mine.prefsUpdatedAt > fresh.prefsUpdatedAt && { settings: mine.settings, prefsUpdatedAt: mine.prefsUpdatedAt, prefsDirty: mine.prefsDirty }),
   };
@@ -518,6 +531,41 @@ export const actions = {
     putScores([{ ...cur, ...patch, text, updatedAt: now() }]);
   },
 
+  /* ---------- Tugas dan catatan hari ---------- */
+
+  addTask(text: string, date: string, time?: string): Task | null {
+    const t = text.trim().slice(0, TASK_MAX);
+    if (!t) return null;
+    const n = now();
+    const r: Task = { id: uid(), text: t, date, ...(time && { time }), createdAt: n, updatedAt: n, deleted: false };
+    putTask(r);
+    return r;
+  },
+
+  /** `time` atau `doneOn` bernilai null berarti dikosongkan. */
+  updateTask(id: string, patch: { text?: string; date?: string; time?: string | null; doneOn?: string | null; deleted?: boolean }) {
+    const cur = state.tasks[id];
+    if (!cur) return;
+    const time = patch.time === undefined ? cur.time : patch.time || undefined;
+    const doneOn = patch.doneOn === undefined ? cur.doneOn : patch.doneOn || undefined;
+    putTask({
+      id, text: patch.text?.trim().slice(0, TASK_MAX) || cur.text, date: patch.date ?? cur.date, ...(time && { time }), ...(doneOn && { doneOn }),
+      createdAt: cur.createdAt, updatedAt: now(), deleted: patch.deleted ?? cur.deleted,
+    });
+  },
+
+  /** Catatan dan suasana hati satu hari; bagian yang tidak disebut tetap. Keduanya kosong berarti dihapus. */
+  saveDay(date: string, patch: { note?: string; mood?: number | null }) {
+    const saved = state.days[date];
+    const cur = saved && !saved.deleted ? saved : undefined;
+    const note = (patch.note ?? cur?.note ?? '').trim().slice(0, DAY_NOTE_MAX);
+    const mood = patch.mood === undefined ? cur?.mood : patch.mood ?? undefined;
+    const r: DayNote = { id: date, note, ...(mood && { mood }), updatedAt: now(), deleted: !note && !mood };
+    if (r.deleted && !saved) return;
+    setState((s) => ({ days: { ...s.days, [date]: r }, dirtyDays: addUnique(s.dirtyDays, date) }));
+    onChange?.();
+  },
+
   /* ---------- Sinkron / cadangan ---------- */
 
   /** Terapkan setelan tersinkron dari perangkat lain bila lebih baru. */
@@ -556,6 +604,10 @@ export const actions = {
     const ss = { ...state.scores };
     const cr = mergeInto(rs, data.reviews ?? []);
     const csc = mergeInto(ss, data.scores ?? []);
+    const ts = { ...state.tasks };
+    const ds = { ...state.days };
+    const ct = mergeInto(ts, data.tasks ?? []);
+    const cd = mergeInto(ds, data.days ?? []);
     setState((s) => ({
       habits: hs,
       checkins: cs,
@@ -567,6 +619,10 @@ export const actions = {
       scores: ss,
       dirtyReviews: [...new Set([...s.dirtyReviews, ...cr])],
       dirtyScores: [...new Set([...s.dirtyScores, ...csc])],
+      tasks: ts,
+      days: ds,
+      dirtyTasks: [...new Set([...s.dirtyTasks, ...ct])],
+      dirtyDays: [...new Set([...s.dirtyDays, ...cd])],
       bases: dropKeys(s.bases, cc),
     }));
     onChange?.();
@@ -579,9 +635,11 @@ export const actions = {
     const hs = planRestore(state.habits, data.habits, t);
     const cs = planRestore(state.checkins, data.checkins, t);
     const ks = data.categories?.length ? planRestore(state.categories, data.categories, t) : [];
-    // Cadangan dari versi lama tidak memuat keduanya: biarkan yang ada, jangan dihapus.
+    // Cadangan dari versi lama tidak memuat jenis-jenis ini: biarkan yang ada, jangan dihapus.
     const rs = data.reviews ? planRestore(state.reviews, data.reviews, t) : [];
     const ss = data.scores ? planRestore(state.scores, data.scores, t) : [];
+    const ts = data.tasks ? planRestore(state.tasks, data.tasks, t) : [];
+    const ds = data.days ? planRestore(state.days, data.days, t) : [];
     setState((s) => ({
       habits: { ...s.habits, ...Object.fromEntries(hs.map((h) => [h.id, h])) },
       checkins: { ...s.checkins, ...Object.fromEntries(cs.map((c) => [c.id, c])) },
@@ -593,6 +651,10 @@ export const actions = {
       scores: { ...s.scores, ...Object.fromEntries(ss.map((r) => [r.id, r])) },
       dirtyReviews: [...new Set([...s.dirtyReviews, ...rs.map((r) => r.id)])],
       dirtyScores: [...new Set([...s.dirtyScores, ...ss.map((r) => r.id)])],
+      tasks: { ...s.tasks, ...Object.fromEntries(ts.map((r) => [r.id, r])) },
+      days: { ...s.days, ...Object.fromEntries(ds.map((r) => [r.id, r])) },
+      dirtyTasks: [...new Set([...s.dirtyTasks, ...ts.map((r) => r.id)])],
+      dirtyDays: [...new Set([...s.dirtyDays, ...ds.map((r) => r.id)])],
       bases: dropKeys(s.bases, cs.map((c) => c.id)),
     }));
     onChange?.();
@@ -603,7 +665,7 @@ export const actions = {
   clearLocal() {
     setState({
       habits: {}, checkins: {}, categories: initial().categories, dirtyHabits: [], dirtyCheckins: [], dirtyCategories: [], bases: {},
-      reviews: {}, dirtyReviews: [], scores: {}, dirtyScores: [],
+      reviews: {}, dirtyReviews: [], scores: {}, dirtyScores: [], tasks: {}, dirtyTasks: [], days: {}, dirtyDays: [],
       prefsDirty: false, prefsUpdatedAt: 0, cursor: 0,
       // Libur melekat pada kebiasaan yang baru saja dihapus.
       settings: { ...state.settings, holiday: '' },
@@ -616,6 +678,11 @@ function putScores(list: ScoreItem[]) {
     scores: { ...s.scores, ...Object.fromEntries(list.map((r) => [r.id, r])) },
     dirtyScores: [...new Set([...s.dirtyScores, ...list.map((r) => r.id)])],
   }));
+  onChange?.();
+}
+
+function putTask(r: Task) {
+  setState((s) => ({ tasks: { ...s.tasks, [r.id]: r }, dirtyTasks: addUnique(s.dirtyTasks, r.id) }));
   onChange?.();
 }
 

@@ -1,5 +1,5 @@
 import { type CheckIn, type CheckInIndex, type DotState, type Habit, addDays, challengeOf, completionRate, dayDots, habitStreak, identityOf, isAvoid, remindersOf, series, volumeStats, weekday } from '@habit/core';
-import { memo, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { SearchField } from '../components/Journal';
 import { ValueDialog } from '../components/ValueDialog';
 import { canFill, commit, isPaused, quickSet } from '../lib/checkin';
@@ -18,23 +18,31 @@ import { toast } from '../lib/toast';
 import { Menu } from '../components/Menu';
 import { PauseDialog, pauseItem } from '../components/PauseDialog';
 import { LevelCard } from '../components/LevelCard';
+import { PackDialog } from '../components/PackDialog';
 import { ScoreCard } from '../components/ScoreCard';
 import { StrengthCard } from '../components/Strength';
 import { CatFilter, CategoryManager, useUsedCategories } from '../components/Categories';
 import { catKey } from '@habit/core';
 
-export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit) => void }) {
+export function Habits({ onAdd, onEdit, openId, onOpened }: { onAdd: () => void; onEdit: (h: Habit) => void; openId?: string | null; onOpened?: () => void }) {
   const { habits, idx } = useData();
   const t = useToday();
   const [showArchived, setShowArchived] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const detail = habits.find((h) => h.id === detailId); // selalu versi terbaru, juga setelah diubah dari perangkat lain
+  // Dibuka dari pencarian: langsung tampilkan rinciannya.
+  useEffect(() => {
+    if (!openId) return;
+    setDetailId(openId);
+    onOpened?.();
+  }, [openId, onOpened]);
   const [dragId, setDragId] = useState<string | null>(null);
   const [sorting, setSorting] = useState(false);
   const [pausing, setPausing] = useState<Habit | null>(null);
   const [cat, setCat] = useState('');
   const [managing, setManaging] = useState(false);
   const [scoring, setScoring] = useState(false);
+  const [packs, setPacks] = useState(false);
   const cats = useUsedCategories(habits);
   const activeCat = cats.some((c) => catKey(c.name) === catKey(cat)) ? cat : '';
   const [q, setQ] = useState('');
@@ -119,6 +127,7 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
           {canSort && (
             <button className={`btn ghost${sort ? ' on' : ''}`} aria-pressed={sort} onClick={() => setSorting(!sort)}>{sort ? 'Selesai' : 'Urutkan'}</button>
           )}
+          <button className="btn ghost" onClick={() => setPacks(true)}>Paket</button>
           <button className="btn ghost" onClick={() => setScoring(true)}>Kartu skor</button>
           <button className="btn ghost" onClick={() => setManaging(true)}>Kategori</button>
           <button className="btn primary wide-only" onClick={onAdd}><Icon name="plus" size={18} /> Baru</button>
@@ -163,6 +172,7 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
         </ul>
       )}
       {pausing && <PauseDialog habit={pausing} onClose={() => setPausing(null)} />}
+      {packs && <PackDialog onClose={() => setPacks(false)} />}
       {scoring && <ScoreCard onClose={() => setScoring(false)} />}
       {managing && <CategoryManager onClose={() => setManaging(false)} />}
       {detail && <HabitDetail habit={detail} onClose={() => setDetailId(null)} onEdit={() => { setDetailId(null); onEdit(detail); }} />}

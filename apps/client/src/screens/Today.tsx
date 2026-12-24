@@ -1,10 +1,13 @@
-import { type Habit, TIME_OF_DAY_ORDER, activeDayStreak, addDays, completionRate, dayItems, dayScore, lastWeekStart, missedOnce, recapYear, reviewMonth, weekStart, weekday } from '@habit/core';
+import { type Habit, type Task, TIME_OF_DAY_ORDER, activeDayStreak, addDays, completionRate, dayItems, dayScore, lastWeekStart, missedOnce, recapYear, reviewMonth, weekStart, weekday } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { HolidayDialog, HolidayStrip, useHoliday } from '../components/HolidayDialog';
 import { WeekView } from '../components/WeekView';
 import { endHoliday, unfilledOn } from '../lib/checkin';
 import { Menu } from '../components/Menu';
 import { DatePick, DateStrip } from '../components/DateStrip';
+import { DayNoteCard } from '../components/DayNote';
+import { PackDialog } from '../components/PackDialog';
+import { TaskGroup } from '../components/Tasks';
 import { HabitRow } from '../components/HabitRow';
 import { TEMPLATES } from '../components/HabitForm';
 import { HabitTile } from '../components/Glyph';
@@ -37,7 +40,7 @@ const CATCHUP_KEY = 'habit-tracker:catchup-seen';
 /** Baris yang boleh dilipat saat hari sempurna: bukan "hindari" dan bukan target total mingguan (masih bisa ditambah). */
 const foldable = (h: Habit) => h.kind !== 'avoid' && h.frequency.kind !== 'weeklyTotal';
 
-export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit) => void }) {
+export function Today({ onAdd, onEdit, onSearch, onTask }: { onAdd: () => void; onEdit: (h: Habit) => void; onSearch: () => void; onTask: (t: Task | 'new') => void }) {
   const { habits, idx } = useData();
   const todayKey = useToday();
   const selected = useStore((s) => s.selectedDate);
@@ -57,6 +60,8 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
   const recapFrom = lastWeekStart(todayKey);
   const [recapOpen, setRecapOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [packs, setPacks] = useState(false);
+  const hasTasks = useStore((s) => Object.values(s.tasks).some((x) => !x.deleted));
   const [recapHidden, setRecapHidden] = useState(() => recapSeen(recapFrom));
   const offerRecap = useMemo(
     () => !recapHidden && [1, 2, 3].includes(weekday(todayKey)) && completionRate(habits.filter((h) => !h.archived), idx, recapFrom, addDays(recapFrom, 6)) !== null,
@@ -115,9 +120,12 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
           </div>
           <div className="btn-row center-row">
             <button className="btn primary" onClick={onAdd}><Icon name="plus" size={18} /> Buat kebiasaan sendiri</button>
+            <button className="btn ghost" onClick={() => setPacks(true)}>Lihat paket</button>
             {DEMO && <button className="btn ghost" onClick={loadDemo}>Isi data contoh</button>}
           </div>
         </div>
+        {hasTasks && <TaskGroup date={selected} onEdit={onTask} />}
+        {packs && <PackDialog onClose={() => setPacks(false)} />}
       </section>
     );
   }
@@ -129,6 +137,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
         <div className="head-actions tight">
           <DatePick selected={selected} todayKey={todayKey} onSelect={select} />
           <Menu label="Pilihan layar Hari Ini" items={[
+            { label: 'Cari', icon: <Icon name="search" size={16} />, run: onSearch },
             holiday ? { label: 'Akhiri libur', icon: <Icon name="undo" size={16} />, run: () => endHoliday() } : { label: 'Mulai libur…', icon: <Icon name="skip" size={16} />, run: () => setAskHoliday(true) },
             habits.some((h) => h.startDate <= addDays(recapFrom, 6)) && { label: 'Rekap minggu lalu', icon: <Icon name="book" size={16} />, run: () => setRecapOpen(true) },
             hasYear && { label: `Rekap ${year}`, icon: <Icon name="today" size={16} />, run: () => setYearOpen(true) },
@@ -239,6 +248,8 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
             </div>
             );
           })}
+          <TaskGroup date={selected} onEdit={onTask} />
+          {!future && <DayNoteCard date={selected} />}
           </>}
         </div>
         <aside className="today-side">
