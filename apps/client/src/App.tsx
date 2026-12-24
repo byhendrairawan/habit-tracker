@@ -4,8 +4,7 @@ import { addDays, dayItems } from '@habit/core';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Logo } from './components/Art';
 import { Glyph } from './components/Glyph';
-import { HabitForm, type HabitPreset } from './components/HabitForm';
-import { Search } from './components/Search';
+import type { HabitPreset } from './components/HabitForm';
 import { TaskDialog } from './components/Tasks';
 import { Icon } from './components/Icon';
 import { Modal, closeTopLayer } from './components/Modal';
@@ -18,10 +17,10 @@ import { startWidgetBridge } from './lib/widget';
 import { actions, getState, setState, useStore } from './lib/store';
 import { startAutoSync } from './lib/sync';
 import { dismiss, useToasts } from './lib/toast';
+import { shiftMonth } from './lib/format';
 import { applyUpdate, startUpdateChecks, useUpdate } from './lib/update';
 import { LockScreen } from './components/Lock';
-import { Onboarding } from './components/Onboarding';
-import { claimPair } from './components/SettingsAccount';
+import { alsoPreload, lazyPart, preloadWhenIdle } from './lib/parts';
 import { startAutoBackup } from './lib/backup';
 import { startHealthSync } from './lib/health';
 import { startLockWatch, useLocked } from './lib/lock';
@@ -29,9 +28,17 @@ import { toast } from './lib/toast';
 import { Today } from './screens/Today';
 
 // Layar selain Hari Ini dimuat saat dibuka pertama kali (bundel awal lebih kecil).
-const Habits = lazy(() => import('./screens/Habits').then((m) => ({ default: m.Habits })));
-const Progress = lazy(() => import('./screens/Progress').then((m) => ({ default: m.Progress })));
-const Settings = lazy(() => import('./screens/Settings').then((m) => ({ default: m.Settings })));
+const loadHabits = () => import('./screens/Habits').then((m) => ({ default: m.Habits }));
+const loadProgress = () => import('./screens/Progress').then((m) => ({ default: m.Progress }));
+const loadSettings = () => import('./screens/Settings').then((m) => ({ default: m.Settings }));
+const Habits = lazy(loadHabits);
+const Progress = lazy(loadProgress);
+const Settings = lazy(loadSettings);
+alsoPreload(loadHabits, loadProgress, loadSettings);
+
+const HabitForm = lazyPart(() => import('./components/HabitForm').then((m) => m.HabitForm));
+const Onboarding = lazyPart(() => import('./components/Onboarding').then((m) => m.Onboarding));
+const Search = lazyPart(() => import('./components/Search').then((m) => m.Search));
 
 export type Route = 'today' | 'habits' | 'progress' | 'settings';
 const ROUTES: { id: Route; hash: string; label: string; icon: string }[] = [
@@ -130,7 +137,8 @@ export function App() {
       history.replaceState(null, '', location.pathname + location.search);
       setRoute('today');
       if (getState().auth) return void toast({ title: 'Perangkat ini sudah masuk', icon: 'check' });
-      void claimPair('', m[1]!.replace(/-/g, '').toUpperCase())
+      void import('./components/SettingsAccount')
+        .then((x) => x.claimPair('', m[1]!.replace(/-/g, '').toUpperCase()))
         .then((r) => { actions.setSettings({ onboarded: true }); toast({ title: 'Perangkat terhubung', body: `Masuk sebagai ${r.user.email}`, icon: 'check' }); })
         .catch((e: Error) => toast({ title: 'Kode tidak valid', body: e.message, icon: 'alert', tone: 'red' }));
     };
@@ -139,6 +147,7 @@ export function App() {
     return () => window.removeEventListener('hashchange', tryPair);
   }, []);
   useEffect(() => startUpdateChecks(), []);
+  useEffect(() => preloadWhenIdle(), []);
   useEffect(() => setState({ selectedDate: todayKey }, false), [todayKey]);
   useEffect(() => {
     initReminderActions(actions);
@@ -179,8 +188,10 @@ export function App() {
       if (route === 'today') {
         const sel = getState().selectedDate;
         if (k === 't') setState({ selectedDate: todayKey }, false);
-        if (k === 'arrowleft') setState({ selectedDate: addDays(sel, -1) }, false);
-        if (k === 'arrowright') setState({ selectedDate: addDays(sel, 1) }, false);
+        // Panah menggeser sebesar yang sedang tampil: satu hari, satu minggu, atau satu bulan.
+        const dir = k === 'arrowleft' ? -1 : k === 'arrowright' ? 1 : 0;
+        const view = getState().settings.todayView;
+        if (dir) setState({ selectedDate: view === 'month' ? shiftMonth(sel, dir) : addDays(sel, view === 'week' ? dir * 7 : dir) }, false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -256,7 +267,7 @@ export function App() {
       {help && (
         <Modal title="Pintasan keyboard" onClose={() => setHelp(false)}>
           <dl className="shortcuts">
-            {[['N', 'Kebiasaan baru'], ['G', 'Tugas baru'], ['Ctrl K', 'Cari'], ['1 – 4', 'Pindah menu'], ['← / →', 'Hari sebelumnya / berikutnya'], ['T', 'Kembali ke hari ini'], ['Tab / Shift+Tab', 'Pindah fokus'], ['Enter / Spasi', 'Centang kebiasaan yang difokus'], ['Esc', 'Tutup jendela'], ['?', 'Bantuan ini']].map(([k, d]) => (
+            {[['N', 'Kebiasaan baru'], ['G', 'Tugas baru'], ['Ctrl K', 'Cari'], ['1 – 4', 'Pindah menu'], ['← / →', 'Hari, minggu, atau bulan sebelumnya / berikutnya'], ['T', 'Kembali ke hari ini'], ['Tab / Shift+Tab', 'Pindah fokus'], ['Enter / Spasi', 'Centang kebiasaan yang difokus'], ['Esc', 'Tutup jendela'], ['?', 'Bantuan ini']].map(([k, d]) => (
               <div key={k}><dt><kbd>{k}</kbd></dt><dd>{d}</dd></div>
             ))}
           </dl>

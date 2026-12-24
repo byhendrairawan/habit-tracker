@@ -9,6 +9,11 @@ export const REVIEW_MAX = 500;
 export const PAST_MAX = 24;
 /** Panjang satu tugas. */
 export const TASK_MAX = 120;
+/** Banyak langkah dalam satu tugas, dan panjang tiap langkah. */
+export const STEPS_MAX = 20;
+export const STEP_TEXT_MAX = 80;
+/** Sasaran total terbesar. */
+export const AIM_MAX = 10_000_000;
 /** Panjang catatan satu hari. */
 export const DAY_NOTE_MAX = 1000;
 
@@ -20,6 +25,21 @@ const isPast = (v: unknown) => {
   const p = v as Record<string, unknown> | null;
   return !!p && typeof p === 'object' && isStr(p.until, 10) && isValidKey(p.until) && isNum(p.target) && p.target > 0 && p.target <= 100000 &&
     (p.times === undefined || (Number.isInteger(p.times) && (p.times as number) >= 1 && (p.times as number) <= 31));
+};
+
+const isKey = (v: unknown): v is string => isStr(v, 10) && isValidKey(v);
+
+const isAim = (v: unknown) => {
+  const a = v as Record<string, unknown> | null;
+  return !!a && typeof a === 'object' && isNum(a.total) && a.total > 0 && a.total <= AIM_MAX && isKey(a.from) && (a.by === undefined || (isKey(a.by) && a.by >= a.from));
+};
+const isRepeat = (v: unknown) => {
+  const r = v as Record<string, unknown> | null;
+  return !!r && typeof r === 'object' && ['day', 'weekday', 'week', 'month', 'year'].includes(r.every as string) && isKey(r.from);
+};
+const isStep = (v: unknown) => {
+  const s = v as Record<string, unknown> | null;
+  return !!s && typeof s === 'object' && isStr(s.text, STEP_TEXT_MAX) && s.text.trim().length > 0 && typeof s.done === 'boolean';
 };
 
 /** Validasi struktural record habit dari jaringan / impor. Mengembalikan pesan error atau null. */
@@ -50,6 +70,8 @@ export function validateHabit(h: unknown): string | null {
   if (o.tunedAt !== undefined && (typeof o.tunedAt !== 'string' || !isValidKey(o.tunedAt))) return 'tunedAt';
   if (o.pausedUntil !== undefined && (typeof o.pausedUntil !== 'string' || !isValidKey(o.pausedUntil))) return 'pausedUntil';
   if (o.goalDays !== undefined && !(Number.isInteger(o.goalDays) && (o.goalDays as number) >= 1 && (o.goalDays as number) <= 366)) return 'goalDays';
+  if (o.step !== undefined && !(isNum(o.step) && o.step > 0 && o.step <= 100000)) return 'step';
+  if (o.aim !== undefined && !isAim(o.aim)) return 'aim';
   if (o.health !== undefined && !(HEALTH_SOURCES as readonly string[]).includes(o.health as string)) return 'health';
   const f = o.frequency as Record<string, unknown> | undefined;
   if (!f || typeof f !== 'object') return 'frequency';
@@ -141,6 +163,8 @@ export function validateTask(r: unknown): string | null {
   if (!isStr(o.date, 10) || !isValidKey(o.date)) return 'date';
   if (o.time !== undefined && !(isStr(o.time, 5) && HHMM.test(o.time))) return 'time';
   if (o.doneOn !== undefined && !(isStr(o.doneOn, 10) && isValidKey(o.doneOn))) return 'doneOn';
+  if (o.repeat !== undefined && !isRepeat(o.repeat)) return 'repeat';
+  if (o.steps !== undefined && !(Array.isArray(o.steps) && o.steps.length <= STEPS_MAX && o.steps.every(isStep))) return 'steps';
   if (!isNum(o.createdAt) || !isNum(o.updatedAt) || typeof o.deleted !== 'boolean') return 'meta';
   return null;
 }

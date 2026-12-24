@@ -1,5 +1,6 @@
 import { type Habit, targetOn, today } from '@habit/core';
 import { useState } from 'react';
+import { stepFor } from '../lib/checkin';
 import { fmtNum, shortDate } from '../lib/format';
 import { Modal } from './Modal';
 
@@ -8,6 +9,7 @@ export function ValueDialog({ habit, value, date, weekly, onClose, onSave }: { h
   const [v, setV] = useState(String(value || ''));
   const n = Number(v);
   const target = targetOn(habit, date);
+  const step = stepFor(habit);
   const ok = v !== '' && Number.isFinite(n) && n >= 0 && n <= 1_000_000;
   return (
     <Modal
@@ -21,6 +23,7 @@ export function ValueDialog({ habit, value, date, weekly, onClose, onSave }: { h
           <input type="number" inputMode="decimal" min={0} step="any" value={v} onChange={(e) => setV(e.target.value)} />
         </label>
         <div className="chips-row">
+          <button type="button" className="chip" onClick={() => setV(String(Math.round(((Number.isFinite(n) ? n : 0) + step) * 1000) / 1000))}>+{fmtNum(step)}</button>
           {[0.25, 0.5, 1].map((f) => {
             const x = Math.round(target * f * 100) / 100;
             return <button type="button" key={f} className="chip" onClick={() => setV(String(x))}>{fmtNum(x)} {habit.unit}</button>;

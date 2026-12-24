@@ -1,8 +1,9 @@
-import { type CheckIn, type CheckInIndex, type DotState, type Habit, addDays, challengeOf, completionRate, dayDots, habitStreak, identityOf, isAvoid, remindersOf, series, volumeStats, weekday } from '@habit/core';
+import { type CheckIn, type CheckInIndex, type DotState, type Habit, addDays, aimOf, challengeOf, completionRate, dayDots, habitStreak, identityOf, isAvoid, remindersOf, series, volumeStats, weekday } from '@habit/core';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { SearchField } from '../components/Journal';
 import { ValueDialog } from '../components/ValueDialog';
 import { canFill, commit, isPaused, quickSet } from '../lib/checkin';
+import { AimBar } from '../components/AimCard';
 import { ActivityCalendar, VolumeBars } from '../components/Charts';
 import { Flame } from '../components/Flame';
 import { Glyph, HabitTile } from '../components/Glyph';
@@ -12,17 +13,19 @@ import { soloIndex } from '../lib/data';
 import { DAY_SHORT, TIME_LABEL, clip, fmtNum, fullDate, habitScheduleLabel, identityLabel, longDate, pairLabel, pct, planSentence, shortDate, whereLabel } from '../lib/format';
 import { MOODS } from '../components/NoteDialog';
 import { useData, useToday } from '../lib/hooks';
+import { lazyPart } from '../lib/parts';
 import { haptic } from '../lib/platform';
 import { actions, useStore } from '../lib/store';
 import { toast } from '../lib/toast';
 import { Menu } from '../components/Menu';
 import { PauseDialog, pauseItem } from '../components/PauseDialog';
 import { LevelCard } from '../components/LevelCard';
-import { PackDialog } from '../components/PackDialog';
-import { ScoreCard } from '../components/ScoreCard';
 import { StrengthCard } from '../components/Strength';
 import { CatFilter, CategoryManager, useUsedCategories } from '../components/Categories';
 import { catKey } from '@habit/core';
+
+const PackDialog = lazyPart(() => import('../components/PackDialog').then((m) => m.PackDialog));
+const ScoreCard = lazyPart(() => import('../components/ScoreCard').then((m) => m.ScoreCard));
 
 export function Habits({ onAdd, onEdit, openId, onOpened }: { onAdd: () => void; onEdit: (h: Habit) => void; openId?: string | null; onOpened?: () => void }) {
   const { habits, idx } = useData();
@@ -63,7 +66,7 @@ export function Habits({ onAdd, onEdit, openId, onOpened }: { onAdd: () => void;
   };
 
   const duplicate = (h: Habit) => {
-    const { id: _i, createdAt: _c, updatedAt: _u, deleted: _d, sortOrder: _s, archived: _a, pausedUntil: _p, past: _t, tunedAt: _n, ...input } = h;
+    const { id: _i, createdAt: _c, updatedAt: _u, deleted: _d, sortOrder: _s, archived: _a, pausedUntil: _p, past: _t, tunedAt: _n, aim: _m, ...input } = h;
     const copy = actions.addHabit({ ...input, name: `${clip(h.name, 60)} (salinan)`, startDate: t });
     onEdit(copy);
   };
@@ -127,10 +130,12 @@ export function Habits({ onAdd, onEdit, openId, onOpened }: { onAdd: () => void;
           {canSort && (
             <button className={`btn ghost${sort ? ' on' : ''}`} aria-pressed={sort} onClick={() => setSorting(!sort)}>{sort ? 'Selesai' : 'Urutkan'}</button>
           )}
-          <button className="btn ghost" onClick={() => setPacks(true)}>Paket</button>
-          <button className="btn ghost" onClick={() => setScoring(true)}>Kartu skor</button>
-          <button className="btn ghost" onClick={() => setManaging(true)}>Kategori</button>
           <button className="btn primary wide-only" onClick={onAdd}><Icon name="plus" size={18} /> Baru</button>
+          <Menu label="Pilihan layar Kebiasaan" items={[
+            { label: 'Kategori', icon: <Icon name="tag" size={16} />, run: () => setManaging(true) },
+            { label: 'Paket', icon: <Icon name="habits" size={16} />, run: () => setPacks(true) },
+            { label: 'Kartu skor', icon: <Icon name="note" size={16} />, run: () => setScoring(true) },
+          ]} />
         </div>
       </header>
       <div className="toolbar">
@@ -239,6 +244,7 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
     r90: completionRate([habit], idx, addDays(t, -89), t),
     heat: series([{ ...habit, archived: false }], idx, addDays(t, -7 * 17 + 1), t),
     ch: challengeOf(habit, idx, t),
+    aim: aimOf(habit, idx, t),
   }), [habit, idx, t]);
   const notes = useMemo(
     () => Object.values(checkins).filter((c) => c.habitId === habit.id && !c.deleted && (c.note || c.mood)).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 20),
@@ -275,6 +281,7 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
           <span className="muted small">{d.ch.done} dari {d.ch.goal} hari terjadwal tercapai · berakhir {longDate(d.ch.end)}</span>
         </div>
       )}
+      {d.aim && <div className="challenge aim" role="group" aria-label="Sasaran" style={{ ['--habit' as string]: habit.color }}><AimBar habit={habit} p={d.aim} /></div>}
       <div className="stats-grid four">
         <div className="card stat"><strong className="stat-value num">{d.st.current}</strong><span className="muted small">{avoid ? 'Hari bersih' : `Streak (${unit})`}</span></div>
         <div className="card stat"><strong className="stat-value num">{d.st.best}</strong><span className="muted small">Terbaik ({unit})</span></div>

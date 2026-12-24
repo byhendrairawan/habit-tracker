@@ -1,4 +1,4 @@
-import { type BackupData, type Category, type CheckIn, DAY_NOTE_MAX, DEFAULT_CATEGORIES, type DayNote, type Habit, type PrefsDoc, type Rating, REVIEW_MAX, type Review, SKIP_VALUE, type ScoreItem, TASK_MAX, type Task, catKey, checkInId, isAvoid, mergeInto, pastAfter, planRestore, shouldReplace, today } from '@habit/core';
+import { type BackupData, type Category, type CheckIn, DAY_NOTE_MAX, DEFAULT_CATEGORIES, type DayNote, type Habit, type PrefsDoc, type Rating, REVIEW_MAX, type Review, SKIP_VALUE, STEPS_MAX, STEP_TEXT_MAX, type ScoreItem, TASK_MAX, type Task, type TaskRepeat, type TaskStep, catKey, checkInId, followUp, isAvoid, mergeInto, pastAfter, planRestore, shouldReplace, today, undoneFollowUps } from '@habit/core';
 import { useSyncExternalStore } from 'react';
 import { noteChange } from './data';
 import { type Packed, packCheckIns, unpackCheckIns } from './persist';
@@ -8,7 +8,7 @@ export type Theme = 'system' | 'light' | 'dark';
 export type Accent = 'evergreen' | 'terracotta' | 'ocean' | 'lavender' | 'mono';
 export type SyncStatus = 'idle' | 'syncing' | 'ok' | 'error' | 'offline';
 export type GroupBy = 'time' | 'category';
-export type TodayView = 'day' | 'week';
+export type TodayView = 'day' | 'week' | 'month';
 /** 'klasik' adalah nilai bawaan sebelum v1.6 dan kini tampil sama dengan 'modern'. */
 export type FontStyle = 'klasik' | 'modern' | 'serif' | 'mudah';
 export type TextSize = 's' | 'm' | 'l';
@@ -533,25 +533,42 @@ export const actions = {
 
   /* ---------- Tugas dan catatan hari ---------- */
 
-  addTask(text: string, date: string, time?: string): Task | null {
+  addTask(text: string, date: string, time?: string, more?: Pick<Task, 'repeat' | 'steps'>): Task | null {
     const t = text.trim().slice(0, TASK_MAX);
     if (!t) return null;
     const n = now();
-    const r: Task = { id: uid(), text: t, date, ...(time && { time }), createdAt: n, updatedAt: n, deleted: false };
-    putTask(r);
+    const steps = cleanSteps(more?.steps);
+    const r: Task = { id: uid(), text: t, date, ...(time && { time }), ...(more?.repeat && { repeat: more.repeat }), ...(steps && { steps }), createdAt: n, updatedAt: n, deleted: false };
+    putTasks([r]);
     return r;
   },
 
-  /** `time` atau `doneOn` bernilai null berarti dikosongkan. */
-  updateTask(id: string, patch: { text?: string; date?: string; time?: string | null; doneOn?: string | null; deleted?: boolean }) {
+  /**
+   * `time`, `doneOn`, `repeat`, atau `steps` bernilai null berarti dikosongkan. Menyelesaikan tugas berulang sekaligus
+   * membuat giliran berikutnya; membatalkannya menarik giliran itu lagi. Mengembalikan giliran baru, bila ada.
+   */
+  updateTask(id: string, patch: { text?: string; date?: string; time?: string | null; doneOn?: string | null; repeat?: TaskRepeat | null; steps?: TaskStep[] | null; deleted?: boolean }): Task | null {
     const cur = state.tasks[id];
-    if (!cur) return;
-    const time = patch.time === undefined ? cur.time : patch.time || undefined;
-    const doneOn = patch.doneOn === undefined ? cur.doneOn : patch.doneOn || undefined;
-    putTask({
+    if (!cur) return null;
+    const pick = <K extends 'time' | 'doneOn' | 'repeat' | 'steps'>(k: K) => (patch[k] === undefined ? cur[k] : patch[k] || undefined);
+    const time = pick('time');
+    const doneOn = pick('doneOn');
+    const repeat = pick('repeat');
+    const steps = cleanSteps(pick('steps'));
+    const r: Task = {
       id, text: patch.text?.trim().slice(0, TASK_MAX) || cur.text, date: patch.date ?? cur.date, ...(time && { time }), ...(doneOn && { doneOn }),
-      createdAt: cur.createdAt, updatedAt: now(), deleted: patch.deleted ?? cur.deleted,
-    });
+      ...(repeat && { repeat }), ...(steps && { steps }), createdAt: cur.createdAt, updatedAt: now(), deleted: patch.deleted ?? cur.deleted,
+    };
+    const all = Object.values(state.tasks);
+    if (!r.deleted && r.doneOn && !cur.doneOn) {
+      const f = followUp(all, r);
+      const next = f && { ...f, createdAt: now(), updatedAt: now() };
+      putTasks(next ? [r, next] : [r]);
+      return next;
+    }
+    const back = cur.doneOn && !r.doneOn ? undoneFollowUps(all, r) : [];
+    putTasks([r, ...back.map((x) => ({ ...x, deleted: true, updatedAt: now() }))]);
+    return null;
   },
 
   /** Catatan dan suasana hati satu hari; bagian yang tidak disebut tetap. Keduanya kosong berarti dihapus. */
@@ -681,9 +698,18 @@ function putScores(list: ScoreItem[]) {
   onChange?.();
 }
 
-function putTask(r: Task) {
-  setState((s) => ({ tasks: { ...s.tasks, [r.id]: r }, dirtyTasks: addUnique(s.dirtyTasks, r.id) }));
+function putTasks(list: Task[]) {
+  setState((s) => ({
+    tasks: { ...s.tasks, ...Object.fromEntries(list.map((r) => [r.id, r])) },
+    dirtyTasks: [...new Set([...s.dirtyTasks, ...list.map((r) => r.id)])],
+  }));
   onChange?.();
+}
+
+/** Buang langkah kosong; tanpa langkah tersisa berarti tidak punya langkah. */
+function cleanSteps(steps: TaskStep[] | null | undefined): TaskStep[] | undefined {
+  const out = (steps ?? []).map((s) => ({ text: s.text.trim().slice(0, STEP_TEXT_MAX), done: s.done })).filter((s) => s.text).slice(0, STEPS_MAX);
+  return out.length ? out : undefined;
 }
 
 const liveCats = () => Object.values(state.categories).filter((c) => !c.deleted);

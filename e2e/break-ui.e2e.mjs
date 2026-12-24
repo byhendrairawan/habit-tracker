@@ -16,6 +16,7 @@ const SIZES = [
   ['HP 390', { width: 390, height: 844 }, {}],
   ['HP 320 huruf besar', { width: 320, height: 700 }, { textSize: 'l', theme: 'dark', groupBy: 'category' }],
   ['HP 320 tampilan minggu', { width: 320, height: 700 }, { todayView: 'week', textSize: 'l', holiday: '2026-01-01/2099-01-01' }],
+  ['HP 320 tampilan bulan', { width: 320, height: 700 }, { todayView: 'month', textSize: 'l' }],
   ['komputer 1280', { width: 1280, height: 850 }, {}],
 ];
 
@@ -67,8 +68,8 @@ try {
     const { page, ctx, errors } = await open(viewport, worstCase({ settings }));
     await visit(page, label);
     await page.goto(`${BASE}#hari-ini`, { waitUntil: 'load' });
-    if (settings.todayView === 'week') {
-      await page.waitForSelector('.week-view .wk');
+    if (settings.todayView) {
+      await page.waitForSelector(settings.todayView === 'week' ? '.week-view .wk' : '.mv-day');
       assert.deepEqual(errors, [], `${label}: galat halaman`);
       await ctx.close();
       log(`data terburuk diperiksa di ${label}`);
@@ -81,9 +82,10 @@ try {
     });
     if (!marks.skipVisible) problems.push(`${label}: penanda "dilewati" tidak terlihat`);
     // Rutinitas dan detail kebiasaan dengan nama, satuan, dan pemicu terpanjang.
-    const dialog = async (sel, name) => {
+    const dialog = async (sel, name, item) => {
       const btn = await page.waitForSelector(sel, { timeout: 5000 });
       await btn.evaluate((el) => el.click());
+      if (item) await (await page.waitForSelector(`[role="menuitem"]::-p-text(${item})`)).click();
       await page.waitForSelector('[role="dialog"]');
       await new Promise((r) => setTimeout(r, 200));
       if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${label}-${name}.png`.replaceAll(' ', '_') });
@@ -93,6 +95,10 @@ try {
     };
     if (settings.groupBy !== 'category') await dialog('button[aria-label^="Mulai rutinitas"]', 'rutinitas');
     await dialog('button[aria-label="Tambah tugas"]', 'tugas');
+    await page.$eval('.steps-btn', (el) => el.click());
+    await page.waitForSelector('.task-steps');
+    for (const f of await outside(page)) problems.push(`${label} · langkah tugas: ${f}`);
+    await dialog('button[aria-label^="Pilihan untuk tugas Mempertanggung"]', 'ubah-tugas', 'Ubah');
     await page.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })));
     await page.waitForSelector('.search-hits');
     await page.keyboard.type('a');
@@ -101,9 +107,9 @@ try {
     for (const f of await outside(page)) problems.push(`${label} · cari: ${f}`);
     await page.keyboard.press('Escape');
     await page.goto(`${BASE}#kebiasaan`, { waitUntil: 'load' });
-    await dialog('.head-actions .btn.ghost::-p-text(Paket)', 'paket');
+    await dialog('button[aria-label="Pilihan layar Kebiasaan"]', 'paket', 'Paket');
     await dialog('button[aria-label^="Detail Membaca minimal"]', 'detail');
-    await dialog('.head-actions .btn.ghost::-p-text(Kartu skor)', 'kartu-skor');
+    await dialog('button[aria-label="Pilihan layar Kebiasaan"]', 'kartu-skor', 'Kartu skor');
     await page.goto(`${BASE}#progres/jurnal`, { waitUntil: 'load' });
     await dialog('.review-new button', 'tinjauan');
     if (marks.rawIcon) problems.push(`${label}: kunci ikon tak dikenal tampil sebagai teks`);

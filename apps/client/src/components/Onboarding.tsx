@@ -2,7 +2,7 @@ import { type Category, liveCategories, today } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { type HabitInput, actions, getState, useStore } from '../lib/store';
 import { CatTile } from './Categories';
-import { PlantArt } from './Garden';
+import { EmptyGarden } from './EmptyGarden';
 import { HabitTile } from './Glyph';
 import { Icon } from './Icon';
 
@@ -119,14 +119,5 @@ export function Onboarding({ onSignIn }: { onSignIn: () => void }) {
         <button className="onboard-skip link" onClick={() => finish(false)}>Lewati</button>
       </div>
     </div>
-  );
-}
-
-/** Ilustrasi keadaan kosong: empat tahap tanaman dari kebun, dari biji sampai semak. */
-export function EmptyGarden() {
-  return (
-    <span className="empty-art garden" aria-hidden="true">
-      {[0, 1, 2, 3].map((level) => <PlantArt key={level} level={level} color="var(--primary)" size={56} />)}
-    </span>
   );
 }

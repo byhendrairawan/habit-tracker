@@ -1,18 +1,17 @@
 import { activeDayStreak, addDays, badges, weekStart, bestActiveDayStreak, completionRate, habitStreak, identities, isAvoid, lastWeekStart, recapYear, series, totalCheckIns } from '@habit/core';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityCalendar, TrendLine, WeekBars } from '../components/Charts';
+import { AimCard } from '../components/AimCard';
 import { DayDetail } from '../components/DayDetail';
 import { CountUp, Flame } from '../components/Flame';
 import { Garden } from '../components/Garden';
 import { Medal, TIER_LABEL, tierOf } from '../components/Medal';
-import { RecapStory } from '../components/Recap';
 import { strengthNow } from '../components/Strength';
 import { SubTabs, useSubTab } from '../components/SubTabs';
-import { YearStory } from '../components/YearRecap';
+import { lazyPart } from '../lib/parts';
 import { toast } from '../lib/toast';
 import { HabitTile } from '../components/Glyph';
 import { fmtNum, pct } from '../lib/format';
-import { ShareDialog } from '../components/ShareDialog';
 import { Icon } from '../components/Icon';
 import { useData, useToday } from '../lib/hooks';
 import { CatFilter, CatTile, useUsedCategories } from '../components/Categories';
@@ -24,6 +23,10 @@ import { ReviewCard } from '../components/Review';
 import { catKey } from '@habit/core';
 
 export { InsightList };
+
+const RecapStory = lazyPart(() => import('../components/Recap').then((m) => m.RecapStory));
+const ShareDialog = lazyPart(() => import('../components/ShareDialog').then((m) => m.ShareDialog));
+const YearStory = lazyPart(() => import('../components/YearRecap').then((m) => m.YearStory));
 
 const TABS = [
   { id: 'ringkasan', label: 'Ringkasan' },
@@ -158,6 +161,7 @@ export function Progress() {
               <button className="btn small" onClick={() => setYear(true)}>Lihat</button>
             </div>
           )}
+          <AimCard habits={active} />
           <div className="charts-grid">
             <div className="card">
               <h2 className="card-title">7 hari terakhir</h2>

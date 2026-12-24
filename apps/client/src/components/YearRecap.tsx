@@ -2,33 +2,15 @@ import { type YearRecap, isAvoid, plantOf, yearRecap } from '@habit/core';
 import { useCallback, useMemo } from 'react';
 import { MONTHS, fmtNum, fullDate, pct } from '../lib/format';
 import { useData, useToday } from '../lib/hooks';
+import { markYearSeen } from '../lib/offers';
 import { CountUp, Flame } from './Flame';
 import { PlantArt } from './Garden';
 import { HabitTile } from './Glyph';
 import { Icon } from './Icon';
 import { Story } from './Story';
 
-const SEEN_KEY = 'habit-tracker:year-seen';
 const UNIT = { days: 'hari', weeks: 'minggu', months: 'bulan' } as const;
 const UNIT_DAYS = { days: 1, weeks: 7, months: 30 } as const;
-
-export const yearSeen = (year: number) => {
-  try {
-    return Number(localStorage.getItem(SEEN_KEY)) >= year;
-  } catch {
-    return false;
-  }
-};
-export const markYearSeen = (year: number) => {
-  try {
-    localStorage.setItem(SEEN_KEY, String(year));
-  } catch {
-    /* abaikan */
-  }
-};
-
-/** Rekap tahun ditawarkan 15 Desember sampai 10 Januari. */
-export const yearSeason = (todayKey: string) => todayKey.slice(5) >= '12-15' || todayKey.slice(5) <= '01-10';
 
 export function YearStory({ year, onClose, onShare }: { year: number; onClose: () => void; onShare?: () => void }) {
   const { habits, idx } = useData();

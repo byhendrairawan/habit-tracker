@@ -48,6 +48,7 @@ async function device(viewport, state, now) {
 }
 const xp = (sel, text) => `::-p-xpath(//${sel}[contains(normalize-space(.), "${text}")])`;
 const clickText = async (page, sel, text) => (await page.waitForSelector(xp(sel, text), { timeout: 10_000 })).click();
+const habitsMenu = async (page, item) => { await (await page.waitForSelector('button[aria-label="Pilihan layar Kebiasaan"]')).click(); await clickText(page, 'button[@role="menuitem"]', item); };
 const waitText = (page, text) => page.waitForFunction((t) => document.body.innerText.includes(t), { timeout: 15_000 }, text);
 const open = (page, hash) => page.goto(`${BASE}#${hash}`, { waitUntil: 'networkidle0' });
 const shot = (page, name, fullPage = false) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage });
@@ -106,7 +107,7 @@ try {
   // 8: kartu skor
   await open(p, 'kebiasaan');
   await p.waitForFunction(() => !document.querySelector('.toast'), { timeout: 15_000 });
-  await clickText(p, 'button', 'Kartu skor');
+  await habitsMenu(p, 'Kartu skor');
   await clickText(p, 'button', '+ Bangun tidur');
   await clickText(p, 'button', '+ Membuka HP di kasur');
   await fill(p, 'input[aria-label="Kegiatan sehari-hari"]', 'Jalan kaki ke kantor');
@@ -141,7 +142,7 @@ try {
   await waitText(d, 'Pindahkan lari ke sore, cukup 20 menit.');
   await shot(d, 'komputer-jurnal');
   await open(d, 'kebiasaan');
-  await clickText(d, 'button', 'Kartu skor');
+  await habitsMenu(d, 'Kartu skor');
   await waitText(d, '1 baik, 1 netral, 1 buruk');
   await shot(d, 'komputer-kartu-skor');
   await (await d.waitForSelector(xp('div[@aria-label="Nilai Bangun tidur"]/button', 'Baik'))).click();
@@ -153,7 +154,8 @@ try {
   await syncNow(d);
   await syncNow(p);
   await open(p, 'kebiasaan');
-  await clickText(p, 'button', 'Kartu skor');
+  await p.waitForFunction(() => !document.querySelector('.toast'), { timeout: 15_000 });
+  await habitsMenu(p, 'Kartu skor');
   await waitText(p, '2 baik, 0 netral, 1 buruk');
   await open(d, 'hari-ini');
   await waitText(d, 'Lari: ringankan dulu');

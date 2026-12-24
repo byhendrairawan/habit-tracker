@@ -57,8 +57,9 @@ export function Journal({ habits, dayNotes = true }: { habits: Habit[]; dayNotes
               return (
                 <li key={c.id}>
                   {c.habit ? <HabitTile icon={c.habit.icon} color={c.habit.color} size="sm" /> : <HabitTile icon="note" color="#56657a" size="sm" />}
-                  <div className="grow"><strong className="small">{c.habit?.name ?? 'Catatan hari'}</strong> <span className="muted small">{longDate(c.date)}</span>{c.note && <p>{c.note}</p>}{!c.habit && <button className="link small-link" onClick={() => setEditing(c.date)} aria-label={`Ubah catatan ${longDate(c.date)}`}>Ubah</button>}</div>
+                  <div className="grow"><strong className="small">{c.habit?.name ?? 'Catatan hari'}</strong> <span className="muted small">{longDate(c.date)}</span>{c.note && <p>{c.note}</p>}</div>
                   {c.mood ? <span className="mood-face" role="img" aria-label={MOODS[c.mood - 1]!.label} title={MOODS[c.mood - 1]!.label}>{MOODS[c.mood - 1]!.face}</span> : null}
+                  {!c.habit && <button className="icon-btn note-edit" onClick={() => setEditing(c.date)} aria-label={`Ubah catatan ${longDate(c.date)}`} title="Ubah"><Icon name="edit" size={16} /></button>}
                 </li>
               );
             })}

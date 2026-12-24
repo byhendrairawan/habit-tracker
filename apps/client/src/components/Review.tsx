@@ -2,23 +2,17 @@ import { REVIEW_MAX, type Review, monthFacts, prevMonth } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { MONTHS, pct } from '../lib/format';
 import { useData, useToday } from '../lib/hooks';
+import { live, monthLabel } from '../lib/offers';
 import { actions, useStore } from '../lib/store';
 import { toast } from '../lib/toast';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
-
-const SEEN_KEY = 'habit-tracker:review-seen';
-
-/** "Desember 2026" dari '2026-12'. */
-export const monthLabel = (month: string) => `${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
 
 const QUESTIONS: { key: 'good' | 'hard' | 'change'; ask: string; hint: string }[] = [
   { key: 'good', ask: 'Apa yang berjalan baik?', hint: 'mis. membaca sebelum tidur hampir tidak pernah lewat' },
   { key: 'hard', ask: 'Apa yang belum berjalan?', hint: 'mis. olahraga sering batal karena pulang malam' },
   { key: 'change', ask: 'Apa yang akan diubah bulan depan?', hint: 'mis. pindahkan olahraga ke pagi, cukup 10 menit' },
 ];
-
-const live = (r: Review | undefined) => (r && !r.deleted ? r : undefined);
 
 /** Tiga pertanyaan singkat untuk satu bulan, dengan angka bulan itu sebagai bahan. */
 export function ReviewDialog({ month, onClose }: { month: string; onClose: () => void }) {
@@ -56,17 +50,6 @@ export function ReviewDialog({ month, onClose }: { month: string; onClose: () =>
       </form>
     </Modal>
   );
-}
-
-/** Tawaran di layar Hari Ini, sekali per bulan. */
-export function useReviewOffer(month: string | null) {
-  const [seen, setSeen] = useState(() => { try { return localStorage.getItem(SEEN_KEY); } catch { return null; } });
-  const done = useStore((s) => !!month && !!live(s.reviews[month]));
-  const hide = () => {
-    try { localStorage.setItem(SEEN_KEY, month ?? ''); } catch { /* abaikan */ }
-    setSeen(month);
-  };
-  return { offer: !!month && !done && seen !== month, hide };
 }
 
 /** Kartu di Progres, tab Jurnal: tulis untuk bulan ini atau bulan lalu, dan baca yang lama. */

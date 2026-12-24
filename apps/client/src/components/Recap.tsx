@@ -2,37 +2,12 @@ import { type DateKey, type WeeklyRecap, fromKey, plantOf, weekday, weeklyRecap 
 import { useCallback, useMemo } from 'react';
 import { DAY_LONG, DAY_SHORT, MONTHS } from '../lib/format';
 import { useData } from '../lib/hooks';
+import { markRecapSeen, recapRange } from '../lib/offers';
 import { CountUp, Flame } from './Flame';
 import { PlantArt } from './Garden';
 import { HabitTile } from './Glyph';
 import { Icon } from './Icon';
 import { Story } from './Story';
-
-const SEEN_KEY = 'habit-tracker:recap-seen';
-
-export function recapRange(r: Pick<WeeklyRecap, 'from' | 'to'>) {
-  const a = fromKey(r.from);
-  const b = fromKey(r.to);
-  return a.getMonth() === b.getMonth()
-    ? `${a.getDate()}–${b.getDate()} ${MONTHS[b.getMonth()]}`
-    : `${a.getDate()} ${MONTHS[a.getMonth()]!.slice(0, 3)} – ${b.getDate()} ${MONTHS[b.getMonth()]!.slice(0, 3)}`;
-}
-
-/** Rekap minggu `from` sudah dilihat (atau ditutup) di perangkat ini. */
-export const recapSeen = (from: DateKey) => {
-  try {
-    return localStorage.getItem(SEEN_KEY) === from;
-  } catch {
-    return false;
-  }
-};
-export const markRecapSeen = (from: DateKey) => {
-  try {
-    localStorage.setItem(SEEN_KEY, from);
-  } catch {
-    /* abaikan */
-  }
-};
 
 function closing(rate: number | null) {
   if (rate === null) return 'Minggu itu belum ada catatan.';
