@@ -99,7 +99,7 @@ const MIGRATIONS: string[] = [
    );`,
   // v1.10.0: hari yang diselesaikan lewat versi kecil.
   'ALTER TABLE checkins ADD COLUMN mini INTEGER;',
-  // v1.15.0: hitungan terakhir per perangkat, supaya kiriman ulang tidak dihitung dua kali.
+  // v1.14.1: hitungan terakhir per perangkat, supaya kiriman ulang tidak dihitung dua kali.
   'ALTER TABLE checkins ADD COLUMN op TEXT;',
 ];
 
