@@ -26,6 +26,7 @@ jobs:
           CHROME_PATH=$(which google-chrome) node e2e/v17.e2e.mjs
           CHROME_PATH=$(which google-chrome) node e2e/v19.e2e.mjs
           CHROME_PATH=$(which google-chrome) node e2e/v110.e2e.mjs
+          CHROME_PATH=$(which google-chrome) node e2e/v111.e2e.mjs
           CHROME_PATH=$(which google-chrome) node e2e/break-ui.e2e.mjs
 
   # Tes server yang sama di Postgres (dipakai saat hosting di Vercel + Supabase).

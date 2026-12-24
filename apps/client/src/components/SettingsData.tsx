@@ -1,4 +1,4 @@
-import { type BackupData, SKIP_VALUE, backupSummary, today } from '@habit/core';
+import { type BackupData, SKIP_VALUE, backupSummary, targetOn, today } from '@habit/core';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, type SnapshotInfo, api } from '../lib/api';
 import {
@@ -72,7 +72,7 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
     if (!auth) return;
     try {
       const d = await api.snapshot(auth.server, auth.token, s.day);
-      setPending({ title: fmtDay(s.day), data: { habits: d.habits, checkins: d.checkins, categories: d.categories, prefs: d.prefs }, source: 'titik pemulihan server' });
+      setPending({ title: fmtDay(s.day), data: { habits: d.habits, checkins: d.checkins, categories: d.categories, prefs: d.prefs, reviews: d.reviews, scores: d.scores }, source: 'titik pemulihan server' });
     } catch (e) {
       toast({ title: 'Gagal memuat titik pemulihan', body: e instanceof ApiError ? e.message : 'Periksa koneksi', icon: 'alert', tone: 'red' });
     }
@@ -104,8 +104,8 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
     for (const c of list) {
       const h = byId.get(c.habitId)!;
       const avoid = h.kind === 'avoid';
-      const status = c.value === SKIP_VALUE ? 'dilewati' : avoid ? (c.value > 0 ? 'terjadi' : 'bersih') : c.value >= h.target ? 'selesai' : c.mini && h.frequency.kind !== 'weeklyTotal' ? 'versi kecil' : c.value > 0 ? 'sebagian' : '';
-      rows.push([c.date, h.name, h.category ?? '', avoid ? 'dihindari' : 'dibangun', c.value === SKIP_VALUE ? '' : c.value, avoid ? '' : h.target, h.unit, status, c.mood ?? '', c.note ?? '']);
+      const status = c.value === SKIP_VALUE ? 'dilewati' : avoid ? (c.value > 0 ? 'terjadi' : 'bersih') : c.value >= targetOn(h, c.date) ? 'selesai' : c.mini && h.frequency.kind !== 'weeklyTotal' ? 'versi kecil' : c.value > 0 ? 'sebagian' : '';
+      rows.push([c.date, h.name, h.category ?? '', avoid ? 'dihindari' : 'dibangun', c.value === SKIP_VALUE ? '' : c.value, avoid ? '' : targetOn(h, c.date), h.unit, status, c.mood ?? '', c.note ?? '']);
     }
     try {
       await saveFile(`habit-tracker-${today()}.csv`, new Blob([toCsv(rows)], { type: 'text/csv' }), { title: 'Data Habit Tracker (CSV)' });
@@ -227,7 +227,7 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
         <Modal title={`Impor dari ${importPlan.source}`} onClose={() => setImportPlan(null)}>
           <p><strong>{importPlan.name}</strong></p>
           <ul className="import-sum">
-            <li><strong>{importPlan.plan.habits.length}</strong> kebiasaan baru</li>
+            <li><strong>{importPlan.plan.created}</strong> kebiasaan baru</li>
             {importPlan.plan.matched > 0 && <li><strong>{importPlan.plan.matched}</strong> digabung dengan kebiasaan bernama sama</li>}
             <li><strong>{importPlan.plan.checkins.length}</strong> check-in</li>
             {importPlan.plan.skipped > 0 && <li className="muted">{importPlan.plan.skipped} baris dilewati (tanggal di masa depan atau tidak dikenali)</li>}

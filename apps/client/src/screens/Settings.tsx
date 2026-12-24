@@ -11,7 +11,7 @@ import { SubTabs, useSubTab } from '../components/SubTabs';
 import { ApiError, api } from '../lib/api';
 import { desktopBridge, isNative, notificationPermission, notifyNow, platformName, requestNotificationPermission } from '../lib/platform';
 import { type Accent, type FontStyle, type Settings as SettingsT, type TextSize, type Theme, actions, getState, useStore } from '../lib/store';
-import { signOut, syncNow } from '../lib/sync';
+import { pendingCount, signOut, syncNow } from '../lib/sync';
 import { toast } from '../lib/toast';
 import { DEMO } from '../lib/demo';
 import { APP_VERSION, applyUpdate, checkForUpdate, setAutoUpdate, useUpdate } from '../lib/update';
@@ -53,7 +53,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   const settings = useStore((s) => s.settings);
   const auth = useStore((s) => s.auth);
   const sync = useStore((s) => s.sync);
-  const pending = useStore((s) => s.dirtyHabits.length + s.dirtyCheckins.length);
+  const pending = useStore(pendingCount);
   const update = useUpdate();
   const [tab, setTab] = useSubTab('pengaturan', TAB_IDS);
   const hasUpdate = update.status === 'available' || update.status === 'ready';

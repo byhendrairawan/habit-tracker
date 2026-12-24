@@ -19,8 +19,8 @@ const CATS = [
 ];
 
 const HABITS = [
-  { name: LONG, icon: 'read', color: '#6d55c7', target: 100000, unit: 'halaman buku bergambar.', reminder: '05:30', reminders: ['05:30', '12:00', '15:15', '18:45', '21:30'], category: CATS[0].name, goalDays: 366, value: 99999, note: NOTE, mood: 5, cue: `${WORD} dan`, mini: `${WORD} saja`, identity: `orang ${WORD}` },
-  { name: WORD, icon: 'save', color: '#b7802f', target: 7, unit: 'laporankeuanganbulanan12', category: CATS[2].name, timeOfDay: 'morning', reminder: '23:59', value: 3 },
+  { name: LONG, icon: 'read', color: '#6d55c7', target: 100000, unit: 'halaman buku bergambar.', reminder: '05:30', reminders: ['05:30', '12:00', '15:15', '18:45', '21:30'], category: CATS[0].name, goalDays: 366, value: 99999, note: NOTE, mood: 5, cue: `${WORD} dan`, mini: `${WORD} saja`, identity: `orang ${WORD}`, place: `${WORD} dan`, pair: `${WORD} dan`, past: [{ until: '2025-01-01', target: 0.25 }] },
+  { name: WORD, icon: 'save', color: '#b7802f', target: 7, unit: 'laporankeuanganbulanan12', category: CATS[2].name, timeOfDay: 'morning', reminder: '23:59', value: 3, full: true },
   { name: 'X', icon: 'check', color: '#56657a', category: CATS[1].name, cue: 'menyikat gigi dan menyiapkan sarapan untuk seluruh keluarga', mini: 'menyikat gigi dan menyiapkan sarapan untuk seluruh keluarga', identity: 'orang yang selalu menyiapkan sarapan untuk seluruh keluarga', missed: true },
   { name: 'Lari 🏃🏽‍♀️👨‍👩‍👧‍👦 pagi', icon: '👨‍👩‍👧‍👦', color: '#cf6a2c', timeOfDay: 'afternoon' },
   { name: 'Ikon dari versi lain', icon: 'telescope', color: '#14857a', timeOfDay: 'afternoon' },
@@ -40,12 +40,19 @@ export function worstCase({ today = new Date(), rows = 0, settings = {} } = {}) 
     checkins[`${habitId}:${date}`] = { id: `${habitId}:${date}`, habitId, date, value, updatedAt: 1, deleted: false, ...extra };
   };
   const defs = [...HABITS, ...Array.from({ length: rows }, (_, i) => ({ name: `Kebiasaan nomor ${i + 1}`, icon: 'grow', color: '#1e6b47', timeOfDay: 'anytime' }))];
-  defs.forEach(({ value, note, mood, missed, ...h }, i) => {
+  defs.forEach(({ value, note, mood, missed, full, ...h }, i) => {
     const id = `w-${i}`;
     habits[id] = { ...BASE, ...h, id, sortOrder: i, startDate: start, createdAt: i, updatedAt: 1 };
-    if (i < HABITS.length && h.kind !== 'avoid') for (let d = 1; d <= 400; d++) if (d % 9 && !(missed && d === 1)) put(id, key(addDays(today, -d)), habits[id].target);
+    if (i < HABITS.length && h.kind !== 'avoid') for (let d = 1; d <= 400; d++) if ((full || d % 9) && !(missed && d === 1)) put(id, key(addDays(today, -d)), habits[id].target);
     if (value !== undefined) put(id, T, value, { ...(note && { note }), ...(mood && { mood }) });
   });
   const categories = Object.fromEntries(CATS.map((c, i) => [c.id, { ...c, sortOrder: 20 + i, updatedAt: 1, deleted: false }]));
-  return { habits, checkins, categories, settings: { onboarded: true, updateCheck: false, backup: 'off', name: LONG, ...settings } };
+  const LONG_TEXT = `${NOTE} ${WORD} `.repeat(2).slice(0, 500);
+  const reviews = Object.fromEntries([1, 2, 3, 4].map((n) => {
+    const id = key(new Date(today.getFullYear(), today.getMonth() - n, 5, 12)).slice(0, 7);
+    return [id, { id, good: LONG_TEXT, hard: n === 1 ? '' : WORD, change: LONG_TEXT, updatedAt: 1, deleted: false }];
+  }));
+  const texts = [WORD.padEnd(60, 'x'), 'Menonton video pendek sampai larut malam di tempat tidur saja', 'X', ...Array.from({ length: 27 }, (_, i) => `Kegiatan nomor ${i + 1}`)];
+  const scores = Object.fromEntries(texts.map((text, i) => [`s-${i}`, { id: `s-${i}`, text: text.slice(0, 60), rating: ['bad', 'neutral', 'good'][i % 3], sortOrder: i, updatedAt: 1, deleted: false }]));
+  return { habits, checkins, categories, reviews, scores, settings: { onboarded: true, updateCheck: false, backup: 'off', name: LONG, ...settings } };
 }

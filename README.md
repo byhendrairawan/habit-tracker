@@ -103,6 +103,16 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Rencana, saran target, tinjauan, dan kartu skor (v1.11)
+
+- **Rencana jelas** (`Habit.place`, maks. 60 karakter): bersama pemicu dan jam pengingat menjadi satu kalimat, "Setelah sarapan, saya akan membaca pukul 07:00 di teras".
+- **Pasangan** (`Habit.pair`, maks. 60 karakter): "Sambil mendengar podcast", tampil di baris, rutinitas, dan pengingat.
+- **Saran target** (`packages/core/src/level.ts`): dari empat minggu terakhir, naik sekitar 10% bila hampir selalu tercapai, turun sekitar 20% bila paling banyak separuhnya. Setelah dijawab (`Habit.tunedAt`) diam empat minggu.
+- **Riwayat target** (`Habit.past`): hari lama tetap dinilai dengan target saat itu, jadi mengganti target tidak menghapus streak. Di kode, pakai `targetOn(h, tanggal)` atau `habitOn(h, tanggal)`, bukan `h.target`, untuk tanggal selain hari ini.
+- **Tinjauan bulanan** (`Review`, satu per bulan): ditawarkan tiga hari terakhir bulan dan tujuh hari pertama bulan berikutnya, disimpan di Progres, tab Jurnal.
+- **Kartu skor** (`ScoreItem`): kegiatan sehari-hari dinilai baik, netral, atau buruk, terpisah dari kebiasaan yang dilacak.
+- Tinjauan dan kartu skor disimpan di tabel `items` (tanpa migrasi). Klien menahannya di antrean bila server belum mengenalnya.
+
 ### Ide dari Atomic Habits (v1.10)
 
 - **Kembali hari ini:** kebiasaan yang baru bolong satu kali naik ke kelompok sendiri di Hari Ini, supaya tidak bolong dua kali berturut-turut.

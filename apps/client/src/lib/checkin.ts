@@ -1,4 +1,4 @@
-import { type Habit, dayItems, identityOf, isAvoid, isScheduled, periodProgressUntil, SKIP_VALUE, addDays, today } from '@habit/core';
+import { type Habit, dayItems, identityOf, isAvoid, isScheduled, periodProgressUntil, SKIP_VALUE, addDays, targetOn, today } from '@habit/core';
 import { indexOf } from './data';
 import { fmtNum, identityLabel, shortDate } from './format';
 import { celebrate, haptic } from './platform';
@@ -42,7 +42,7 @@ export const progressOn = (h: Habit, date: string) =>
 /** Nilai untuk `date` setelah ditambah `add` (tanpa `add`: tepat memenuhi target). */
 export function valueAfter(h: Habit, date: string, add?: number) {
   const value = Math.max(0, actions.valueOf(h.id, date)); // dibaca ulang: bisa berubah sejak dialog dibuka
-  return value + (add ?? Math.max(0, h.target - progressOn(h, date)));
+  return value + (add ?? Math.max(0, targetOn(h, date) - progressOn(h, date)));
 }
 
 /** Bisa diisi dari kalender atau tampilan minggu: sudah mulai dan bukan tanggal mendatang. */
@@ -55,12 +55,13 @@ export function quickSet(habit: Habit, date: string) {
   if (!canFill(habit, date)) return;
   const v = actions.valueOf(habit.id, date);
   const mini = actions.isMini(habit.id, date);
+  const target = targetOn(habit, date);
   const when = date === today() ? 'hari ini' : shortDate(date);
   if (isAvoid(habit)) commit(habit, date, v > 0 ? 0 : 1, v > 0 ? `${habit.name}: bersih, ${when}` : `${habit.name}: kejadian dicatat, ${when}`, v > 0 ? 'undo' : 'alert');
-  else if (v >= habit.target || v === SKIP_VALUE || mini) commit(habit, date, 0, `${habit.name} dikosongkan, ${when}`, 'undo');
-  else commit(habit, date, habit.target, `${habit.name} selesai, ${when}`);
+  else if (v >= target || v === SKIP_VALUE || mini) commit(habit, date, 0, `${habit.name} dikosongkan, ${when}`, 'undo');
+  else commit(habit, date, target, `${habit.name} selesai, ${when}`);
   haptic();
-  if (!isAvoid(habit) && v < habit.target && v !== SKIP_VALUE && !mini) celebrate(habit.id, date);
+  if (!isAvoid(habit) && v < target && v !== SKIP_VALUE && !mini) celebrate(habit.id, date);
 }
 
 /* ---------- Libur ---------- */
@@ -118,6 +119,16 @@ export function pauseHabit(h: Habit, to: string) {
   if (isPaused(h)) resumeHabit(h);
   setSkips(h, today(), to, 0, SKIP_VALUE);
   actions.updateHabit(h.id, { pausedUntil: to });
+}
+
+/** Setelah jadwal diubah di tengah jeda atau libur: hari yang baru terjadwal ikut dilewati. */
+export function keepSkips(id: string) {
+  const h = getState().habits[id];
+  if (!h || h.archived || isAvoid(h)) return;
+  const t = today();
+  if (isPaused(h, t)) setSkips(h, t, h.pausedUntil!, 0, SKIP_VALUE);
+  const off = parseHoliday(getState().settings.holiday);
+  if (off && off.to >= t) setSkips(h, off.from > t ? off.from : t, off.to, 0, SKIP_VALUE);
 }
 
 /** Lanjutkan lebih cepat: hari ini dan sesudahnya terjadwal lagi, yang sudah lewat tetap dilewati. */

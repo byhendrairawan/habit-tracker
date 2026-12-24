@@ -3,7 +3,8 @@ import { type FormEvent, useState } from 'react';
 import { CategoryManager, CategoryPicker } from './Categories';
 import { healthAvailable, requestHealth } from '../lib/health';
 import { toast } from '../lib/toast';
-import { COLOR_NAME, cleanCue, cleanIdentity, DAY_SHORT, TIME_LABEL, WEEK_ORDER, fmtNum } from '../lib/format';
+import { COLOR_NAME, cleanCue, cleanIdentity, cleanPair, cleanPlace, DAY_SHORT, TIME_LABEL, WEEK_ORDER, fmtNum, planSentence } from '../lib/format';
+import { keepSkips } from '../lib/checkin';
 import { type HabitInput, actions } from '../lib/store';
 import { Glyph, HABIT_GLYPHS, HABIT_GLYPH_KEYS, HabitTile, habitGlyphKey } from './Glyph';
 import { Icon } from './Icon';
@@ -76,16 +77,19 @@ export function suggestIcon(name: string): string | null {
 /** Jumlah ikon yang tampil sebelum "Semua ikon" dibuka. */
 const ICON_PEEK = 12;
 
-export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
-  const [name, setName] = useState(habit?.name ?? '');
-  const [icon, setIcon] = useState(habit ? habitGlyphKey(habit.icon) ?? habit.icon : 'check');
+/** Isian awal untuk kebiasaan baru, mis. dari kartu skor. */
+export type HabitPreset = Partial<Pick<Habit, 'name' | 'kind' | 'cue'>>;
+
+export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: HabitPreset; onClose: () => void }) {
+  const [name, setName] = useState(habit?.name ?? preset?.name ?? '');
+  const [icon, setIcon] = useState(habit ? habitGlyphKey(habit.icon) ?? habit.icon : suggestIcon(preset?.name ?? '') ?? 'check');
   const [color, setColor] = useState(habit?.color ?? COLORS[0]!);
   const [kind, setKind] = useState<FreqKind>(habit?.frequency.kind ?? 'daily');
   const [days, setDays] = useState<number[]>(habit?.frequency.kind === 'weekdays' ? habit.frequency.days : [1, 2, 3, 4, 5]);
   const [times, setTimes] = useState(habit?.frequency.kind === 'perWeek' ? habit.frequency.times : 3);
   const [monthTimes, setMonthTimes] = useState(habit?.frequency.kind === 'perMonth' ? habit.frequency.times : 4);
   const [every, setEvery] = useState(habit?.frequency.kind === 'everyN' ? habit.frequency.every : 2);
-  const [habitKind, setHabitKind] = useState<HabitKind>(habit?.kind ?? 'build');
+  const [habitKind, setHabitKind] = useState<HabitKind>(habit?.kind ?? preset?.kind ?? 'build');
   const [category, setCategory] = useState(habit?.category ?? '');
   const [goalOn, setGoalOn] = useState(!!habit?.goalDays);
   const [goalDays, setGoalDays] = useState(habit?.goalDays ?? 30);
@@ -95,14 +99,16 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
   const [reminders, setReminders] = useState<string[]>(habit ? remindersOf(habit) : []);
   const [startDate, setStartDate] = useState(habit?.startDate ?? today());
   const [health, setHealth] = useState<HealthSource | ''>(habit?.health ?? '');
-  const [cue, setCue] = useState(habit?.cue ?? '');
+  const [cue, setCue] = useState(habit?.cue ?? preset?.cue ?? '');
+  const [place, setPlace] = useState(habit?.place ?? '');
+  const [pair, setPair] = useState(habit?.pair ?? '');
   const [mini, setMini] = useState(habit?.mini ?? '');
   const [identity, setIdentity] = useState(habit?.identity ?? '');
   const [managing, setManaging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [iconTouched, setIconTouched] = useState(!!habit);
   const [allIcons, setAllIcons] = useState(false);
-  const [more, setMore] = useState(!!habit);
+  const [more, setMore] = useState(!!habit || !!preset?.cue);
 
   const avoid = habitKind === 'avoid';
   const frequency: Frequency = avoid ? { kind: 'daily' }
@@ -113,6 +119,7 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
     : kind === 'everyN' ? { kind, every }
     : { kind: 'weeklyTotal' };
   const canMini = !avoid && kind !== 'weeklyTotal';
+  const plan = avoid ? '' : planSentence({ name, cue: cleanCue(cue), place: cleanPlace(place), pair: cleanPair(pair) }, [...new Set(reminders.filter(Boolean))].sort());
   const group = GROUP_OF[kind];
   const setGroup = (g: FreqGroup) => setKind(g === 'daily' ? 'daily' : g === 'weekdays' ? 'weekdays' : g === 'week' ? 'perWeek' : 'everyN');
   const canGoal = supportsChallenge({ frequency });
@@ -152,6 +159,7 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
       reminder: cleanReminders[0] ?? null, reminders: cleanReminders, startDate,
       kind: habitKind, category: category.trim() || undefined, goalDays: goalOn && canGoal ? Math.round(goalDays) : undefined,
       health: health && !avoid ? health : undefined, cue: avoid ? undefined : cleanCue(cue) || undefined,
+      place: avoid ? undefined : cleanPlace(place) || undefined, pair: avoid ? undefined : cleanPair(pair) || undefined,
       mini: canMini ? mini.trim() || undefined : undefined, identity: cleanIdentity(identity) || undefined,
     };
     const probe = { ...input, id: 'x', archived: false, sortOrder: 0, createdAt: 0, updatedAt: 0, deleted: false };
@@ -160,16 +168,19 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
       const msg: Record<string, string> = {
         name: 'Nama wajib diisi (maks. 80 karakter).', target: 'Target harus lebih dari 0 dan paling banyak 100.000.', 'frequency.days': 'Pilih minimal satu hari.',
         startDate: 'Tanggal mulai tidak valid.', reminder: 'Jam pengingat tidak valid.', reminders: 'Jam pengingat tidak valid.',
-        'frequency.every': 'Jarak hari harus 2–60.', 'frequency.times': 'Jumlah kali tidak valid.', goalDays: 'Lama tantangan 1–366 hari.', category: 'Kategori maks. 24 karakter.', cue: 'Pemicu maks. 60 karakter.', mini: 'Versi kecil maks. 60 karakter.', identity: 'Identitas maks. 60 karakter.', health: 'Sumber Health Connect tidak valid.',
+        'frequency.every': 'Jarak hari harus 2–60.', 'frequency.times': 'Jumlah kali tidak valid.', goalDays: 'Lama tantangan 1–366 hari.', category: 'Kategori maks. 24 karakter.', cue: 'Pemicu maks. 60 karakter.', place: 'Tempat maks. 60 karakter.', pair: 'Teman kebiasaan maks. 60 karakter.', mini: 'Versi kecil maks. 60 karakter.', identity: 'Identitas maks. 60 karakter.', health: 'Sumber Health Connect tidak valid.',
       };
       setError(msg[err] ?? `Data tidak valid (${err}).`);
-      if (['target', 'startDate', 'reminder', 'reminders', 'goalDays', 'category', 'cue', 'mini', 'identity'].includes(err)) setMore(true);
+      if (['target', 'startDate', 'reminder', 'reminders', 'goalDays', 'category', 'cue', 'place', 'pair', 'mini', 'identity'].includes(err)) setMore(true);
       return;
     }
     if (input.health && input.health !== habit?.health && !(await requestHealth([input.health]))) {
       toast({ title: 'Izin Health Connect belum diberikan', body: 'Progres tetap bisa diisi manual. Izinkan nanti lewat Pengaturan.', icon: 'alert', tone: 'gold' });
     }
-    if (habit) actions.updateHabit(habit.id, input);
+    if (habit) {
+      actions.updateHabit(habit.id, input);
+      if (JSON.stringify(habit.frequency) !== JSON.stringify(frequency)) keepSkips(habit.id);
+    }
     else actions.addHabit(input);
     onClose();
   };
@@ -290,6 +301,8 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
             <span className="muted small">{[
               !avoid && `Target ${target ? fmtNum(Number(target)) : '–'} ${unit || 'kali'}${kind === 'weeklyTotal' ? '/minggu' : ''}`,
               !avoid && cleanCue(cue) ? `setelah ${cleanCue(cue)}` : '',
+              !avoid && cleanPlace(place) ? `di ${cleanPlace(place)}` : '',
+              !avoid && cleanPair(pair) ? `sambil ${cleanPair(pair)}` : '',
               canMini && mini.trim() ? `versi kecil: ${mini.trim()}` : '',
               cleanReminders.length ? `pengingat ${cleanReminders.join(', ')}` : '',
               category, health && !avoid ? `otomatis: ${HEALTH_INFO[health].label.toLowerCase()}` : '', goalOn && canGoal ? `tantangan ${goalDays} hari` : '',
@@ -300,6 +313,7 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
             <label className="field">
               <span>{kind === 'weeklyTotal' ? 'Target per minggu' : 'Target per hari'}</span>
               <input type="number" min={1} step="any" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />
+              {habit && Number(target) > 0 && Number(target) !== habit.target && kind !== 'weeklyTotal' && habit.startDate < today() && <small className="muted">Berlaku mulai hari ini. Hari sebelumnya tetap dinilai dengan {fmtNum(habit.target)} {habit.unit}.</small>}
             </label>
             <label className="field">
               <span>Satuan</span>
@@ -315,18 +329,12 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
               <small className="muted">Kebiasaan lebih mudah diingat bila menempel pada kegiatan yang sudah rutin.</small>
             </label>
           )}
-          {canMini && (
+          {!avoid && (
             <label className="field">
-              <span>Versi kecil (opsional)</span>
-              <input value={mini} onChange={(e) => setMini(e.target.value)} maxLength={60} placeholder="mis. baca 1 halaman" aria-label="Versi kecil" />
-              <small className="muted">Cukup sekitar dua menit. Di hari sibuk, versi ini tetap menjaga streak.</small>
+              <span>Tempat (opsional)</span>
+              <span className="prefix-input"><b>Di</b><input value={place} onChange={(e) => setPlace(e.target.value)} maxLength={60} placeholder="mis. teras rumah" aria-label="Tempat, di" /></span>
             </label>
           )}
-          <label className="field">
-            <span>Identitas (opsional)</span>
-            <span className="prefix-input"><b>Saya</b><input value={identity} onChange={(e) => setIdentity(e.target.value)} maxLength={60} placeholder="mis. orang yang rajin membaca" aria-label="Identitas, saya" /></span>
-            <small className="muted">{avoid ? 'Setiap hari bersih' : 'Setiap kali selesai'} dihitung sebagai satu suara untuk identitas ini.</small>
-          </label>
           <fieldset className="field">
             <legend>Pengingat (opsional)</legend>
             <div className="reminder-list">
@@ -341,6 +349,26 @@ export function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => vo
               )}
             </div>
           </fieldset>
+          {plan && <p className="plan-line"><span className="muted small">Rencanamu</span>{plan}</p>}
+          {!avoid && (
+            <label className="field">
+              <span>Pasangkan dengan yang disukai (opsional)</span>
+              <span className="prefix-input"><b>Sambil</b><input value={pair} onChange={(e) => setPair(e.target.value)} maxLength={60} placeholder="mis. mendengar podcast favorit" aria-label="Pasangan, sambil" /></span>
+              <small className="muted">Simpan kesenangan ini khusus untuk saat melakukan kebiasaannya, supaya ada yang ditunggu.</small>
+            </label>
+          )}
+          {canMini && (
+            <label className="field">
+              <span>Versi kecil (opsional)</span>
+              <input value={mini} onChange={(e) => setMini(e.target.value)} maxLength={60} placeholder="mis. baca 1 halaman" aria-label="Versi kecil" />
+              <small className="muted">Cukup sekitar dua menit. Di hari sibuk, versi ini tetap menjaga streak.</small>
+            </label>
+          )}
+          <label className="field">
+            <span>Identitas (opsional)</span>
+            <span className="prefix-input"><b>Saya</b><input value={identity} onChange={(e) => setIdentity(e.target.value)} maxLength={60} placeholder="mis. orang yang rajin membaca" aria-label="Identitas, saya" /></span>
+            <small className="muted">{avoid ? 'Setiap hari bersih' : 'Setiap kali selesai'} dihitung sebagai satu suara untuk identitas ini.</small>
+          </label>
           <fieldset className="field">
             <legend>Kategori</legend>
             <CategoryPicker value={category} onChange={setCategory} onManage={() => setManaging(true)} />

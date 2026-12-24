@@ -37,8 +37,25 @@ export const validPin = (pin: string) => /^\d{4,8}$/.test(pin);
 
 /* ---------- Status terkunci ---------- */
 let locked = !!getState().settings.lock;
-let tries = 0;
-let waitUntil = 0;
+/** Percobaan salah disimpan di perangkat, supaya menutup dan membuka aplikasi tidak menghapus jeda tunggunya. */
+const TRIES_KEY = 'habit-tracker:pin-tries';
+let { tries, waitUntil } = (() => {
+  try {
+    const o = JSON.parse(localStorage.getItem(TRIES_KEY) ?? '{}') as { tries?: number; until?: number };
+    // Tidak pernah lebih lama dari jeda normal, walau jam perangkat diubah.
+    return { tries: Number(o.tries) || 0, waitUntil: Math.min(Number(o.until) || 0, Date.now() + WAIT_MS) };
+  } catch {
+    return { tries: 0, waitUntil: 0 };
+  }
+})();
+const saveTries = () => {
+  try {
+    if (tries || waitUntil > Date.now()) localStorage.setItem(TRIES_KEY, JSON.stringify({ tries, until: waitUntil }));
+    else localStorage.removeItem(TRIES_KEY);
+  } catch {
+    /* penyimpanan diblokir: hitungan hanya di memori */
+  }
+};
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 export const useLocked = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => locked);
@@ -60,14 +77,18 @@ export async function unlockWithPin(pin: string): Promise<'ok' | 'wrong' | 'wait
   if (tries >= MAX_TRIES) {
     tries = 0;
     waitUntil = Date.now() + WAIT_MS;
+    saveTries();
     return 'wait';
   }
+  saveTries();
   return 'wrong';
 }
 
 function unlock() {
   locked = false;
   tries = 0;
+  waitUntil = 0;
+  saveTries();
   emit();
 }
 

@@ -38,6 +38,8 @@ export function currentData(): BackupData {
     habits: Object.values(s.habits),
     checkins: Object.values(s.checkins),
     categories: Object.values(s.categories),
+    reviews: Object.values(s.reviews),
+    scores: Object.values(s.scores),
     prefs: [actions.prefsDoc()],
   };
 }

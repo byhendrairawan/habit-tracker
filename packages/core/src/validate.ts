@@ -1,11 +1,22 @@
 import { isValidKey } from './dates';
-import type { Category, CheckIn, Habit, PrefsDoc } from './types';
+import type { Category, CheckIn, Habit, PrefsDoc, Review, ScoreItem } from './types';
 
 export const HEALTH_SOURCES = ['steps', 'distance', 'calories', 'sleep', 'mindfulness', 'exercise'] as const;
+
+/** Panjang satu jawaban tinjauan bulanan. */
+export const REVIEW_MAX = 500;
+/** Banyak target lama yang disimpan per kebiasaan. */
+export const PAST_MAX = 24;
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const isStr = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+const isPast = (v: unknown) => {
+  const p = v as Record<string, unknown> | null;
+  return !!p && typeof p === 'object' && isStr(p.until, 10) && isValidKey(p.until) && isNum(p.target) && p.target > 0 && p.target <= 100000 &&
+    (p.times === undefined || (Number.isInteger(p.times) && (p.times as number) >= 1 && (p.times as number) <= 31));
+};
 
 /** Validasi struktural record habit dari jaringan / impor. Mengembalikan pesan error atau null. */
 export function validateHabit(h: unknown): string | null {
@@ -29,6 +40,10 @@ export function validateHabit(h: unknown): string | null {
   if (o.cue !== undefined && !isStr(o.cue, 60)) return 'cue';
   if (o.mini !== undefined && !isStr(o.mini, 60)) return 'mini';
   if (o.identity !== undefined && !isStr(o.identity, 60)) return 'identity';
+  if (o.place !== undefined && !isStr(o.place, 60)) return 'place';
+  if (o.pair !== undefined && !isStr(o.pair, 60)) return 'pair';
+  if (o.past !== undefined && !(Array.isArray(o.past) && o.past.length <= PAST_MAX && o.past.every(isPast))) return 'past';
+  if (o.tunedAt !== undefined && (typeof o.tunedAt !== 'string' || !isValidKey(o.tunedAt))) return 'tunedAt';
   if (o.pausedUntil !== undefined && (typeof o.pausedUntil !== 'string' || !isValidKey(o.pausedUntil))) return 'pausedUntil';
   if (o.goalDays !== undefined && !(Number.isInteger(o.goalDays) && (o.goalDays as number) >= 1 && (o.goalDays as number) <= 366)) return 'goalDays';
   if (o.health !== undefined && !(HEALTH_SOURCES as readonly string[]).includes(o.health as string)) return 'health';
@@ -95,4 +110,23 @@ export function validatePrefs(p: unknown): string | null {
   return null;
 }
 
-export type { Category, CheckIn, Habit, PrefsDoc };
+export function validateReview(r: unknown): string | null {
+  if (!r || typeof r !== 'object') return 'bukan objek';
+  const o = r as Record<string, unknown>;
+  if (!isStr(o.id, 7) || !isValidKey(`${o.id}-01`)) return 'id';
+  for (const k of ['good', 'hard', 'change']) if (!isStr(o[k], REVIEW_MAX)) return k;
+  if (!isNum(o.updatedAt) || typeof o.deleted !== 'boolean') return 'meta';
+  return null;
+}
+
+export function validateScore(r: unknown): string | null {
+  if (!r || typeof r !== 'object') return 'bukan objek';
+  const o = r as Record<string, unknown>;
+  if (!isStr(o.id, 64) || o.id.length < 1) return 'id';
+  if (!isStr(o.text, 60) || o.text.trim().length < 1) return 'text';
+  if (!['good', 'neutral', 'bad'].includes(o.rating as string)) return 'rating';
+  if (!isNum(o.sortOrder) || !isNum(o.updatedAt) || typeof o.deleted !== 'boolean') return 'meta';
+  return null;
+}
+
+export type { Category, CheckIn, Habit, PrefsDoc, Review, ScoreItem };

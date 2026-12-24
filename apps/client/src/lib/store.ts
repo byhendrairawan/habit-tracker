@@ -1,4 +1,4 @@
-import { type BackupData, type Category, type CheckIn, DEFAULT_CATEGORIES, type Habit, type PrefsDoc, SKIP_VALUE, catKey, checkInId, isAvoid, mergeInto, planRestore, shouldReplace, today } from '@habit/core';
+import { type BackupData, type Category, type CheckIn, DEFAULT_CATEGORIES, type Habit, type PrefsDoc, type Rating, REVIEW_MAX, type Review, SKIP_VALUE, type ScoreItem, catKey, checkInId, isAvoid, mergeInto, pastAfter, planRestore, shouldReplace, today } from '@habit/core';
 import { useSyncExternalStore } from 'react';
 import { noteChange } from './data';
 import { type Packed, packCheckIns, unpackCheckIns } from './persist';
@@ -77,6 +77,12 @@ export interface State {
   dirtyHabits: string[];
   dirtyCheckins: string[];
   dirtyCategories: string[];
+  /** Tinjauan bulanan per 'YYYY-MM'. */
+  reviews: Record<string, Review>;
+  dirtyReviews: string[];
+  /** Kartu skor: kegiatan sehari-hari yang dinilai. */
+  scores: Record<string, ScoreItem>;
+  dirtyScores: string[];
   /** Waktu perubahan terakhir setelan tersinkron (0 = belum pernah diubah di sini). */
   prefsUpdatedAt: number;
   prefsDirty: boolean;
@@ -93,7 +99,7 @@ export interface State {
 }
 
 const KEY = 'habit-tracker:v1';
-const PERSISTED: (keyof State)[] = ['habits', 'checkins', 'categories', 'dirtyHabits', 'dirtyCheckins', 'dirtyCategories', 'prefsUpdatedAt', 'prefsDirty', 'bases', 'lastBackupAt', 'cursor', 'auth', 'settings'];
+const PERSISTED: (keyof State)[] = ['habits', 'checkins', 'categories', 'dirtyHabits', 'dirtyCheckins', 'dirtyCategories', 'reviews', 'dirtyReviews', 'scores', 'dirtyScores', 'prefsUpdatedAt', 'prefsDirty', 'bases', 'lastBackupAt', 'cursor', 'auth', 'settings'];
 
 export const DEFAULT_SERVER = (import.meta.env.VITE_DEFAULT_SERVER as string | undefined) ?? '';
 
@@ -105,6 +111,10 @@ function initial(): State {
     dirtyHabits: [],
     dirtyCheckins: [],
     dirtyCategories: [],
+    reviews: {},
+    dirtyReviews: [],
+    scores: {},
+    dirtyScores: [],
     prefsUpdatedAt: 0,
     prefsDirty: false,
     bases: {},
@@ -132,6 +142,8 @@ function load(): State {
       const onboarded = saved.settings?.onboarded ?? Object.keys(saved.habits ?? {}).length > 0;
       return {
         ...s, ...saved,
+        // Versi sebelumnya melewati jenis record ini saat menerima dari server: ambil sekali lagi dari awal.
+        cursor: saved.reviews ? saved.cursor ?? 0 : 0,
         categories: { ...s.categories, ...saved.categories },
         settings: { ...s.settings, ...saved.settings, onboarded },
         sync: s.sync, selectedDate: s.selectedDate,
@@ -216,10 +228,13 @@ function mergeLocal(fresh: State, mine: State): Partial<State> {
   const h = pick(fresh.habits, mine.habits);
   const c = pick(fresh.checkins, mine.checkins);
   const k = pick(fresh.categories, mine.categories);
+  const r = pick(fresh.reviews, mine.reviews);
+  const sc = pick(fresh.scores, mine.scores);
   const join = (a: string[], b: string[]) => [...new Set([...a, ...b])];
   return {
     habits: h.out, checkins: c.out, categories: k.out,
     dirtyHabits: join(fresh.dirtyHabits, h.ids), dirtyCheckins: join(fresh.dirtyCheckins, c.ids), dirtyCategories: join(fresh.dirtyCategories, k.ids),
+    reviews: r.out, scores: sc.out, dirtyReviews: join(fresh.dirtyReviews, r.ids), dirtyScores: join(fresh.dirtyScores, sc.ids),
     bases: { ...mine.bases, ...fresh.bases },
     ...(mine.prefsUpdatedAt > fresh.prefsUpdatedAt && { settings: mine.settings, prefsUpdatedAt: mine.prefsUpdatedAt, prefsDirty: mine.prefsDirty }),
   };
@@ -289,10 +304,16 @@ export const actions = {
     return h;
   },
 
-  updateHabit(id: string, patch: Partial<Habit>) {
+  /** `keepUntil`: hari terakhir yang masih dinilai dengan target lama bila target diganti (bawaannya kemarin). */
+  updateHabit(id: string, patch: Partial<Habit>, keepUntil?: string) {
     const cur = state.habits[id];
     if (!cur) return;
     const h: Habit = { ...cur, ...patch, id, updatedAt: now() };
+    if (patch.target !== undefined || patch.frequency !== undefined || patch.kind !== undefined) {
+      const past = pastAfter(cur, h, today(), keepUntil);
+      if (past) h.past = past;
+      else delete h.past;
+    }
     setState((s) => ({ habits: { ...s.habits, [id]: h }, dirtyHabits: addUnique(s.dirtyHabits, id) }));
     onChange?.();
   },
@@ -319,7 +340,8 @@ export const actions = {
   /** Atur nilai progres (0 = hapus). SKIP_VALUE (-1) hanya lewat actions.skip. */
   setValue(habitId: string, date: string, value: number, mini?: boolean) {
     const id = checkInId(habitId, date);
-    const v = value === SKIP_VALUE ? SKIP_VALUE : Math.max(0, value);
+    // Jumlah pecahan (0,1 + 0,2) tidak boleh berakhir sedikit di bawah target.
+    const v = value === SKIP_VALUE ? SKIP_VALUE : Math.max(0, Math.round(value * 1e6) / 1e6);
     putCheckIn({ id, habitId, date, value: v, updatedAt: now(), ...extras(state.checkins[id], v, mini) });
     onChange?.();
   },
@@ -469,11 +491,44 @@ export const actions = {
     onChange?.();
   },
 
+  /* ---------- Tinjauan bulanan dan kartu skor ---------- */
+
+  /** Simpan tinjauan satu bulan ('YYYY-MM'); ketiganya kosong berarti dihapus. */
+  saveReview(month: string, a: Pick<Review, 'good' | 'hard' | 'change'>) {
+    const cut = (x: string) => x.trim().slice(0, REVIEW_MAX);
+    const r: Review = { id: month, good: cut(a.good), hard: cut(a.hard), change: cut(a.change), updatedAt: now(), deleted: false };
+    r.deleted = !r.good && !r.hard && !r.change;
+    if (r.deleted && !state.reviews[month]) return;
+    setState((s) => ({ reviews: { ...s.reviews, [month]: r }, dirtyReviews: addUnique(s.dirtyReviews, month) }));
+    onChange?.();
+  },
+
+  addScore(text: string, rating: Rating): ScoreItem | null {
+    const t = text.trim().slice(0, 60);
+    if (!t) return null;
+    const r: ScoreItem = { id: uid(), text: t, rating, sortOrder: Math.max(-1, ...Object.values(state.scores).map((x) => x.sortOrder)) + 1, updatedAt: now(), deleted: false };
+    putScores([r]);
+    return r;
+  },
+
+  updateScore(id: string, patch: Partial<Pick<ScoreItem, 'text' | 'rating' | 'deleted'>>) {
+    const cur = state.scores[id];
+    if (!cur) return;
+    const text = patch.text === undefined ? cur.text : patch.text.trim().slice(0, 60) || cur.text;
+    putScores([{ ...cur, ...patch, text, updatedAt: now() }]);
+  },
+
   /* ---------- Sinkron / cadangan ---------- */
 
   /** Terapkan setelan tersinkron dari perangkat lain bila lebih baru. */
   applyRemotePrefs(p: PrefsDoc) {
-    if (p.updatedAt <= state.prefsUpdatedAt) return;
+    if (p.updatedAt < state.prefsUpdatedAt) {
+      // Isi yang sama dengan waktu lebih awal: jam perangkat ini terlalu maju dan dipotong server. Ikuti waktu server.
+      const mine = actions.prefsDoc().data;
+      if (SYNCED_PREFS.every((k) => p.data[k] === mine[k])) setState({ prefsUpdatedAt: p.updatedAt });
+      return;
+    }
+    if (p.updatedAt === state.prefsUpdatedAt) return;
     const def = initial().settings;
     const patch: Partial<Settings> = {};
     for (const k of SYNCED_PREFS) {
@@ -490,13 +545,17 @@ export const actions = {
   },
 
   /** Impor cadangan JSON: digabung dengan LWW lalu ditandai dirty agar ikut terunggah. */
-  importData(data: { habits?: Habit[]; checkins?: CheckIn[]; categories?: Category[] }) {
+  importData(data: Partial<BackupData>) {
     const hs = { ...state.habits };
     const cs = { ...state.checkins };
     const ks = { ...state.categories };
     const ch = mergeInto(hs, data.habits ?? []);
     const cc = mergeInto(cs, data.checkins ?? []);
     const ck = mergeInto(ks, data.categories ?? []);
+    const rs = { ...state.reviews };
+    const ss = { ...state.scores };
+    const cr = mergeInto(rs, data.reviews ?? []);
+    const csc = mergeInto(ss, data.scores ?? []);
     setState((s) => ({
       habits: hs,
       checkins: cs,
@@ -504,6 +563,10 @@ export const actions = {
       dirtyHabits: [...new Set([...s.dirtyHabits, ...ch])],
       dirtyCheckins: [...new Set([...s.dirtyCheckins, ...cc])],
       dirtyCategories: [...new Set([...s.dirtyCategories, ...ck])],
+      reviews: rs,
+      scores: ss,
+      dirtyReviews: [...new Set([...s.dirtyReviews, ...cr])],
+      dirtyScores: [...new Set([...s.dirtyScores, ...csc])],
       bases: dropKeys(s.bases, cc),
     }));
     onChange?.();
@@ -516,6 +579,9 @@ export const actions = {
     const hs = planRestore(state.habits, data.habits, t);
     const cs = planRestore(state.checkins, data.checkins, t);
     const ks = data.categories?.length ? planRestore(state.categories, data.categories, t) : [];
+    // Cadangan dari versi lama tidak memuat keduanya: biarkan yang ada, jangan dihapus.
+    const rs = data.reviews ? planRestore(state.reviews, data.reviews, t) : [];
+    const ss = data.scores ? planRestore(state.scores, data.scores, t) : [];
     setState((s) => ({
       habits: { ...s.habits, ...Object.fromEntries(hs.map((h) => [h.id, h])) },
       checkins: { ...s.checkins, ...Object.fromEntries(cs.map((c) => [c.id, c])) },
@@ -523,6 +589,10 @@ export const actions = {
       dirtyHabits: [...new Set([...s.dirtyHabits, ...hs.map((h) => h.id)])],
       dirtyCheckins: [...new Set([...s.dirtyCheckins, ...cs.map((c) => c.id)])],
       dirtyCategories: [...new Set([...s.dirtyCategories, ...ks.map((c) => c.id)])],
+      reviews: { ...s.reviews, ...Object.fromEntries(rs.map((r) => [r.id, r])) },
+      scores: { ...s.scores, ...Object.fromEntries(ss.map((r) => [r.id, r])) },
+      dirtyReviews: [...new Set([...s.dirtyReviews, ...rs.map((r) => r.id)])],
+      dirtyScores: [...new Set([...s.dirtyScores, ...ss.map((r) => r.id)])],
       bases: dropKeys(s.bases, cs.map((c) => c.id)),
     }));
     onChange?.();
@@ -533,10 +603,21 @@ export const actions = {
   clearLocal() {
     setState({
       habits: {}, checkins: {}, categories: initial().categories, dirtyHabits: [], dirtyCheckins: [], dirtyCategories: [], bases: {},
+      reviews: {}, dirtyReviews: [], scores: {}, dirtyScores: [],
       prefsDirty: false, prefsUpdatedAt: 0, cursor: 0,
+      // Libur melekat pada kebiasaan yang baru saja dihapus.
+      settings: { ...state.settings, holiday: '' },
     });
   },
 };
+
+function putScores(list: ScoreItem[]) {
+  setState((s) => ({
+    scores: { ...s.scores, ...Object.fromEntries(list.map((r) => [r.id, r])) },
+    dirtyScores: [...new Set([...s.dirtyScores, ...list.map((r) => r.id)])],
+  }));
+  onChange?.();
+}
 
 const liveCats = () => Object.values(state.categories).filter((c) => !c.deleted);
 

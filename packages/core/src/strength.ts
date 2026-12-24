@@ -1,5 +1,5 @@
 import { addDays } from './dates';
-import { type CheckInIndex, countsOn, isAvoid, isDoneOn, perHabit, periodOf, periodProgressUntil, periodQuota, valueOn } from './schedule';
+import { type CheckInIndex, countsOn, isAvoid, isDoneOn, perHabit, periodOf, periodProgressUntil, periodQuota, targetOn, valueOn } from './schedule';
 import type { DateKey, Habit } from './types';
 
 const MAX_LOOKBACK_DAYS = 3650;
@@ -60,7 +60,7 @@ function computeStrength(h: Habit, idx: CheckInIndex, todayKey: DateKey): Streng
     if (!countsOn(h, idx, k)) continue;
     const done = isDoneOn(h, idx, k);
     if (k === todayKey && (avoid || !done)) continue; // hari ini belum berakhir
-    step(k, done ? 1 : avoid ? 0 : Math.min(1, valueOn(idx, h.id, k) / h.target), keep);
+    step(k, done ? 1 : avoid ? 0 : Math.min(1, valueOn(idx, h.id, k) / targetOn(h, k)), keep);
   }
   return { score, history };
 }

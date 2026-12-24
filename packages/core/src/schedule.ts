@@ -1,5 +1,6 @@
 import { addDays, diffDays, monthEnd, monthStart, weekStart, weekday } from './dates';
 import type { CheckIn, DateKey, Habit } from './types';
+import { PAST_MAX } from './validate';
 
 export const checkInId = (habitId: string, date: DateKey) => `${habitId}:${date}`;
 
@@ -67,6 +68,50 @@ export function periodOf(h: Habit): Period | null {
   return null;
 }
 
+/**
+ * Kebiasaan seperti pada tanggal itu: target (dan jumlah kali per periode) sebelum diganti berlaku untuk hari-hari lama,
+ * sehingga menaikkan target tidak menghapus streak. Tanpa perubahan, objek yang sama dikembalikan.
+ */
+export function habitOn(h: Habit, date: DateKey): Habit {
+  const p = h.past?.find((x) => date <= x.until);
+  if (!p) return h;
+  const f = h.frequency;
+  return { ...h, target: p.target, frequency: p.times && (f.kind === 'perWeek' || f.kind === 'perMonth') ? { ...f, times: p.times } : f };
+}
+
+export function targetOn(h: Habit, date: DateKey): number {
+  if (!h.past) return h.target;
+  return h.past.find((x) => date <= x.until)?.target ?? h.target;
+}
+
+/**
+ * Daftar target lama setelah kebiasaan diubah dari `a` ke `b`, atau undefined bila tidak perlu.
+ * Kuota berperiode berganti di awal periode, supaya periode yang sedang berjalan memakai satu target.
+ * `keep`: hari terakhir yang masih memakai target lama (bawaannya kemarin; boleh di depan, mis. akhir minggu ini).
+ */
+export function pastAfter(a: Habit, b: Habit, todayKey: DateKey, keep?: DateKey): Habit['past'] {
+  const fa = a.frequency;
+  const fb = b.frequency;
+  // Target mingguan dan target harian tidak bisa dibandingkan; kebiasaan yang dihindari tidak punya target.
+  if (isAvoid(a) || isAvoid(b) || (fa.kind === 'weeklyTotal') !== (fb.kind === 'weeklyTotal')) return undefined;
+  const timesOf = (f: Habit['frequency']) => (f.kind === 'perWeek' || f.kind === 'perMonth' ? f.times : undefined);
+  const same = fa.kind === fb.kind;
+  let past = (a.past ?? []).map((p) => (same || !p.times ? p : { until: p.until, target: p.target }));
+  const times = same ? timesOf(fa) : undefined;
+  const changed = a.target !== b.target || (same && times !== timesOf(fb));
+  if (changed) {
+    const period = periodOf(b);
+    const until = period && period.sum ? (keep ? period.end(keep) : addDays(period.start(todayKey), -1)) : keep ?? addDays(todayKey, -1);
+    const last = past.at(-1);
+    // Diganti lagi pada hari yang sama: yang berlaku kemarin sudah tercatat. Kembali ke target semula: catatannya tidak perlu.
+    if (last && last.until >= until) {
+      if (last.target === b.target && last.times === timesOf(fb)) past = past.slice(0, -1);
+    } else if (until >= a.startDate) past = [...past, { until, target: a.target, ...(times && { times }) }];
+  }
+  past = past.slice(-PAST_MAX);
+  return past.length ? past : undefined;
+}
+
 /** Hari ini dihitung sebagai jadwal: terjadwal dan tidak dilewati. */
 export function countsOn(h: Habit, idx: CheckInIndex, date: DateKey): boolean {
   return isScheduled(h, date) && !isSkippedOn(idx, h.id, date);
@@ -75,7 +120,7 @@ export function countsOn(h: Habit, idx: CheckInIndex, date: DateKey): boolean {
 /** Hari itu diselesaikan lewat versi kecil (belum memenuhi target penuh). Tidak berlaku untuk avoid dan weeklyTotal. */
 export function isMiniOn(h: Habit, idx: CheckInIndex, date: DateKey): boolean {
   const c = idx.get(h.id)?.get(date);
-  return !!c?.mini && c.value >= 0 && c.value < h.target && !isAvoid(h) && h.frequency.kind !== 'weeklyTotal';
+  return !!c?.mini && c.value >= 0 && c.value < targetOn(h, date) && !isAvoid(h) && h.frequency.kind !== 'weeklyTotal';
 }
 
 /** Selesai pada hari itu (per hari); versi kecil ikut dihitung. Untuk weeklyTotal: ada aktivitas hari itu. Untuk avoid: tidak ada kejadian. */
@@ -83,7 +128,7 @@ export function isDoneOn(h: Habit, idx: CheckInIndex, date: DateKey): boolean {
   const v = valueOn(idx, h.id, date);
   if (isAvoid(h)) return v === 0 && !isSkippedOn(idx, h.id, date);
   if (h.frequency.kind === 'weeklyTotal') return v > 0;
-  return v >= h.target || isMiniOn(h, idx, date);
+  return v >= targetOn(h, date) || isMiniOn(h, idx, date);
 }
 
 /** Progres periode sampai tanggal ini (inklusif): jumlah hari selesai, atau jumlah nilai untuk weeklyTotal. */
@@ -108,8 +153,10 @@ export function doneInWeekUntil(h: Habit, idx: CheckInIndex, date: DateKey): num
  * dilewati menjadi 1×. Nol berarti periode itu netral: tidak menambah dan tidak memutus streak.
  */
 export function periodQuota(h: Habit, idx: CheckInIndex, start: DateKey): number {
-  const p = periodOf(h);
-  if (!p) return 1;
+  const now = periodOf(h);
+  if (!now) return 1;
+  // Target yang diganti di tengah periode berlaku untuk seluruh periode itu.
+  const p = h.past ? periodOf(habitOn(h, now.end(start)))! : now;
   const days = idx.get(h.id);
   if (!days) return p.quota;
   const end = p.end(start);

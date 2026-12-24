@@ -1,5 +1,5 @@
-import { isValidKey } from './dates';
-import { SKIP_VALUE, checkInId } from './schedule';
+import { addDays, diffDays, isValidKey } from './dates';
+import { SKIP_VALUE, checkInId, isAvoid, targetOn } from './schedule';
 import type { CheckIn, Frequency, Habit, HabitKind } from './types';
 
 /** Kebiasaan hasil baca file impor (belum punya id). */
@@ -23,6 +23,8 @@ export interface ImportedEntry {
   value: ImportValue;
   note?: string;
   mood?: number;
+  /** Hari itu diselesaikan lewat versi kecil. */
+  mini?: boolean;
 }
 
 export interface ImportResult {
@@ -71,6 +73,13 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.some((c) => c.trim() !== ''));
 }
 
+/** Batas yang sama dengan validasi: di atas ini record ditolak server dan tidak pernah tersinkron. */
+const MAX_TARGET = 100_000;
+const MAX_VALUE = 1_000_000;
+
+/** Ekspor CSV memberi tanda petik di depan teks seperti "-5 menit" supaya tidak dibaca sebagai rumus. */
+const unquote = (s: string) => s.replace(/^'(?=[=+\-@\t\r])/, '');
+
 const norm = (s: string) => s.trim().toLowerCase().replace(/[\s_-]+/g, ' ');
 const DONE_WORDS = new Set(['x', 'v', '✓', '✔', 'y', 'ya', 'yes', 'true', 'selesai', 'done', 'yes manual', 'sudah']);
 const SKIP_WORDS = new Set(['skip', 'dilewati', 'lewati', 'skipped']);
@@ -92,7 +101,7 @@ function parseValue(raw: string): ImportValue | null {
   if (SKIP_WORDS.has(v)) return 'skip';
   if (EMPTY_WORDS.has(v)) return null;
   const n = Number(v.replace(',', '.'));
-  return Number.isFinite(n) && n > 0 ? n : null;
+  return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_VALUE) : null;
 }
 
 const findCol = (head: string[], names: string[]) => head.findIndex((h) => names.includes(norm(h)));
@@ -131,22 +140,23 @@ export function parseGenericCsv(text: string): ImportResult {
     const iNote = findCol(head, ['catatan', 'note', 'notes']);
     for (const r of rows.slice(1)) {
       const date = parseDate(r[iDate] ?? '');
-      const name = (r[iHabit] ?? '').trim();
+      const name = unquote((r[iHabit] ?? '').trim());
       if (!date || !name) continue;
       const target = Number((r[iTarget] ?? '').replace(',', '.'));
       const avoid = /hindar|avoid/.test(norm(r[iKind] ?? ''));
       const h = habitFor(name, {
-        ...(target > 0 && { target }),
-        ...(iUnit >= 0 && r[iUnit]?.trim() && { unit: r[iUnit]!.trim().slice(0, 24) }),
-        ...(iCat >= 0 && r[iCat]?.trim() && { category: r[iCat]!.trim().slice(0, 24) }),
+        ...(target > 0 && { target: Math.min(target, MAX_TARGET) }),
+        ...(iUnit >= 0 && r[iUnit]?.trim() && { unit: unquote(r[iUnit]!.trim()).slice(0, 24) }),
+        ...(iCat >= 0 && r[iCat]?.trim() && { category: unquote(r[iCat]!.trim()).slice(0, 24) }),
         ...(avoid && { kind: 'avoid' as const }),
       });
       const status = norm(r[iStatus] ?? '');
       const value: ImportValue | null = SKIP_WORDS.has(status) ? 'skip' : iVal >= 0 ? parseValue(r[iVal] ?? '') : 'done';
-      const note = iNote >= 0 ? (r[iNote] ?? '').trim().slice(0, 280) : '';
+      const note = iNote >= 0 ? unquote((r[iNote] ?? '').trim()).slice(0, 280) : '';
       const mood = Number(r[iMood] ?? '');
-      if (value === null && !note) continue;
-      entries.push({ key: h.key, date, value: value ?? 0, ...(note && { note }), ...(mood >= 1 && mood <= 5 && { mood }) });
+      const mini = status === 'versi kecil';
+      if (value === null && !note && !mini) continue;
+      entries.push({ key: h.key, date, value: value ?? 0, ...(mini && { mini }), ...(note && { note }), ...(mood >= 1 && mood <= 5 && { mood }) });
     }
   } else {
     const cols = head.map((h, i) => ({ i, name: h.trim() })).filter((c) => c.i !== iDate && c.name);
@@ -175,7 +185,7 @@ function parseLoopValue(raw: string, numerical: boolean): ImportValue | null {
   if (['YES_AUTO', 'NO', 'UNKNOWN', ''].includes(v)) return null;
   const n = Number(v);
   if (!Number.isFinite(n)) return null;
-  if (numerical) return n > 0 ? Math.round(n) / 1000 : null;
+  if (numerical) return n > 0 ? Math.min(Math.round(n) / 1000, MAX_VALUE) : null;
   return n === 2 ? 'done' : n === 3 ? 'skip' : null;
 }
 
@@ -215,7 +225,7 @@ export function parseLoopExport(files: Record<string, string>): ImportResult {
       key: `loop:${r[iPos] ?? habits.length + 1}`, pos: (r[iPos] ?? '').trim(), numerical,
       name: nm.slice(0, 80), kind: 'build', archived: /true/i.test(r[iArch] ?? ''),
       frequency: loopFrequency(num, den),
-      target: numerical && target > 0 ? target : 1,
+      target: numerical && target > 0 ? Math.min(target, MAX_TARGET) : 1,
       unit: numerical && (r[iUnit] ?? '').trim() ? r[iUnit]!.trim().slice(0, 24) : 'kali',
       ...(/^#[0-9a-f]{6}$/i.test(color) && { color: color.toLowerCase() }),
       ...((r[iCat] ?? '').trim() && { category: r[iCat]!.trim().slice(0, 24) }),
@@ -269,6 +279,17 @@ export interface BuildImportOptions {
 }
 
 /**
+ * Majukan tanggal mulai kebiasaan yang sudah ada bila riwayat yang diimpor lebih lama; tanpa ini riwayatnya tidak tampil.
+ * Tantangan dihitung dari tanggal mulai, jadi tidak digeser; jadwal "setiap N hari" digeser dengan kelipatannya.
+ */
+function startingBy(h: Habit, first: string | undefined, now: number): Habit {
+  if (!first || first >= h.startDate || h.goalDays) return h;
+  const every = h.frequency.kind === 'everyN' ? h.frequency.every : 1;
+  const back = Math.ceil(diffDays(h.startDate, first) / every) * every;
+  return { ...h, startDate: addDays(h.startDate, -back), updatedAt: now };
+}
+
+/**
  * Ubah hasil baca menjadi Habit + CheckIn. Kebiasaan dengan nama sama dipakai ulang.
  * Nilai yang sudah ada tidak diturunkan (impor hanya menambah).
  */
@@ -278,16 +299,20 @@ export function buildImport(r: ImportResult, o: BuildImportOptions) {
   for (const e of r.entries) if (!firstDate.has(e.key) || e.date < firstDate.get(e.key)!) firstDate.set(e.key, e.date);
   const maxOrder = Math.max(-1, ...o.existing.map((h) => h.sortOrder));
   const habits: Habit[] = [];
+  let matched = 0;
   const idOf = new Map<string, Habit>();
   r.habits.forEach((ih, i) => {
     const ex = byName.get(ih.name.toLowerCase());
     if (ex) {
-      idOf.set(ih.key, ex);
+      matched++;
+      const h = startingBy(ex, firstDate.get(ih.key), o.now);
+      if (h !== ex) habits.push(h);
+      idOf.set(ih.key, h);
       return;
     }
     const h: Habit = {
       id: o.uid(), name: ih.name, icon: o.iconFor(ih.name), color: o.colorFor(i, ih.color), frequency: ih.frequency,
-      target: ih.target, unit: ih.unit, timeOfDay: 'anytime', reminder: null, archived: ih.archived, sortOrder: maxOrder + 1 + habits.length,
+      target: ih.target, unit: ih.unit, timeOfDay: 'anytime', reminder: null, archived: ih.archived, sortOrder: maxOrder + 1 + i,
       startDate: firstDate.get(ih.key) ?? o.todayKey, createdAt: o.now, updatedAt: o.now, deleted: false,
       ...(ih.kind === 'avoid' && { kind: 'avoid' as const }),
       ...(ih.category && { category: ih.category }),
@@ -304,18 +329,19 @@ export function buildImport(r: ImportResult, o: BuildImportOptions) {
       continue;
     }
     const id = checkInId(h.id, e.date);
-    const value = e.value === 'done' ? h.target : e.value === 'skip' ? SKIP_VALUE : e.value;
+    const value = e.value === 'done' ? targetOn(h, e.date) : e.value === 'skip' ? SKIP_VALUE : e.value;
     const prev = checkins.get(id) ?? o.existingCheckins[id];
     const prevLive = prev && !prev.deleted ? prev : undefined;
     const nextValue = prevLive && prevLive.value >= value ? prevLive.value : value;
     const note = e.note || prevLive?.note;
     const mood = e.mood || prevLive?.mood;
-    const mini = nextValue >= 0 && prevLive?.mini;
-    if (prevLive && nextValue === prevLive.value && note === prevLive.note && mood === prevLive.mood) continue;
+    const mini = nextValue >= 0 && !!(e.mini || prevLive?.mini) && !isAvoid(h) && h.frequency.kind !== 'weeklyTotal';
+    if (prevLive && mini === !!prevLive.mini && nextValue === prevLive.value && note === prevLive.note && mood === prevLive.mood) continue;
     checkins.set(id, {
       id, habitId: h.id, date: e.date, value: nextValue, updatedAt: o.now, deleted: nextValue === 0 && !note && !mood && !mini,
       ...(note && { note }), ...(mood && { mood }), ...(mini && { mini }),
     });
   }
-  return { habits, checkins: [...checkins.values()], matched: r.habits.length - habits.length, skipped };
+  const known = new Set(o.existing.map((h) => h.id));
+  return { habits, created: habits.filter((h) => !known.has(h.id)).length, checkins: [...checkins.values()], matched, skipped };
 }

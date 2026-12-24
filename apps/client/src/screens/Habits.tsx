@@ -1,4 +1,4 @@
-import { type CheckIn, type CheckInIndex, type DotState, type Habit, addDays, challengeOf, completionRate, dayDots, habitStreak, identityOf, isAvoid, series, volumeStats, weekday } from '@habit/core';
+import { type CheckIn, type CheckInIndex, type DotState, type Habit, addDays, challengeOf, completionRate, dayDots, habitStreak, identityOf, isAvoid, remindersOf, series, volumeStats, weekday } from '@habit/core';
 import { memo, useMemo, useRef, useState } from 'react';
 import { SearchField } from '../components/Journal';
 import { ValueDialog } from '../components/ValueDialog';
@@ -9,7 +9,7 @@ import { Glyph, HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { soloIndex } from '../lib/data';
-import { DAY_SHORT, TIME_LABEL, cueLabel, fmtNum, fullDate, habitScheduleLabel, identityLabel, longDate, pct, shortDate } from '../lib/format';
+import { DAY_SHORT, TIME_LABEL, clip, fmtNum, fullDate, habitScheduleLabel, identityLabel, longDate, pairLabel, pct, planSentence, shortDate, whereLabel } from '../lib/format';
 import { MOODS } from '../components/NoteDialog';
 import { useData, useToday } from '../lib/hooks';
 import { haptic } from '../lib/platform';
@@ -17,6 +17,8 @@ import { actions, useStore } from '../lib/store';
 import { toast } from '../lib/toast';
 import { Menu } from '../components/Menu';
 import { PauseDialog, pauseItem } from '../components/PauseDialog';
+import { LevelCard } from '../components/LevelCard';
+import { ScoreCard } from '../components/ScoreCard';
 import { StrengthCard } from '../components/Strength';
 import { CatFilter, CategoryManager, useUsedCategories } from '../components/Categories';
 import { catKey } from '@habit/core';
@@ -25,12 +27,14 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
   const { habits, idx } = useData();
   const t = useToday();
   const [showArchived, setShowArchived] = useState(false);
-  const [detail, setDetail] = useState<Habit | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const detail = habits.find((h) => h.id === detailId); // selalu versi terbaru, juga setelah diubah dari perangkat lain
   const [dragId, setDragId] = useState<string | null>(null);
   const [sorting, setSorting] = useState(false);
   const [pausing, setPausing] = useState<Habit | null>(null);
   const [cat, setCat] = useState('');
   const [managing, setManaging] = useState(false);
+  const [scoring, setScoring] = useState(false);
   const cats = useUsedCategories(habits);
   const activeCat = cats.some((c) => catKey(c.name) === catKey(cat)) ? cat : '';
   const [q, setQ] = useState('');
@@ -51,8 +55,8 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
   };
 
   const duplicate = (h: Habit) => {
-    const { id: _i, createdAt: _c, updatedAt: _u, deleted: _d, sortOrder: _s, archived: _a, pausedUntil: _p, ...input } = h;
-    const copy = actions.addHabit({ ...input, name: `${h.name.slice(0, 70)} (salinan)`, startDate: t });
+    const { id: _i, createdAt: _c, updatedAt: _u, deleted: _d, sortOrder: _s, archived: _a, pausedUntil: _p, past: _t, tunedAt: _n, ...input } = h;
+    const copy = actions.addHabit({ ...input, name: `${clip(h.name, 60)} (salinan)`, startDate: t });
     onEdit(copy);
   };
 
@@ -115,6 +119,7 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
           {canSort && (
             <button className={`btn ghost${sort ? ' on' : ''}`} aria-pressed={sort} onClick={() => setSorting(!sort)}>{sort ? 'Selesai' : 'Urutkan'}</button>
           )}
+          <button className="btn ghost" onClick={() => setScoring(true)}>Kartu skor</button>
           <button className="btn ghost" onClick={() => setManaging(true)}>Kategori</button>
           <button className="btn primary wide-only" onClick={onAdd}><Icon name="plus" size={18} /> Baru</button>
         </div>
@@ -141,7 +146,7 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
                     <Icon name="grip" size={18} strokeWidth={3} />
                   </button>
                 )}
-                <RowBody habit={h} today={t} days={idx.get(h.id)} onOpen={setDetail} />
+                <RowBody habit={h} today={t} days={idx.get(h.id)} onOpen={setDetailId} />
                 <Menu
                   label={`Pilihan untuk ${h.name}`}
                   items={[
@@ -158,19 +163,20 @@ export function Habits({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit
         </ul>
       )}
       {pausing && <PauseDialog habit={pausing} onClose={() => setPausing(null)} />}
+      {scoring && <ScoreCard onClose={() => setScoring(false)} />}
       {managing && <CategoryManager onClose={() => setManaging(false)} />}
-      {detail && <HabitDetail habit={detail} onClose={() => setDetail(null)} onEdit={() => { setDetail(null); onEdit(detail); }} />}
+      {detail && <HabitDetail habit={detail} onClose={() => setDetailId(null)} onEdit={() => { setDetailId(null); onEdit(detail); }} />}
     </section>
   );
 }
 
 /** Isi satu baris; hanya digambar ulang bila kebiasaan itu sendiri yang berubah. */
-const RowBody = memo(function RowBody({ habit: h, today: t, days, onOpen }: { habit: Habit; today: string; days: Map<string, CheckIn> | undefined; onOpen: (h: Habit) => void }) {
+const RowBody = memo(function RowBody({ habit: h, today: t, days, onOpen }: { habit: Habit; today: string; days: Map<string, CheckIn> | undefined; onOpen: (id: string) => void }) {
   const idx = soloIndex(h.id, days);
   const st = habitStreak(h, idx, t);
   const rate = completionRate([h], idx, addDays(t, -29), t);
   return (
-    <button className="habit-main" onClick={() => onOpen(h)} aria-label={`Detail ${h.name}`}>
+    <button className="habit-main" onClick={() => onOpen(h.id)} aria-label={`Detail ${h.name}`}>
       <HabitTile icon={h.icon} color={h.color} />
       <span className="habit-text">
         <span className="habit-name">{h.name}</span>
@@ -239,17 +245,19 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
   const vol = useMemo(() => (counted ? volumeStats(habit, idx, t) : null), [counted, habit, idx, t]);
   const unit = UNIT[d.st.unit] ?? 'hari';
   const avoid = isAvoid(habit);
+  const plan = avoid ? '' : planSentence(habit, remindersOf(habit));
   return (
     <Modal title={habit.name} onClose={onClose} wide footer={<><span className="spacer" /><button className="btn primary" onClick={onEdit}><Icon name="edit" size={16} /> Ubah</button></>}>
       <div className="form-preview" style={{ marginBottom: 16 }}>
         <HabitTile icon={habit.icon} color={habit.color} size="lg" />
         <div>
           <p className="muted small">{habitScheduleLabel(habit)}{avoid || habit.frequency.kind === 'weeklyTotal' ? '' : ` · target ${fmtNum(habit.target)} ${habit.unit}`}{habit.category ? ` · ${habit.category}` : ''} · mulai {fullDate(habit.startDate)}</p>
-          {habit.cue && <p className="muted small">{cueLabel(habit)}</p>}
+          {(plan || whereLabel(habit) || habit.pair) && <p className="muted small">{plan || whereLabel(habit) || pairLabel(habit)}</p>}
           {habit.mini && <p className="muted small">Versi kecil: {habit.mini}</p>}
           {who && <p className="muted small">{identityLabel(habit)}: {fmtNum(who.total)} suara, {fmtNum(who.week)} sejak Senin</p>}
         </div>
       </div>
+      {!habit.archived && <LevelCard habit={habit} />}
       {d.ch && (
         <div className="challenge" role="group" aria-label="Tantangan">
           <strong>{d.ch.status === 'won' ? 'Tantangan selesai' : d.ch.status === 'over' ? 'Tantangan berakhir' : `Tantangan hari ke-${d.ch.day} dari ${habit.goalDays}`}</strong>

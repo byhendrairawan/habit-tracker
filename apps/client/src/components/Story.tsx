@@ -36,7 +36,7 @@ export function Story({ title, range, slides, onClose: close }: { title: string;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight') go(1);
       if (e.key === 'ArrowLeft') go(-1);
-      if (e.key === ' ') {
+      if (e.key === ' ' && !(e.target as HTMLElement).closest?.('button, a')) { // spasi pada tombol tetap menekan tombolnya
         e.preventDefault();
         setPaused((p) => !p);
       }

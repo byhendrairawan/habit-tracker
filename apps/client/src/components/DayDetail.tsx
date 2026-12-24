@@ -1,4 +1,4 @@
-import { type DateKey, dayItems, isAvoid } from '@habit/core';
+import { type DateKey, dayItems, habitOn, isAvoid } from '@habit/core';
 import { useMemo } from 'react';
 import { longDate, progressLabel } from '../lib/format';
 import { useData, useToday } from '../lib/hooks';
@@ -31,7 +31,7 @@ export function DayDetail({ date, onClose }: { date: DateKey; onClose: () => voi
             const c = checkins[`${h.id}:${date}`];
             const note = c && !c.deleted ? c : undefined;
             const avoid = isAvoid(h);
-            const state = skipped ? 'Dilewati' : avoid ? (value > 0 ? `Terjadi ${value}×` : 'Bersih') : mini ? 'Versi kecil' : done ? 'Selesai' : value > 0 ? progressLabel(h, value) : 'Belum';
+            const state = skipped ? 'Dilewati' : avoid ? (value > 0 ? `Terjadi ${value}×` : 'Bersih') : mini ? 'Versi kecil' : done ? 'Selesai' : value > 0 ? progressLabel(habitOn(h, date), value) : 'Belum';
             return (
               <li key={h.id} className={done && !avoid ? 'ok' : skipped ? 'skip' : avoid && value > 0 ? 'bad' : ''}>
                 <HabitTile icon={h.icon} color={h.color} size="sm" done={done && !avoid} />

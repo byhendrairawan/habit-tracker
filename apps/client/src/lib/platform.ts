@@ -1,9 +1,9 @@
-import { type Habit, addDays, checkInId, dayScore, habitStreak, type CheckInIndex, countsOn, isAvoid, isDoneOn, isDueOn, isScheduled, periodMet, periodOf, plantOf, stageOf, periodProgressUntil, remindersOf, today, valueOn, weekday } from '@habit/core';
+import { type Habit, addDays, checkInId, dayScore, habitStreak, type CheckInIndex, countsOn, isAvoid, isDoneOn, isDueOn, isScheduled, periodMet, periodOf, plantOf, stageOf, periodProgressUntil, remindersOf, targetOn, today, valueOn, weekday } from '@habit/core';
 import { Capacitor } from '@capacitor/core';
 import type { LocalNotificationSchema } from '@capacitor/local-notifications';
 import { HABIT_GLYPHS, habitGlyphKey } from '../components/Glyph';
 import { indexOf } from './data';
-import { cueLabel, fmtNum } from './format';
+import { fmtNum, pairLabel, whereLabel } from './format';
 import { type State, getState } from './store';
 import { toast } from './toast';
 
@@ -62,7 +62,7 @@ export async function requestNotificationPermission(): Promise<boolean> {
 }
 
 const label = (h: Habit) => HABIT_GLYPHS[habitGlyphKey(h.icon) ?? '']?.label ?? '';
-export const reminderBody = (h: Habit) => [cueLabel(h), reminderDetail(h)].filter(Boolean).join('. ');
+export const reminderBody = (h: Habit) => [whereLabel(h), pairLabel(h), reminderDetail(h)].filter(Boolean).join('. ');
 const reminderDetail = (h: Habit) =>
   isAvoid(h) ? 'Hari ini tetap dihindari.'
   : h.frequency.kind === 'weeklyTotal' ? `Target minggu ini: ${fmtNum(h.target)} ${h.unit}.`
@@ -154,8 +154,8 @@ export function handleReminderAction(action: string, habitId: string | undefined
     if (isAvoid(h)) return;
     const idx = indexOf(s.checkins);
     if (h.frequency.kind === 'weeklyTotal') {
-      if (!periodMet(h, idx, k)) actionsRef?.setValue(h.id, k, valueOn(idx, h.id, k) + Math.max(0, h.target - periodProgressUntil(h, idx, k)));
-    } else if (!isDoneOn(h, idx, k)) actionsRef?.setValue(h.id, k, h.target);
+      if (!periodMet(h, idx, k)) actionsRef?.setValue(h.id, k, valueOn(idx, h.id, k) + Math.max(0, targetOn(h, k) - periodProgressUntil(h, idx, k)));
+    } else if (!isDoneOn(h, idx, k)) actionsRef?.setValue(h.id, k, targetOn(h, k));
     toast({ title: `${h.name} selesai`, icon: 'check' });
     celebrate(h.id, k);
   } else if (action === 'snooze') {

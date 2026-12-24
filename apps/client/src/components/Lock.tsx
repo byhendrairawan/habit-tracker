@@ -11,8 +11,8 @@ export function LockScreen() {
   const lock = useStore((s) => s.settings.lock);
   const name = useStore((s) => s.settings.name);
   const [pin, setPin] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [wait, setWait] = useState(0);
+  const [wait, setWait] = useState(waitLeft);
+  const [error, setError] = useState<string | null>(wait ? 'Terlalu banyak percobaan. Tunggu sebentar.' : null);
   const [forgot, setForgot] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 

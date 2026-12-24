@@ -1,8 +1,8 @@
-import { type CheckIn, type DotState, type Habit, addDays, checkInId, dayDots, fromKey, isAvoid, weekStart, weekday } from '@habit/core';
+import { type CheckIn, type DotState, type Habit, addDays, checkInId, dayDots, fromKey, habitOn, isAvoid, weekStart, weekday } from '@habit/core';
 import { memo, useState } from 'react';
 import { canFill, commit, quickSet } from '../lib/checkin';
 import { soloIndex } from '../lib/data';
-import { DAY_LONG, DAY_SHORT, progressLabel, shortDate } from '../lib/format';
+import { DAY_LONG, DAY_SHORT, fmtNum, progressLabel, shortDate } from '../lib/format';
 import { useData } from '../lib/hooks';
 import { actions, useStore } from '../lib/store';
 import { HabitTile } from './Glyph';
@@ -42,7 +42,7 @@ export function WeekView({ habits, selected, todayKey, onSelect }: { habits: Hab
         <ValueDialog
           habit={ask.habit} date={ask.date} weekly value={Math.max(0, actions.valueOf(ask.habit.id, ask.date))}
           onClose={() => setAsk(null)}
-          onSave={(v) => { commit(ask.habit, ask.date, v, `${ask.habit.name}: ${v} ${ask.habit.unit}, ${shortDate(ask.date)}`); setAsk(null); }}
+          onSave={(v) => { commit(ask.habit, ask.date, v, `${ask.habit.name}: ${fmtNum(v)} ${ask.habit.unit}, ${shortDate(ask.date)}`); setAsk(null); }}
         />
       )}
     </div>
@@ -63,8 +63,9 @@ const WeekRow = memo(function WeekRow({ habit, days, start, todayKey, onAsk }: {
 function WeekCell({ habit, date, state, label, onAsk }: { habit: Habit; date: string; state: DotState; label: string; onAsk: (a: { habit: Habit; date: string }) => void }) {
   const value = useStore((s) => { const c = s.checkins[checkInId(habit.id, date)]; return c && !c.deleted ? c.value : 0; });
   const avoid = isAvoid(habit);
-  const part = state === 'partial' ? Math.round(Math.min(1, value / habit.target) * 100) : 0;
-  const text = `${habit.name}, ${DAY_LONG[weekday(date)]} ${shortDate(date)}: ${label}${value > 0 && habit.target > 1 ? ` (${progressLabel(habit, value)})` : ''}`;
+  const then = habitOn(habit, date);
+  const part = state === 'partial' ? Math.round(Math.min(1, value / then.target) * 100) : 0;
+  const text = `${habit.name}, ${DAY_LONG[weekday(date)]} ${shortDate(date)}: ${label}${value > 0 && then.target > 1 ? ` (${progressLabel(then, value)})` : ''}`;
   return (
     <td className={state === 'future' ? 'future' : ''}>
       <button
