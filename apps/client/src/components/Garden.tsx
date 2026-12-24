@@ -75,20 +75,11 @@ export function plantHint(h: Habit, p: Plant): string {
   return `${h.name}: ${p.name.toLowerCase()} · ${p.toNext} poin lagi menjadi ${PLANT_STAGES[p.level + 1]!.name.toLowerCase()}.`;
 }
 
-/** Keterangan satu tanaman (dipakai di bawah kebun Hari Ini). */
-export function PlantNote({ id }: { id: string }) {
-  const { habits, idx } = useData();
-  const t = useToday();
-  const h = habits.find((x) => x.id === id);
-  return h ? <p className="garden-foot" aria-live="polite">{plantHint(h, plantOf(h, idx, t))}</p> : null;
-}
-
 /**
  * Kebun kebiasaan: satu tanaman per kebiasaan aktif, tumbuh mengikuti konsistensi
  * dan layu (tidak pernah mati) saat terlewat. Langit mengikuti jam.
- * `bare`: hanya tanaman dan tanah, untuk ditaruh di atas langit milik induknya.
  */
-export function Garden({ big, bare, picked, onPick }: { big?: boolean; bare?: boolean; picked?: string | null; onPick?: (id: string | null) => void }) {
+export function Garden({ big }: { big?: boolean }) {
   const { habits, idx } = useData();
   const t = useToday();
   const sky = useSky();
@@ -96,16 +87,14 @@ export function Garden({ big, bare, picked, onPick }: { big?: boolean; bare?: bo
     () => habits.filter((h) => !h.archived).map((h) => ({ h, p: plantOf(h, idx, t) })),
     [habits, idx, t],
   );
-  const [own, setOwn] = useState<string | null>(null);
-  const sel = onPick ? picked ?? null : own;
-  const setSel = onPick ?? setOwn;
+  const [sel, setSel] = useState<string | null>(null);
   if (!plants.length) return null;
   const chosen = plants.find((x) => x.h.id === sel);
   const grown = plants.filter((x) => x.p.level >= 3).length;
   return (
-    <div className={`garden${big ? ' big' : ''}${bare ? ' bare' : ''}`} data-sky={sky}>
+    <div className={`garden${big ? ' big' : ''}`} data-sky={sky}>
       <div className="garden-scene">
-        {!bare && <SkyArt sky={sky} />}
+        <SkyArt sky={sky} />
         <ul className="garden-bed" aria-label="Tanaman kebiasaan">
           {plants.map(({ h, p }) => (
             <li key={h.id}>
@@ -124,11 +113,9 @@ export function Garden({ big, bare, picked, onPick }: { big?: boolean; bare?: bo
         </ul>
         <div className="garden-ground" aria-hidden="true" />
       </div>
-      {!bare && (
-        <p className="garden-foot" aria-live="polite">
-          {chosen ? plantHint(chosen.h, chosen.p) : `${grown} dari ${plants.length} tanaman sudah rimbun. Ketuk tanaman untuk melihat tahapnya.`}
-        </p>
-      )}
+      <p className="garden-foot" aria-live="polite">
+        {chosen ? plantHint(chosen.h, chosen.p) : `${grown} dari ${plants.length} tanaman sudah rimbun. Ketuk tanaman untuk melihat tahapnya.`}
+      </p>
     </div>
   );
 }

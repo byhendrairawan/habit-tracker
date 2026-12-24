@@ -93,13 +93,13 @@ describe('Hari Ini lebih rapi', () => {
     expect(getState().settings.groupBy).toBe('category');
     expect(document.querySelector('.group-title.by-cat')!.textContent).toContain('Belajar');
   });
-  it('ajakan "kembali" berhenti setelah kebiasaannya dikerjakan', () => {
+  it('penanda terlewat hilang setelah kebiasaannya dikerjakan', () => {
     const h = actions.addHabit({ ...base, name: 'Baca' });
     actions.setValue(h.id, addDays(T, -2), 1);
     render(<App />);
-    expect(screen.getByText(/supaya tidak terlewat dua kali/)).toBeTruthy();
+    expect(screen.getByText('Terlewat kemarin')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Tandai Baca selesai' }));
-    expect(screen.queryByText(/supaya tidak terlewat dua kali/)).toBeNull();
+    expect(screen.queryByText('Terlewat kemarin')).toBeNull();
     cleanup();
   });
 });

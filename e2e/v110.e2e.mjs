@@ -66,14 +66,14 @@ try {
   const d = desktop.page;
 
   await open(p, 'hari-ini');
-  await waitText(p, 'Kembali hari ini');
-  assert.equal(await p.$eval('.habit-name', (el) => el.textContent), 'Membaca', 'yang terlewat sekali ada paling atas');
+  await waitText(p, 'Terlewat kemarin');
+  assert.match(await p.$eval('.late', (el) => el.closest('.habit-row').textContent), /Membaca/, 'yang terlewat sekali ditandai di barisnya');
   await shot(p, 'hp-kembali', true);
   await clickText(p, 'li[contains(@class,"mini-line")]/button', 'baca 1 halaman');
   await waitText(p, 'Suara ke-20 untuk "Saya orang yang rajin membaca"');
-  await p.waitForFunction(() => !document.querySelector('.mini-line') && document.querySelector('.group .habit-row.is-done .lbl')?.textContent.startsWith('Versi kecil'));
+  await p.waitForFunction(() => !document.querySelector('.mini-line') && [...document.querySelectorAll('.habit-row.is-done .lbl')].some((x) => x.textContent.startsWith('Versi kecil')));
   await shot(p, 'hp-versi-kecil');
-  log('Terlewat sekali: naik ke atas, dan versi kecil dihitung sebagai suara');
+  log('Terlewat sekali: ditandai di barisnya, dan versi kecil dihitung sebagai suara');
 
   await auth(p, true);
   await syncNow(p);
