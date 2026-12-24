@@ -1,5 +1,5 @@
-import type { BackupData, Category, CheckIn, Habit, PrefsDoc, SyncFields } from './types';
-import { validateCategory, validateCheckIn, validateHabit, validatePrefs } from './validate';
+import type { BackupData, Category, CheckIn, Habit, PrefsDoc, Review, ScoreItem, SyncFields } from './types';
+import { validateCategory, validateCheckIn, validateHabit, validatePrefs, validateReview, validateScore } from './validate';
 
 export const BACKUP_VERSION = 2;
 
@@ -12,7 +12,7 @@ export interface BackupFile extends BackupData {
 export function makeBackup(d: BackupData, at = new Date()): BackupFile {
   return {
     app: 'habit-tracker', version: BACKUP_VERSION, exportedAt: at.toISOString(),
-    habits: d.habits, checkins: d.checkins, categories: d.categories ?? [], prefs: d.prefs ?? [],
+    habits: d.habits, checkins: d.checkins, categories: d.categories ?? [], prefs: d.prefs ?? [], reviews: d.reviews ?? [], scores: d.scores ?? [],
   };
 }
 
@@ -26,10 +26,13 @@ export function parseBackup(raw: unknown): { data: BackupData; skipped: number }
   const checkins = arr(o.checkins).filter((c) => validateCheckIn(c) === null) as CheckIn[];
   const categories = arr(o.categories).filter((c) => validateCategory(c) === null) as Category[];
   const prefs = arr(o.prefs).filter((p) => validatePrefs(p) === null) as PrefsDoc[];
-  const total = arr(o.habits).length + arr(o.checkins).length + arr(o.categories).length + arr(o.prefs).length;
+  const reviews = arr(o.reviews).filter((r) => validateReview(r) === null) as Review[];
+  const scores = arr(o.scores).filter((r) => validateScore(r) === null) as ScoreItem[];
+  const kinds = ['habits', 'checkins', 'categories', 'prefs', 'reviews', 'scores'];
+  const total = kinds.reduce((n, k) => n + arr(o[k]).length, 0);
   return {
-    data: { habits: habits.map(stripBase), checkins: checkins.map(stripBase), categories, prefs },
-    skipped: total - habits.length - checkins.length - categories.length - prefs.length,
+    data: { habits: habits.map(stripBase), checkins: checkins.map(stripBase), categories, prefs, ...(Array.isArray(o.reviews) && { reviews }), ...(Array.isArray(o.scores) && { scores }) },
+    skipped: total - habits.length - checkins.length - categories.length - prefs.length - reviews.length - scores.length,
   };
 }
 
@@ -39,9 +42,17 @@ function stripBase<T extends object>(r: T): T {
   return rest as T;
 }
 
+/** JSON dengan urutan kunci tetap di semua tingkat, tanpa nilai undefined. */
+function stable(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;
+  if (!v || typeof v !== 'object') return JSON.stringify(v) ?? 'null';
+  const o = v as Record<string, unknown>;
+  return `{${Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${stable(o[k])}`).join(',')}}`;
+}
+
 const sameContent = (a: SyncFields, b: SyncFields) => {
-  const strip = ({ updatedAt: _u, ...r }: SyncFields & Record<string, unknown>) => JSON.stringify(r, Object.keys(r).sort());
-  return strip(a as SyncFields & Record<string, unknown>) === strip(b as SyncFields & Record<string, unknown>);
+  const strip = (r: SyncFields) => stable({ ...r, updatedAt: undefined, base: undefined });
+  return strip(a) === strip(b);
 };
 
 /**

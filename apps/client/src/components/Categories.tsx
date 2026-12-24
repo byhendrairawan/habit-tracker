@@ -79,7 +79,7 @@ export function CategoryPicker({ value, onChange, onManage }: { value: string; o
         <span className="cat-new">
           <input autoFocus value={name} maxLength={24} placeholder="Nama kategori" aria-label="Nama kategori baru"
             onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => {
+            data-esc onKeyDown={(e) => {
               if (e.key === 'Enter') { e.preventDefault(); create(); }
               if (e.key === 'Escape') { e.stopPropagation(); setAdding(false); }
             }} />

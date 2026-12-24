@@ -20,6 +20,7 @@ import { InsightList } from '../components/Insights';
 import { ProgressRing } from '../components/ProgressRing';
 import { Sparkline } from '../components/Charts';
 import { Journal } from '../components/Journal';
+import { ReviewCard } from '../components/Review';
 import { catKey } from '@habit/core';
 
 export { InsightList };
@@ -257,6 +258,7 @@ export function Progress() {
 
       {tab === 'jurnal' && (
       <section className="p-section" aria-label="Jurnal">
+        <ReviewCard />
         <div className="card">
           <h2 className="card-title">Jurnal dan suasana hati</h2>
           <Journal habits={active} />

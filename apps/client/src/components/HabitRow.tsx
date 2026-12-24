@@ -1,7 +1,7 @@
-import { type Habit, SKIP_VALUE, addDays, checkInId, indexCheckIns, isAvoid, periodProgressUntil, weekStart } from '@habit/core';
+import { type Habit, SKIP_VALUE, addDays, checkInId, habitOn, indexCheckIns, isAvoid, periodProgressUntil, weekStart } from '@habit/core';
 import { memo, useEffect, useRef, useState } from 'react';
 import { commit, commitMini, hasMini, isPaused, valueAfter } from '../lib/checkin';
-import { clip, cueLabel, fmtNum, habitScheduleLabel, progressLabel, shortDate } from '../lib/format';
+import { clip, fmtNum, habitScheduleLabel, pairLabel, progressLabel, shortDate, whereLabel } from '../lib/format';
 import { MOODS, NoteDialog } from './NoteDialog';
 import { TimerDialog, isTimed } from './TimerDialog';
 import { celebrate, haptic } from '../lib/platform';
@@ -39,10 +39,12 @@ function weekCheckins(all: Record<string, CheckIn>, habitId: string, date: strin
   return out;
 }
 
-export const HabitRow = memo(function HabitRow({ habit, value, done: dayDone, mini, skipped, nudge, date, locked, onEdit }: {
+export const HabitRow = memo(function HabitRow({ habit: current, value, done: dayDone, mini, skipped, nudge, date, locked, onEdit }: {
   habit: Habit; value: number; done: boolean; mini?: boolean; skipped?: boolean; /** Tawarkan versi kecil di bawah baris. */ nudge?: boolean; date: string; locked?: boolean; onEdit: (h: Habit) => void;
 }) {
+  const habit = habitOn(current, date); // tanggal lama memakai target saat itu
   const avoid = isAvoid(habit);
+  const context = whereLabel(habit) || pairLabel(habit);
   const weekly = habit.frequency.kind === 'weeklyTotal';
   const checkin = useStore((s) => s.checkins[checkInId(habit.id, date)]);
   const note = checkin && !checkin.deleted ? checkin.note : undefined;
@@ -52,6 +54,8 @@ export const HabitRow = memo(function HabitRow({ habit, value, done: dayDone, mi
   const shownValue = weekly ? weekTotal : value;
   const done = weekly ? weekTotal >= habit.target : dayDone;
   const multi = !avoid && habit.target > 1;
+  // Di samping jumlah atau jam pengingat, rencananya akan terpotong di HP: beri baris sendiri.
+  const ownLine = !!context && !done && !skipped && (multi || !!habit.reminder);
   const step = stepFor(habit);
   const [askValue, setAskValue] = useState(false);
   const [askNote, setAskNote] = useState(false);
@@ -115,8 +119,9 @@ export const HabitRow = memo(function HabitRow({ habit, value, done: dayDone, mi
     press.current = null;
   };
   const onPointerDown = (e: React.PointerEvent) => {
-    if (locked || done || !multi || e.button !== 0) return;
+    // Tekan lama sebelumnya bisa berakhir tanpa klik (jari bergeser): jangan sampai menelan ketukan berikutnya.
     longPressed.current = false;
+    if (locked || done || !multi || e.button !== 0) return;
     clearTimer();
     press.current = setTimeout(() => {
       longPressed.current = true;
@@ -171,13 +176,13 @@ export const HabitRow = memo(function HabitRow({ habit, value, done: dayDone, mi
                 <span className="lbl">{avoid
                   ? (slips ? `Terjadi ${fmtNum(slips)}× hari ini` : locked ? 'Dihindari' : 'Bersih hari ini')
                   : mini ? `Versi kecil${habit.mini ? `: ${habit.mini}` : ''}`
-                  : multi ? progressLabel(habit, shownValue) : cueLabel(habit) || habitScheduleLabel(habit)}</span>
-                {multi && habit.cue && !done && <span className="lbl cue">{cueLabel(habit)}</span>}
+                  : multi ? progressLabel(habit, shownValue) : (ownLine ? '' : context) || habitScheduleLabel(habit)}</span>
               </>
             )}
             {(note || mood) && <span className="note-tag" title={note ?? 'Suasana hati'}>{mood ? MOODS[mood - 1]!.face : <Icon name="note" size={12} />}</span>}
             {habit.reminder && !skipped && <span className="rem" title={`Pengingat ${habit.reminder}`}><Icon name="bell" size={13} /> {habit.reminder}</span>}
           </span>
+          {ownLine && <span className="habit-ctx">{context}</span>}
         </span>
         <span className={`check-btn${done && !avoid ? ' on' : ''}${avoid ? (slips ? ' slip' : ' clean') : ''}${skipped ? ' skip' : ''}`} aria-hidden="true">
           {skipped ? (
@@ -221,13 +226,13 @@ export const HabitRow = memo(function HabitRow({ habit, value, done: dayDone, mi
                   hint: skipsLeft <= 0 ? `Maksimal ${MAX_SKIPS_PER_WEEK}× per minggu` : 'Tidak memutus streak',
                   run: () => commit(habit, date, SKIP_VALUE, `${habit.name} dilewati`, 'skip'),
                 }),
-            !avoid && !locked && pauseItem(habit, () => setAskPause(true)),
-            { label: 'Ubah kebiasaan', icon: <Icon name="edit" size={16} />, run: () => onEdit(habit) },
+            !avoid && !locked && pauseItem(current, () => setAskPause(true)),
+            { label: 'Ubah kebiasaan', icon: <Icon name="edit" size={16} />, run: () => onEdit(current) },
           ]}
         />
       </div>
       {askNote && <NoteDialog habit={habit} date={date} note={note ?? ''} mood={mood ?? null} onClose={() => setAskNote(false)} />}
-      {askPause && <PauseDialog habit={habit} onClose={() => setAskPause(false)} />}
+      {askPause && <PauseDialog habit={current} onClose={() => setAskPause(false)} />}
       {timer && <TimerDialog habit={habit} already={shownValue} onClose={() => setTimerOpen(false)} onSave={(minutes) => {
         setTimerOpen(false);
         const add = habit.unit === 'jam' ? Math.round((minutes / 60) * 100) / 100 : minutes;
@@ -237,7 +242,7 @@ export const HabitRow = memo(function HabitRow({ habit, value, done: dayDone, mi
           commit(habit, date, value + add, `${habit.name} selesai`);
           haptic('success');
           celebrate(habit.id, date);
-        } else commit(habit, date, value + add, `${habit.name}: +${add} ${habit.unit}`, 'timer');
+        } else commit(habit, date, value + add, `${habit.name}: +${fmtNum(add)} ${habit.unit}`, 'timer');
       }} />}
       {askValue && <ValueDialog habit={habit} date={date} value={value} weekly={weekly} onClose={() => setAskValue(false)} onSave={(v) => {
         setAskValue(false);

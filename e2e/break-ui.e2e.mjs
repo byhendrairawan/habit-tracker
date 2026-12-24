@@ -94,6 +94,9 @@ try {
     if (settings.groupBy !== 'category') await dialog('button[aria-label^="Mulai rutinitas"]', 'rutinitas');
     await page.goto(`${BASE}#kebiasaan`, { waitUntil: 'load' });
     await dialog('button[aria-label^="Detail Membaca minimal"]', 'detail');
+    await dialog('.head-actions .btn.ghost::-p-text(Kartu skor)', 'kartu-skor');
+    await page.goto(`${BASE}#progres/jurnal`, { waitUntil: 'load' });
+    await dialog('.review-new button', 'tinjauan');
     if (marks.rawIcon) problems.push(`${label}: kunci ikon tak dikenal tampil sebagai teks`);
     assert.deepEqual(errors, [], `${label}: galat halaman`);
     await ctx.close();

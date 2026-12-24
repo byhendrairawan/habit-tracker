@@ -27,7 +27,8 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, onClose: () => 
     first?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (stack[stack.length - 1] !== token) return;
-      if (e.key === 'Escape') {
+      // Isian kecil di dalam dialog (mis. kategori baru) menutup dirinya sendiri; dialognya tetap terbuka.
+      if (e.key === 'Escape' && !(e.target as HTMLElement).closest?.('[data-esc]')) {
         e.stopPropagation();
         close.current();
       }

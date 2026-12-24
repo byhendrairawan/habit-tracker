@@ -1,7 +1,8 @@
-import { type Insight, insights } from '@habit/core';
+import { type Insight, insights, suggestLevel } from '@habit/core';
 import { useDeferredValue, useMemo } from 'react';
 import { DAY_LONG, pct } from '../lib/format';
 import { useData, useToday } from '../lib/hooks';
+import { LevelCard } from './LevelCard';
 
 function insightText(i: Insight): { title: string; body: string } {
   switch (i.kind) {
@@ -25,10 +26,14 @@ export function InsightList() {
   const { habits, idx } = useDeferredValue(useData());
   const t = useToday();
   const list = useMemo(() => insights(habits, idx, t), [habits, idx, t]);
-  if (!list.length) return <p className="muted small">Terisi setelah beberapa hari pencatatan.</p>;
+  // Satu saran target saja supaya tidak menjadi daftar tugas; yang lain tampil di rincian kebiasaannya.
+  const level = useMemo(() => habits.find((h) => suggestLevel(h, idx, t)), [habits, idx, t]);
+  if (!list.length && !level) return <p className="muted small">Terisi setelah beberapa hari pencatatan.</p>;
   return (
+    <>
+    {level && <LevelCard habit={level} />}
     <ul className="insights">
-      {list.map((i, n) => {
+      {list.filter((i) => !(i.kind === 'needsAttention' && i.name === level?.name)).map((i, n) => {
         const x = insightText(i);
         return (
           <li key={n}>
@@ -38,6 +43,7 @@ export function InsightList() {
         );
       })}
     </ul>
+    </>
   );
 }
 

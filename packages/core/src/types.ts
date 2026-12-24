@@ -28,6 +28,14 @@ export interface SyncFields {
   deleted: boolean;
 }
 
+/** Target yang berlaku sampai dan termasuk `until`, sebelum target diganti. */
+export interface PastTarget {
+  until: DateKey;
+  target: number;
+  /** Jumlah kali per periode saat itu (perWeek / perMonth). */
+  times?: number;
+}
+
 export interface Habit extends SyncFields {
   name: string;
   icon: string;
@@ -47,6 +55,10 @@ export interface Habit extends SyncFields {
   category?: string;
   /** Pemicu: kegiatan yang mendahului kebiasaan ini, mis. "menyeduh kopi" (dibaca "Setelah menyeduh kopi"). */
   cue?: string;
+  /** Tempat melakukannya, mis. "teras rumah" (dibaca "di teras rumah"). */
+  place?: string;
+  /** Hal yang disukai dan hanya dinikmati sambil melakukan ini, mis. "mendengar podcast". */
+  pair?: string;
   /** Versi kecil sekitar dua menit untuk hari sibuk, mis. "baca 1 halaman". */
   mini?: string;
   /** Identitas yang didukung kebiasaan ini, tanpa kata "Saya": "orang yang rajin membaca". */
@@ -55,6 +67,10 @@ export interface Habit extends SyncFields {
   pausedUntil?: DateKey;
   /** Tantangan: jumlah hari target sejak startDate, mis. 30. */
   goalDays?: number;
+  /** Target sebelumnya, urut dari yang terlama. Hari lama tetap dinilai dengan target saat itu. */
+  past?: PastTarget[];
+  /** Terakhir kali saran naik atau turun target dijawab. */
+  tunedAt?: DateKey;
   /** Isi progres otomatis dari Health Connect (Android). Satuan mengikuti sumbernya. */
   health?: HealthSource;
   archived: boolean;
@@ -92,6 +108,25 @@ export interface Category extends SyncFields {
   sortOrder: number;
 }
 
+/** Tinjauan bulanan: satu record per bulan, id 'YYYY-MM'. */
+export interface Review extends SyncFields {
+  /** Yang berjalan baik. */
+  good: string;
+  /** Yang belum berjalan. */
+  hard: string;
+  /** Yang akan diubah bulan depan. */
+  change: string;
+}
+
+export type Rating = 'good' | 'neutral' | 'bad';
+
+/** Satu baris kartu skor: kegiatan sehari-hari yang dinilai, belum tentu dilacak. */
+export interface ScoreItem extends SyncFields {
+  text: string;
+  rating: Rating;
+  sortOrder: number;
+}
+
 /** Preferensi yang ikut tersinkron antar perangkat (satu record, id 'prefs'). */
 export interface PrefsDoc extends SyncFields {
   data: Record<string, unknown>;
@@ -103,6 +138,8 @@ export interface SyncRequest {
   checkins: CheckIn[];
   categories?: Category[];
   prefs?: PrefsDoc[];
+  reviews?: Review[];
+  scores?: ScoreItem[];
 }
 
 export interface SyncResponse {
@@ -111,6 +148,9 @@ export interface SyncResponse {
   checkins: CheckIn[];
   categories: Category[];
   prefs: PrefsDoc[];
+  /** Tidak ada di server v1.10 ke bawah: klien menahan record jenis ini sampai server diperbarui. */
+  reviews?: Review[];
+  scores?: ScoreItem[];
 }
 
 /** Isi file cadangan / titik pemulihan. */
@@ -119,6 +159,8 @@ export interface BackupData {
   checkins: CheckIn[];
   categories?: Category[];
   prefs?: PrefsDoc[];
+  reviews?: Review[];
+  scores?: ScoreItem[];
 }
 
 export const TIME_OF_DAY_ORDER: TimeOfDay[] = ['morning', 'afternoon', 'evening', 'anytime'];

@@ -1,7 +1,7 @@
-import type { Habit } from '@habit/core';
+import { type Habit, habitOn } from '@habit/core';
 import { useRef, useState } from 'react';
 import { hasMini, progressOn, valueAfter } from '../lib/checkin';
-import { cueLabel, fmtNum, habitScheduleLabel, progressLabel } from '../lib/format';
+import { fmtNum, habitScheduleLabel, pairLabel, progressLabel, whereLabel } from '../lib/format';
 import { useToday } from '../lib/hooks';
 import { celebrate, haptic } from '../lib/platform';
 import { actions, useStore } from '../lib/store';
@@ -19,7 +19,7 @@ import { ValueDialog } from './ValueDialog';
  */
 export function Routine({ title, habits, onClose }: { title: string; habits: Habit[]; onClose: () => void }) {
   const date = useToday();
-  const [queue] = useState(habits);
+  const [queue] = useState(() => habits.map((x) => habitOn(x, date)));
   const [i, setI] = useState(0);
   const [timer, setTimer] = useState(false);
   const [ask, setAsk] = useState(false);
@@ -38,7 +38,8 @@ export function Routine({ title, habits, onClose }: { title: string; habits: Hab
     if (was || !isDone(habit)) return haptic();
     haptic('success');
     celebrate(habit.id, date);
-    next();
+    // "Catat" di toast timer bisa ditekan setelah pindah langkah: jangan melewatkan langkah yang sedang tampil.
+    setI((n) => (queue[n]?.id === habit.id ? n + 1 : n));
   };
 
   return (
@@ -96,7 +97,7 @@ function Step({ habit: h, date, done, put, onTimer, onAsk }: { habit: Habit; dat
         <HabitTile icon={h.icon} color={h.color} size="lg" />
       </ProgressRing>
       <h2>{h.name}</h2>
-      <p className="muted">{[cueLabel(h), done ? (have < h.target ? 'Versi kecil selesai' : 'Selesai') : multi ? progressLabel(h, have) : cueLabel(h) ? '' : habitScheduleLabel(h)].filter(Boolean).join(' · ')}</p>
+      <p className="muted">{[whereLabel(h), pairLabel(h), done ? (have < h.target ? 'Versi kecil selesai' : 'Selesai') : multi ? progressLabel(h, have) : whereLabel(h) || pairLabel(h) ? '' : habitScheduleLabel(h)].filter(Boolean).join(' · ')}</p>
       <div className="routine-acts">
         {done ? (
           <button className="btn big" ref={first.current} onClick={() => put(h, 0)}><Icon name="undo" size={18} /> Batalkan</button>

@@ -81,6 +81,24 @@ export const cueLabel = (h: Pick<Habit, 'cue'>) => (h.cue ? `Setelah ${h.cue}` :
 /** Yang ditulis pengguna, tanpa kata "setelah" di depan karena sudah ada di labelnya. */
 export const cleanCue = (s: string) => s.trim().replace(/^setelah\s+/i, '').trim();
 
+/** Pemicu dan tempat: "Setelah sarapan, di teras". */
+export const whereLabel = (h: Pick<Habit, 'cue' | 'place'>) => (h.cue ? `Setelah ${h.cue}${h.place ? `, di ${h.place}` : ''}` : h.place ? `Di ${h.place}` : '');
+export const cleanPlace = (s: string) => s.trim().replace(/^di\s+/i, '').trim();
+
+/** Hal yang disukai sebagai teman: "Sambil mendengar podcast". */
+export const pairLabel = (h: Pick<Habit, 'pair'>) => (h.pair ? `Sambil ${h.pair}` : '');
+export const cleanPair = (s: string) => s.trim().replace(/^sambil\s+/i, '').trim();
+
+/** Rencana lengkap: "Setelah sarapan, saya akan membaca pukul 06:30 di teras, sambil minum teh." Kosong bila belum ada jam, tempat, atau pemicu. */
+export function planSentence(h: Pick<Habit, 'name' | 'cue' | 'place' | 'pair'>, times: string[]) {
+  const name = h.name.trim();
+  if (!name || (!h.cue && !h.place && !times.length)) return '';
+  // "Baca buku" di tengah kalimat menjadi "baca buku"; singkatan seperti "PR" tetap.
+  const n = /^\p{Lu}\p{Ll}/u.test(name) ? name[0]!.toLowerCase() + name.slice(1) : name;
+  const at = times.length ? ` pukul ${times.join(' dan ')}` : '';
+  return `${h.cue ? `Setelah ${h.cue}, saya` : 'Saya'} akan ${n}${at}${h.place ? ` di ${h.place}` : ''}${h.pair ? `, sambil ${h.pair}` : ''}.`;
+}
+
 /** Identitas sebagai kalimat: "Saya orang yang rajin membaca". */
 export const identityLabel = (h: Pick<Habit, 'identity'>) => (h.identity ? `Saya ${h.identity}` : '');
 /** Yang ditulis pengguna, tanpa "Saya" di depan karena sudah ada di labelnya. */

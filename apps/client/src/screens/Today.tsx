@@ -1,4 +1,4 @@
-import { type Habit, TIME_OF_DAY_ORDER, activeDayStreak, addDays, completionRate, dayItems, dayScore, lastWeekStart, missedOnce, recapYear, weekStart, weekday } from '@habit/core';
+import { type Habit, TIME_OF_DAY_ORDER, activeDayStreak, addDays, completionRate, dayItems, dayScore, lastWeekStart, missedOnce, recapYear, reviewMonth, weekStart, weekday } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { HolidayDialog, HolidayStrip, useHoliday } from '../components/HolidayDialog';
 import { WeekView } from '../components/WeekView';
@@ -19,6 +19,7 @@ import { DEMO, loadDemo } from '../lib/demo';
 import { CountUp } from '../components/Flame';
 import { Garden, PlantNote } from '../components/Garden';
 import { RecapStory, markRecapSeen, recapRange, recapSeen } from '../components/Recap';
+import { ReviewDialog, monthLabel, useReviewOffer } from '../components/Review';
 import { Routine } from '../components/Routine';
 import { YearStory, markYearSeen, yearSeason, yearSeen } from '../components/YearRecap';
 import { ShareDialog } from '../components/ShareDialog';
@@ -29,6 +30,8 @@ import { type Category, catKey, categoryOf } from '@habit/core';
 import type { GroupBy, TodayView } from '../lib/store';
 import { EmptyGarden } from '../components/Onboarding';
 
+/** Kunci kelompok "Kembali hari ini"; tidak bisa sama dengan nama kategori karena catKey memangkas spasi. */
+const BACK = ' back';
 const CATCHUP_KEY = 'habit-tracker:catchup-seen';
 
 /** Baris yang boleh dilipat saat hari sempurna: bukan "hindari" dan bukan target total mingguan (masih bisa ditambah). */
@@ -64,6 +67,10 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
   const [yearOpen, setYearOpen] = useState(false);
   const [yearHidden, setYearHidden] = useState(() => yearSeen(year));
   const hasYear = habits.some((h) => h.startDate <= `${year}-12-01` && (idx.get(h.id)?.size ?? 0) > 0);
+  // Tinjauan bulanan: akhir bulan dan minggu pertama bulan berikutnya, bila bulan itu cukup terisi.
+  const monthly = reviewMonth(todayKey);
+  const review = useReviewOffer(monthly && habits.some((h) => h.startDate <= `${monthly}-15`) ? monthly : null);
+  const [reviewing, setReviewing] = useState<string | null>(null);
   const [routine, setRoutine] = useState<{ title: string; habits: Habit[] } | null>(null);
   // Yang belum terisi kemarin: lupa mencentang lebih sering terjadi daripada benar-benar terlewat.
   const yesterday = addDays(todayKey, -1);
@@ -88,7 +95,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
   const next = open.find((h) => back.has(h.id)) ?? open[0];
   const shown = day.items.filter((i) => !collapse || !foldable(i.habit));
   const list = groups(groupBy, shown.filter((i) => !back.has(i.habit.id)), cats);
-  if (back.size) list.unshift({ key: 'back', label: 'Kembali hari ini', cat: null, items: shown.filter((i) => back.has(i.habit.id)) });
+  if (back.size) list.unshift({ key: BACK, label: 'Kembali hari ini', cat: null, items: shown.filter((i) => back.has(i.habit.id)) });
   // Rutinitas tetap lengkap: yang naik ke atas ikut dijalankan bersama kelompok asalnya.
   const full = new Map(groups(groupBy, day.items, cats).map((g) => [g.key, todo(g.items)]));
   const select = (d: string) => setState({ selectedDate: d }, false);
@@ -167,6 +174,13 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
               <button className="btn small" onClick={() => select(yesterday)}>Isi</button>
               <button className="icon-btn small" onClick={hideCatchup} aria-label="Sembunyikan pengingat kemarin"><Icon name="close" size={16} /></button>
             </div>
+          ) : isToday && monthly && review.offer ? (
+            <div className="strip">
+              <Icon name="note" size={18} />
+              <span className="grow"><strong>Tinjauan {monthLabel(monthly)}</strong> tiga pertanyaan singkat</span>
+              <button className="btn small" onClick={() => setReviewing(monthly)}>Tulis</button>
+              <button className="icon-btn small" onClick={review.hide} aria-label="Sembunyikan tinjauan bulanan"><Icon name="close" size={16} /></button>
+            </div>
           ) : isToday && hasYear && !yearHidden && yearSeason(todayKey) ? (
             <div className="strip">
               <Icon name="today" size={18} />
@@ -195,13 +209,13 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
             <button className="done-fold" onClick={() => setShowDone(false)}>Sembunyikan yang selesai</button>
           )}
           {list.filter((g) => g.items.length).map((g) => {
-            const routineOf = g.key === 'back' ? todo(g.items) : full.get(g.key) ?? [];
+            const routineOf = g.key === BACK ? todo(g.items) : full.get(g.key) ?? [];
             return (
             <div className="group" key={g.key} style={g.cat ? { ['--cat' as string]: g.cat.color } : undefined}>
               <h3 className={`group-title${g.cat ? ' by-cat' : ''}`}>
                 {g.cat && <CatTile cat={g.cat} size={24} />} {g.label}
                 {isToday && routineOf.length >= 2 && (
-                  <button className="link-btn" onClick={() => setRoutine({ title: g.key === 'back' ? g.label : g.key === 'anytime' ? 'Rutinitas' : `Rutinitas ${g.label.toLowerCase()}`, habits: routineOf })} aria-label={g.key === 'back' ? 'Mulai yang terlewat' : `Mulai rutinitas ${g.label.toLowerCase()}`}>
+                  <button className="link-btn" onClick={() => setRoutine({ title: g.key === BACK ? g.label : g.key === 'anytime' ? 'Rutinitas' : `Rutinitas ${g.label.toLowerCase()}`, habits: routineOf })} aria-label={g.key === BACK ? 'Mulai yang terlewat' : `Mulai rutinitas ${g.label.toLowerCase()}`}>
                     <Icon name="play" size={14} /> Mulai
                   </button>
                 )}
@@ -216,10 +230,10 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
                   );
                 })()}
               </h3>
-              {g.key === 'back' && <p className="muted small back-note">Jadwal terakhir terlewat. Kerjakan hari ini supaya tidak terlewat dua kali.</p>}
+              {g.key === BACK && <p className="muted small back-note">Jadwal terakhir terlewat. Kerjakan hari ini supaya tidak terlewat dua kali.</p>}
               <ul className="habit-list">
                 {g.items.map((i) => (
-                  <HabitRow key={i.habit.id} habit={i.habit} value={i.value} done={i.done} mini={i.mini} skipped={i.skipped} nudge={g.key === 'back'} date={selected} locked={future} onEdit={onEdit} />
+                  <HabitRow key={i.habit.id} habit={i.habit} value={i.value} done={i.done} mini={i.mini} skipped={i.skipped} nudge={g.key === BACK} date={selected} locked={future} onEdit={onEdit} />
                 ))}
               </ul>
             </div>
@@ -240,6 +254,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (h: Habit)
         </aside>
       </div>
       {askHoliday && <HolidayDialog onClose={() => setAskHoliday(false)} />}
+      {reviewing && <ReviewDialog month={reviewing} onClose={() => setReviewing(null)} />}
       {recapOpen && <RecapStory from={recapFrom} onClose={() => { setRecapOpen(false); setRecapHidden(true); }} onShare={() => setSharing(true)} />}
       {routine && <Routine {...routine} onClose={() => setRoutine(null)} />}
       {yearOpen && <YearStory year={year} onClose={() => { setYearOpen(false); setYearHidden(true); }} onShare={() => setSharing(true)} />}
