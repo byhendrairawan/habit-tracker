@@ -29,7 +29,7 @@ export interface ReleaseInfo {
 }
 
 /** Harus sama dengan versi di package.json (dicek oleh tes). */
-export const VERSION = '1.13.0';
+export const VERSION = '1.14.0';
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}$/;
 
 declare module 'fastify' {

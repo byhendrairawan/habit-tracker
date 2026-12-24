@@ -37,6 +37,7 @@ const Settings = lazy(loadSettings);
 alsoPreload(loadHabits, loadProgress, loadSettings);
 
 const HabitForm = lazyPart(() => import('./components/HabitForm').then((m) => m.HabitForm));
+const ExploreDialog = lazyPart(() => import('./components/ExploreDialog').then((m) => m.ExploreDialog));
 const Onboarding = lazyPart(() => import('./components/Onboarding').then((m) => m.Onboarding));
 const Search = lazyPart(() => import('./components/Search').then((m) => m.Search));
 
@@ -56,6 +57,8 @@ const readRoute = (): Route => {
 
 export function App() {
   const [route, setRoute] = useState<Route>(readRoute);
+  // Dibuka di sini, bukan di layar: layar kosong berganti begitu kebiasaan pertama ditambahkan.
+  const [exploring, setExploring] = useState(false);
   const [form, setForm] = useState<{ habit?: Habit; preset?: HabitPreset } | null>(null);
   const [task, setTask] = useState<{ task?: Task; text?: string } | null>(null);
   const [searching, setSearching] = useState(false);
@@ -199,6 +202,7 @@ export function App() {
   }, [route, form, help, go, todayKey, locked]);
 
   const openAdd = useCallback(() => setForm({}), []);
+  const openExplore = useCallback(() => setExploring(true), []);
   const openEdit = useCallback((habit: Habit) => setForm({ habit }), []);
   const openSearch = useCallback(() => setSearching(true), []);
   const openTask = useCallback((t: Task | 'new') => setTask(t === 'new' ? {} : { task: t }), []);
@@ -223,7 +227,7 @@ export function App() {
             </button>
           ))}
         </nav>
-        <SideToday todayKey={todayKey} onClick={() => { setState({ selectedDate: todayKey }, false); go('today'); }} />
+        {route !== 'today' && <SideToday todayKey={todayKey} onClick={() => { setState({ selectedDate: todayKey }, false); go('today'); }} />}
         <div className="side-foot">
           {(update.status === 'available' || update.status === 'ready') && (
             <button className="update-badge" onClick={() => void applyUpdate(update.info)}><Glyph name="update" size={18} /> {update.status === 'ready' ? `Pasang versi ${update.info.version}` : `Versi ${update.info.version} tersedia`}</button>
@@ -235,8 +239,8 @@ export function App() {
       <main id="main" tabIndex={-1}>
         <ErrorBoundary resetKey={route}>
         <Suspense fallback={<ScreenSkeleton />}>
-          {route === 'today' && <Today onAdd={openAdd} onEdit={openEdit} onSearch={openSearch} onTask={openTask} />}
-          {route === 'habits' && <Habits onAdd={openAdd} onEdit={openEdit} openId={openId} onOpened={clearOpen} />}
+          {route === 'today' && <Today onAdd={openAdd} onExplore={openExplore} onEdit={openEdit} onSearch={openSearch} onTask={openTask} />}
+          {route === 'habits' && <Habits onAdd={openAdd} onExplore={openExplore} onEdit={openEdit} openId={openId} onOpened={clearOpen} />}
           {route === 'progress' && <Progress />}
           {route === 'settings' && <Settings onShortcuts={openHelp} />}
         </Suspense>
@@ -249,6 +253,7 @@ export function App() {
         {ROUTES.slice(2).map((r) => <Tab key={r.id} r={r} on={route === r.id} go={go} />)}
       </nav>
 
+      {exploring && <ExploreDialog onClose={() => setExploring(false)} />}
       {form && <HabitForm habit={form.habit} preset={form.preset} onClose={() => setForm(null)} />}
       {task && <TaskDialog task={task.task} text={task.text} date={route === 'today' ? selected : todayKey} onClose={() => setTask(null)} />}
       {searching && (

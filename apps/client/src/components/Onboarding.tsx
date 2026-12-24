@@ -1,27 +1,15 @@
 import { type Category, liveCategories, today } from '@habit/core';
 import { useMemo, useState } from 'react';
+import { ideaSummary } from '../lib/format';
 import { type HabitInput, actions, getState, useStore } from '../lib/store';
+import { IDEAS, STARTER_COUNT } from '../lib/ideas';
 import { CatTile } from './Categories';
 import { EmptyGarden } from './EmptyGarden';
 import { HabitTile } from './Glyph';
 import { Icon } from './Icon';
 
-const h = (name: string, icon: string, color: string, target = 1, unit = 'kali', timeOfDay: HabitInput['timeOfDay'] = 'anytime', reminder: string | null = null, extra: Partial<HabitInput> = {}): HabitInput => ({
-  name, icon, color, frequency: { kind: 'daily' }, target, unit, timeOfDay, reminder, startDate: '', ...extra,
-});
-
-/** Kebiasaan awal yang disarankan per kategori bawaan. */
-export const STARTERS: Record<string, HabitInput[]> = {
-  'cat-kesehatan': [h('Minum air', 'water', '#2f6fb0', 8, 'gelas'), h('Makan sayur & buah', 'nutrition', '#1e6b47', 1, 'kali', 'afternoon'), h('Tidur sebelum jam 11', 'sleep', '#6d55c7', 1, 'kali', 'evening', '22:00'), h('Minum vitamin', 'vitamin', '#c2415d', 1, 'kali', 'morning')],
-  'cat-kebugaran': [h('Jalan kaki', 'walk', '#14857a', 20, 'menit', 'afternoon'), h('Olahraga', 'strength', '#cf6a2c', 30, 'menit', 'morning', '07:00', { frequency: { kind: 'weekdays', days: [1, 3, 5] } }), h('Peregangan', 'run', '#cf6a2c', 5, 'menit', 'morning')],
-  'cat-pikiran': [h('Meditasi', 'meditate', '#1e6b47', 10, 'menit', 'morning', '06:30'), h('Jurnal syukur', 'gratitude', '#c2415d', 1, 'kali', 'evening'), h('Tanpa gawai sebelum tidur', 'detox', '#56657a', 1, 'kali', 'evening')],
-  'cat-belajar': [h('Membaca', 'read', '#6d55c7', 10, 'halaman', 'evening', '20:00'), h('Belajar bahasa', 'language', '#2f6fb0', 15, 'menit'), h('Latihan koding', 'code', '#14857a', 30, 'menit')],
-  'cat-produktivitas': [h('Rencanakan hari', 'journal', '#2f6fb0', 1, 'kali', 'morning', '07:30'), h('Fokus tanpa gangguan', 'target', '#b7802f', 50, 'menit'), h('Bangun pagi', 'sun', '#b7802f', 1, 'kali', 'morning')],
-  'cat-keuangan': [h('Catat pengeluaran', 'save', '#b7802f', 1, 'kali', 'evening', '21:00'), h('Menabung', 'save', '#1e6b47', 1, 'kali', 'anytime', null, { frequency: { kind: 'perWeek', times: 1 } })],
-  'cat-rumah': [h('Rapikan tempat tidur', 'clean', '#56657a', 1, 'kali', 'morning'), h('Bersih-bersih 10 menit', 'clean', '#14857a', 10, 'menit', 'evening'), h('Siram tanaman', 'grow', '#1e6b47', 1, 'kali', 'morning', null, { frequency: { kind: 'everyN', every: 2 } })],
-  'cat-sosial': [h('Hubungi keluarga', 'smile', '#d0662b', 1, 'kali', 'anytime', null, { frequency: { kind: 'perWeek', times: 2 } }), h('Ucapkan terima kasih', 'gratitude', '#c2415d')],
-  'cat-rohani': [h('Sholat tepat waktu', 'pray', '#1e6b47', 5, 'kali'), h('Mengaji', 'read', '#1e6b47', 1, 'halaman', 'evening'), h('Dzikir pagi', 'pray', '#14857a', 1, 'kali', 'morning')],
-};
+/** Kebiasaan awal per kategori: beberapa yang pertama dari pustaka kegiatan. */
+const STARTERS: Record<string, HabitInput[]> = Object.fromEntries(Object.entries(IDEAS).map(([id, list]) => [id, list.slice(0, STARTER_COUNT)]));
 
 /**
  * Sambutan pertama: nama, minat (kategori), lalu kebiasaan awal yang sudah dipilihkan.
@@ -104,7 +92,7 @@ export function Onboarding({ onSignIn }: { onSignIn: () => void }) {
                   <label className={sel.has(s.key) ? 'on' : ''}>
                     <input type="checkbox" checked={sel.has(s.key)} onChange={() => toggle(s.key)} />
                     <HabitTile icon={s.t.icon} color={s.t.color} size="sm" />
-                    <span className="grow"><strong>{s.t.name}</strong><span className="muted small">{s.cat.name}{s.t.target > 1 ? ` · ${s.t.target} ${s.t.unit}` : ''}</span></span>
+                    <span className="grow"><strong>{s.t.name}</strong><span className="muted small">{ideaSummary(s.t)}</span></span>
                   </label>
                 </li>
               ))}

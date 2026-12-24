@@ -63,6 +63,12 @@ export function progressLabel(h: Habit, value: number) {
   return `${fmtNum(value)}/${fmtNum(h.target)} ${h.unit}`;
 }
 
+/** Jadwal dan jumlah kegiatan siap pakai: "3× per minggu, 20 menit". */
+export function ideaSummary(h: Pick<Habit, 'kind' | 'frequency' | 'target' | 'unit'>) {
+  if (h.kind === 'avoid') return 'Dihindari';
+  return `${frequencyLabel(h.frequency)}${h.target > 1 || h.unit !== 'kali' ? `, ${fmtNum(h.target)} ${h.unit}` : ''}`;
+}
+
 /** Nama warna palet, untuk label pembaca layar. */
 export const COLOR_NAME: Record<string, string> = { '#1e6b47': 'zamrud', '#2f6fb0': 'safir', '#6d55c7': 'kecubung', '#c2415d': 'garnet', '#cf6a2c': 'tembaga', '#b7802f': 'emas', '#14857a': 'toska', '#56657a': 'batu tulis', '#d0662b': 'terakota' };
 

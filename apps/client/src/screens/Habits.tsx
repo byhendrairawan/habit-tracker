@@ -12,6 +12,7 @@ import { Modal } from '../components/Modal';
 import { soloIndex } from '../lib/data';
 import { DAY_SHORT, TIME_LABEL, clip, fmtNum, fullDate, habitScheduleLabel, identityLabel, longDate, pairLabel, pct, planSentence, shortDate, whereLabel } from '../lib/format';
 import { MOODS } from '../components/NoteDialog';
+import { ALL_IDEAS } from '../lib/ideas';
 import { useData, useToday } from '../lib/hooks';
 import { lazyPart } from '../lib/parts';
 import { haptic } from '../lib/platform';
@@ -27,7 +28,7 @@ import { catKey } from '@habit/core';
 const PackDialog = lazyPart(() => import('../components/PackDialog').then((m) => m.PackDialog));
 const ScoreCard = lazyPart(() => import('../components/ScoreCard').then((m) => m.ScoreCard));
 
-export function Habits({ onAdd, onEdit, openId, onOpened }: { onAdd: () => void; onEdit: (h: Habit) => void; openId?: string | null; onOpened?: () => void }) {
+export function Habits({ onAdd, onExplore, onEdit, openId, onOpened }: { onAdd: () => void; onExplore: () => void; onEdit: (h: Habit) => void; openId?: string | null; onOpened?: () => void }) {
   const { habits, idx } = useData();
   const t = useToday();
   const [showArchived, setShowArchived] = useState(false);
@@ -122,16 +123,14 @@ export function Habits({ onAdd, onEdit, openId, onOpened }: { onAdd: () => void;
   return (
     <section className="screen habits">
       <header className="screen-head">
-        <div>
-          <h1 className="title">Kebiasaan</h1>
-          <p className="subtitle">{habits.length - archivedCount} aktif{archivedCount ? `, ${archivedCount} diarsipkan` : ''}</p>
-        </div>
+        <h1 className="title">Kebiasaan</h1>
         <div className="head-actions">
           {canSort && (
             <button className={`btn ghost${sort ? ' on' : ''}`} aria-pressed={sort} onClick={() => setSorting(!sort)}>{sort ? 'Selesai' : 'Urutkan'}</button>
           )}
           <button className="btn primary wide-only" onClick={onAdd}><Icon name="plus" size={18} /> Baru</button>
           <Menu label="Pilihan layar Kebiasaan" items={[
+            { label: 'Jelajahi kebiasaan', icon: <Icon name="search" size={16} />, run: () => onExplore() },
             { label: 'Kategori', icon: <Icon name="tag" size={16} />, run: () => setManaging(true) },
             { label: 'Paket', icon: <Icon name="habits" size={16} />, run: () => setPacks(true) },
             { label: 'Kartu skor', icon: <Icon name="note" size={16} />, run: () => setScoring(true) },
@@ -140,15 +139,15 @@ export function Habits({ onAdd, onEdit, openId, onOpened }: { onAdd: () => void;
       </header>
       <div className="toolbar">
       <div className="segmented small" role="group" aria-label="Filter">
-        <button className={!showArchived ? 'on' : ''} aria-pressed={!showArchived} onClick={() => setShowArchived(false)}>Aktif</button>
-        <button className={showArchived ? 'on' : ''} aria-pressed={showArchived} onClick={() => setShowArchived(true)}>Arsip</button>
+        <button className={!showArchived ? 'on' : ''} aria-pressed={!showArchived} onClick={() => setShowArchived(false)}>Aktif <span className="num">{habits.length - archivedCount}</span></button>
+        <button className={showArchived ? 'on' : ''} aria-pressed={showArchived} onClick={() => setShowArchived(true)}>Arsip{archivedCount > 0 && <> <span className="num">{archivedCount}</span></>}</button>
       </div>
       {habits.length > 6 && <SearchField value={q} onChange={setQ} label="Cari kebiasaan" />}
       </div>
       <CatFilter cats={cats} value={activeCat} onChange={setCat} />
       {sort && <p className="muted small hint-line">Seret <Icon name="grip" size={14} strokeWidth={3} /> untuk mengubah urutan.</p>}
       {list.length === 0 ? (
-        <p className="muted center pad">{needle ? 'Tidak ada kebiasaan dengan nama itu.' : showArchived ? 'Tidak ada kebiasaan diarsipkan.' : 'Belum ada kebiasaan. Tekan + untuk memulai.'}</p>
+        <p className="muted center pad">{needle ? 'Tidak ada kebiasaan dengan nama itu.' : showArchived ? 'Tidak ada kebiasaan diarsipkan.' : 'Belum ada kebiasaan.'}</p>
       ) : (
         <ul className="manage-list" ref={listRef}>
           {list.map((h, i) => {
@@ -176,6 +175,7 @@ export function Habits({ onAdd, onEdit, openId, onOpened }: { onAdd: () => void;
           })}
         </ul>
       )}
+      {!habits.length && <button className="btn center-btn" onClick={() => onExplore()}>Jelajahi {ALL_IDEAS.length} kebiasaan</button>}
       {pausing && <PauseDialog habit={pausing} onClose={() => setPausing(null)} />}
       {packs && <PackDialog onClose={() => setPacks(false)} />}
       {scoring && <ScoreCard onClose={() => setScoring(false)} />}
@@ -198,9 +198,9 @@ const RowBody = memo(function RowBody({ habit: h, today: t, days, onOpen }: { ha
         <span className="habit-meta">
           {isPaused(h, t) && <span className="paused">Dijeda sampai {shortDate(h.pausedUntil!)}</span>}
           <span>{habitScheduleLabel(h)}</span>
-          <span>{TIME_LABEL[h.timeOfDay]}</span>
           {isAvoid(h) || h.frequency.kind === 'weeklyTotal' || h.target <= 1 ? null : <span>{fmtNum(h.target)} {h.unit}</span>}
-          {h.category && <span>{h.category}</span>}
+          <span className="extra">{TIME_LABEL[h.timeOfDay].toLowerCase()}</span>
+          {h.category && <span className="extra">{h.category}</span>}
         </span>
         {!h.archived && <WeekDots habit={h} idx={idx} today={t} />}
       </span>
@@ -267,7 +267,8 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
       <div className="form-preview" style={{ marginBottom: 16 }}>
         <HabitTile icon={habit.icon} color={habit.color} size="lg" />
         <div>
-          <p className="muted small">{habitScheduleLabel(habit)}{avoid || habit.frequency.kind === 'weeklyTotal' ? '' : ` · target ${fmtNum(habit.target)} ${habit.unit}`}{habit.category ? ` · ${habit.category}` : ''} · mulai {fullDate(habit.startDate)}</p>
+          <p className="muted small">{habitScheduleLabel(habit)}{avoid || habit.frequency.kind === 'weeklyTotal' ? '' : `, ${fmtNum(habit.target)} ${habit.unit}`}</p>
+          <p className="muted small">{habit.category ? `${habit.category}, dimulai` : 'Dimulai'} {fullDate(habit.startDate)}</p>
           {(plan || whereLabel(habit) || habit.pair) && <p className="muted small">{plan || whereLabel(habit) || pairLabel(habit)}</p>}
           {habit.mini && <p className="muted small">Versi kecil: {habit.mini}</p>}
           {who && <p className="muted small">{identityLabel(habit)}: {fmtNum(who.total)} suara, {fmtNum(who.week)} sejak Senin</p>}
@@ -278,7 +279,7 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
         <div className="challenge" role="group" aria-label="Tantangan">
           <strong>{d.ch.status === 'won' ? 'Tantangan selesai' : d.ch.status === 'over' ? 'Tantangan berakhir' : `Tantangan hari ke-${d.ch.day} dari ${habit.goalDays}`}</strong>
           <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={d.ch.goal} aria-valuenow={d.ch.done}><i style={{ width: `${(d.ch.done / d.ch.goal) * 100}%` }} /></div>
-          <span className="muted small">{d.ch.done} dari {d.ch.goal} hari terjadwal tercapai · berakhir {longDate(d.ch.end)}</span>
+          <span className="muted small">{d.ch.done} dari {d.ch.goal} hari terjadwal tercapai, berakhir {longDate(d.ch.end)}</span>
         </div>
       )}
       {d.aim && <div className="challenge aim" role="group" aria-label="Sasaran" style={{ ['--habit' as string]: habit.color }}><AimBar habit={habit} p={d.aim} /></div>}

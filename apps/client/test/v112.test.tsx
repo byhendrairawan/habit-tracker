@@ -37,7 +37,7 @@ describe('tugas', () => {
     expect(tasks()).toMatchObject([{ text: 'Bayar listrik', date: T, time: '09:30' }]);
     fireEvent.click(screen.getByLabelText('Tandai tugas Bayar listrik selesai'));
     expect(tasks()[0]!.doneOn).toBe(T);
-    expect(screen.getAllByText('0 dari 1').length).toBeGreaterThan(0); // hanya kebiasaan yang dihitung
+    expect(document.querySelector('.hero-title')!.textContent).toBe('0 dari 1 kebiasaan'); // hanya kebiasaan yang dihitung
     fireEvent.click(screen.getByLabelText('Batalkan tugas Bayar listrik'));
     expect(tasks()[0]).not.toHaveProperty('doneOn');
     fireEvent.click(screen.getByLabelText('Pilihan untuk tugas Bayar listrik'));

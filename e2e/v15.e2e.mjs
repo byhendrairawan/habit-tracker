@@ -52,7 +52,8 @@ try {
   log('Sambutan: nama, area hidup, dan kebiasaan awal dibuat');
 
   // 2. Susun per kategori
-  await clickText(d, 'button', 'Kategori');
+  await (await d.waitForSelector('button[aria-label="Pilihan layar Hari Ini"]')).click();
+  await clickText(d, 'button[@role="menuitem"]', 'Susun menurut kategori');
   await d.waitForSelector('.group-title.by-cat');
   const title = await d.$eval('.group-title.by-cat', (e) => e.textContent);
   assert.ok(title.includes('Pikiran'), `judul kategori: ${title}`);

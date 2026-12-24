@@ -23,7 +23,8 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, onClose: () => 
     const token = { close: () => close.current() };
     stack.push(token);
     const prev = document.activeElement as HTMLElement | null;
-    const first = ref.current?.querySelector<HTMLElement>('input, select, textarea, button:not(.modal-x)');
+    // `data-first`: dialog untuk melihat-lihat tidak langsung membuka papan ketik di HP.
+    const first = ref.current?.querySelector<HTMLElement>('[data-first]') ?? ref.current?.querySelector<HTMLElement>('input, select, textarea, button:not(.modal-x)');
     first?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (stack[stack.length - 1] !== token) return;

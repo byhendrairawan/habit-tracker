@@ -1,6 +1,7 @@
 import { today } from '@habit/core';
 import { useMemo, useState } from 'react';
-import { habitScheduleLabel, progressLabel, whereLabel } from '../lib/format';
+import { ideaSummary, whereLabel } from '../lib/format';
+import { ideaKey as key } from '../lib/ideas';
 import { PACKS, type Pack } from '../lib/packs';
 import { type HabitInput, actions, getState, useStore } from '../lib/store';
 import { toast } from '../lib/toast';
@@ -8,16 +9,11 @@ import { HabitTile } from './Glyph';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 
-const key = (s: string) => s.trim().toLowerCase();
-
-/** Jadwal dan jumlahnya dalam satu baris: "Setiap hari, 5 menit". */
-const summary = (h: HabitInput) => {
-  const x = { ...h, id: '', archived: false, sortOrder: 0, createdAt: 0, updatedAt: 0, deleted: false };
-  return [habitScheduleLabel(x), h.target > 1 || h.unit !== 'kali' ? progressLabel(x, 0).split('/')[1] : '', whereLabel(h)].filter(Boolean).join(' · ');
-};
+/** Jadwal dan jumlahnya dalam satu baris: "Setiap hari, 5 menit. Setelah sarapan". */
+const summary = (h: HabitInput) => [ideaSummary(h), whereLabel(h)].filter(Boolean).join('. ');
 
 /** Kumpulan kebiasaan siap pakai: pilih paket, lepas centang yang tidak cocok, lalu tambahkan sekaligus. */
-export function PackDialog({ onClose, onAdded }: { onClose: () => void; onAdded?: () => void }) {
+export function PackDialog({ onClose, onAdded }: { onClose: () => void; onAdded?: (n: number) => void }) {
   const [pack, setPack] = useState<Pack | null>(null);
   const habits = useStore((s) => s.habits);
   const tracked = useMemo(() => new Set(Object.values(habits).filter((h) => !h.deleted).map((h) => key(h.name))), [habits]);
@@ -35,7 +31,7 @@ export function PackDialog({ onClose, onAdded }: { onClose: () => void; onAdded?
     const ids = picked.map((h) => actions.addHabit({ ...h, startDate: today(), ...(cat && !cat.deleted && { category: cat.name }) }).id);
     toast({ title: `${ids.length} kebiasaan ditambahkan`, body: pack.name, icon: 'check', action: { label: 'Urungkan', run: () => ids.forEach((id) => actions.deleteHabit(id)) } });
     onClose();
-    onAdded?.();
+    onAdded?.(ids.length);
   };
   return (
     <Modal title={pack?.name ?? 'Paket kebiasaan'} onClose={onClose}

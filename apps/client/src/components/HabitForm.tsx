@@ -4,16 +4,17 @@ import { CategoryManager, CategoryPicker } from './Categories';
 import { lazyPart } from '../lib/parts';
 import { healthAvailable, requestHealth } from '../lib/health';
 import { toast } from '../lib/toast';
-import { COLOR_NAME, cleanCue, cleanIdentity, cleanPair, cleanPlace, DAY_SHORT, TIME_LABEL, WEEK_ORDER, fmtNum, planSentence, shortDate } from '../lib/format';
+import { COLOR_NAME, ideaSummary, cleanCue, cleanIdentity, cleanPair, cleanPlace, DAY_SHORT, TIME_LABEL, WEEK_ORDER, fmtNum, planSentence, shortDate } from '../lib/format';
 import { keepSkips, stepFor } from '../lib/checkin';
-import { type HabitInput, actions } from '../lib/store';
+import { type HabitInput, actions, useStore } from '../lib/store';
+import { ALL_IDEAS, type Idea, suggestIdeas } from '../lib/ideas';
 import { COLORS, TEMPLATES } from '../lib/templates';
 import { Glyph, HABIT_GLYPHS, HABIT_GLYPH_KEYS, HabitTile, habitGlyphKey } from './Glyph';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { NumberInput } from './NumberInput';
 
-const PackDialog = lazyPart(() => import('./PackDialog').then((m) => m.PackDialog));
+const ExploreDialog = lazyPart(() => import('./ExploreDialog').then((m) => m.ExploreDialog));
 
 export const ICONS = HABIT_GLYPH_KEYS;
 type FreqKind = Frequency['kind'];
@@ -25,6 +26,26 @@ const MAX_REMINDERS = 5;
 
 /** Kata kunci nama -> ikon, untuk menyarankan ikon otomatis saat mengetik nama. */
 const ICON_HINTS: [string, string[]][] = [
+  ['call', ['telepon', 'hubungi', 'telpon']],
+  ['mosque', ['masjid', 'tahajud']],
+  ['bed', ['kasur', 'seprai', 'tempat tidur']],
+  ['laundry', ['cuci baju', 'mencuci baju', 'setrika', 'laundry']],
+  ['trash', ['sampah']],
+  ['dental', ['gigi', 'sikat', 'floss']],
+  ['gift', ['sedekah', 'donasi', 'infak', 'zakat']],
+  ['meal', ['puasa', 'sahur']],
+  ['skincare', ['skincare', 'wajah', 'muka']],
+  ['mail', ['email', 'surel']],
+  ['camera', ['foto', 'memotret', 'potret']],
+  ['headphones', ['podcast']],
+  ['cart', ['belanja']],
+  ['ball', ['futsal', 'bola', 'badminton', 'basket', 'tenis', 'voli']],
+  ['stairs', ['tangga']],
+  ['eye', ['mata']],
+  ['pulse', ['tekanan darah', 'tensi', 'timbang']],
+  ['wind', ['napas', 'nafas']],
+  ['stretch', ['yoga', 'peregangan', 'pilates', 'stretching']],
+  ['puzzle', ['catur', 'sudoku', 'teka']],
   ['smoke', ['rokok', 'merokok', 'vape']],
   ['sweet', ['gula', 'manis', 'permen', 'soda', 'ngemil']],
   ['cook', ['masak', 'memasak']],
@@ -33,7 +54,7 @@ const ICON_HINTS: [string, string[]][] = [
   ['family', ['keluarga', 'orang tua', 'anak', 'istri', 'suami']],
   ['game', ['gim', 'game', 'ngegame']],
   ['water', ['minum', 'air', 'water']],
-  ['meditate', ['meditasi', 'napas', 'nafas', 'yoga', 'mindful']],
+  ['meditate', ['meditasi', 'mindful']],
   ['run', ['lari', 'jogging', 'run']],
   ['swim', ['renang', 'berenang', 'swim']],
   ['bike', ['sepeda', 'gowes', 'bike']],
@@ -52,7 +73,6 @@ const ICON_HINTS: [string, string[]][] = [
   ['detox', ['hp', 'gawai', 'sosmed', 'medsos', 'layar']],
   ['learn', ['belajar', 'kursus', 'study']],
   ['save', ['tabung', 'nabung', 'menabung', 'uang', 'hemat']],
-  ['dental', ['gigi', 'sikat', 'floss']],
   ['tea', ['teh', 'kopi']],
   ['code', ['koding', 'coding', 'program', 'kode']],
   ['language', ['bahasa', 'inggris', 'english', 'kosakata', 'arab']],
@@ -71,41 +91,42 @@ export function suggestIcon(name: string): string | null {
 /** Jumlah ikon yang tampil sebelum "Semua ikon" dibuka. */
 const ICON_PEEK = 12;
 
-/** Isian awal untuk kebiasaan baru, mis. dari kartu skor. */
-export type HabitPreset = Partial<Pick<Habit, 'name' | 'kind' | 'cue'>>;
+/** Isian awal untuk kebiasaan baru, mis. dari kartu skor atau pustaka kegiatan. */
+export type HabitPreset = Partial<HabitInput>;
 
 export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: HabitPreset; onClose: () => void }) {
-  const [name, setName] = useState(habit?.name ?? preset?.name ?? '');
-  const [icon, setIcon] = useState(habit ? habitGlyphKey(habit.icon) ?? habit.icon : suggestIcon(preset?.name ?? '') ?? 'check');
-  const [color, setColor] = useState(habit?.color ?? COLORS[0]!);
-  const [kind, setKind] = useState<FreqKind>(habit?.frequency.kind ?? 'daily');
-  const [days, setDays] = useState<number[]>(habit?.frequency.kind === 'weekdays' ? habit.frequency.days : [1, 2, 3, 4, 5]);
-  const [times, setTimes] = useState(habit?.frequency.kind === 'perWeek' ? habit.frequency.times : 3);
-  const [monthTimes, setMonthTimes] = useState(habit?.frequency.kind === 'perMonth' ? habit.frequency.times : 4);
-  const [every, setEvery] = useState(habit?.frequency.kind === 'everyN' ? habit.frequency.every : 2);
-  const [habitKind, setHabitKind] = useState<HabitKind>(habit?.kind ?? preset?.kind ?? 'build');
-  const [category, setCategory] = useState(habit?.category ?? '');
-  const [goalOn, setGoalOn] = useState(!!habit?.goalDays);
-  const [goalDays, setGoalDays] = useState(habit?.goalDays ?? 30);
-  const [target, setTarget] = useState(String(habit?.target ?? 1));
-  const [unit, setUnit] = useState(habit?.unit ?? 'kali');
-  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(habit?.timeOfDay ?? 'anytime');
-  const [reminders, setReminders] = useState<string[]>(habit ? remindersOf(habit) : []);
-  const [startDate, setStartDate] = useState(habit?.startDate ?? today());
-  const [health, setHealth] = useState<HealthSource | ''>(habit?.health ?? '');
-  const [cue, setCue] = useState(habit?.cue ?? preset?.cue ?? '');
-  const [place, setPlace] = useState(habit?.place ?? '');
-  const [pair, setPair] = useState(habit?.pair ?? '');
-  const [mini, setMini] = useState(habit?.mini ?? '');
-  const [identity, setIdentity] = useState(habit?.identity ?? '');
-  const [step, setStep] = useState(habit?.step ? String(habit.step) : '');
-  const [aimOn, setAimOn] = useState(!!habit?.aim);
-  const [aimTotal, setAimTotal] = useState(habit?.aim ? String(habit.aim.total) : '');
-  const [aimBy, setAimBy] = useState(habit?.aim?.by ?? '');
+  const from: HabitPreset | undefined = habit ?? preset;
+  const [name, setName] = useState(from?.name ?? '');
+  const [icon, setIcon] = useState(from?.icon ? habitGlyphKey(from.icon) ?? from.icon : suggestIcon(from?.name ?? '') ?? 'check');
+  const [color, setColor] = useState(from?.color ?? COLORS[0]!);
+  const [kind, setKind] = useState<FreqKind>(from?.frequency?.kind ?? 'daily');
+  const [days, setDays] = useState<number[]>(from?.frequency?.kind === 'weekdays' ? from.frequency.days : [1, 2, 3, 4, 5]);
+  const [times, setTimes] = useState(from?.frequency?.kind === 'perWeek' ? from.frequency.times : 3);
+  const [monthTimes, setMonthTimes] = useState(from?.frequency?.kind === 'perMonth' ? from.frequency.times : 4);
+  const [every, setEvery] = useState(from?.frequency?.kind === 'everyN' ? from.frequency.every : 2);
+  const [habitKind, setHabitKind] = useState<HabitKind>(from?.kind ?? 'build');
+  const [category, setCategory] = useState(from?.category ?? '');
+  const [goalOn, setGoalOn] = useState(!!from?.goalDays);
+  const [goalDays, setGoalDays] = useState(from?.goalDays ?? 30);
+  const [target, setTarget] = useState(String(from?.target ?? 1));
+  const [unit, setUnit] = useState(from?.unit ?? 'kali');
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(from?.timeOfDay ?? 'anytime');
+  const [reminders, setReminders] = useState<string[]>(habit ? remindersOf(habit) : preset?.reminders ?? (preset?.reminder ? [preset.reminder] : []));
+  const [startDate, setStartDate] = useState(from?.startDate || today());
+  const [health, setHealth] = useState<HealthSource | ''>(from?.health ?? '');
+  const [cue, setCue] = useState(from?.cue ?? '');
+  const [place, setPlace] = useState(from?.place ?? '');
+  const [pair, setPair] = useState(from?.pair ?? '');
+  const [mini, setMini] = useState(from?.mini ?? '');
+  const [identity, setIdentity] = useState(from?.identity ?? '');
+  const [step, setStep] = useState(from?.step ? String(from.step) : '');
+  const [aimOn, setAimOn] = useState(!!from?.aim);
+  const [aimTotal, setAimTotal] = useState(from?.aim ? String(from.aim.total) : '');
+  const [aimBy, setAimBy] = useState(from?.aim?.by ?? '');
   const [managing, setManaging] = useState(false);
-  const [packs, setPacks] = useState(false);
+  const [explore, setExplore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [iconTouched, setIconTouched] = useState(!!habit);
+  const [iconTouched, setIconTouched] = useState(!!from?.icon);
   const [allIcons, setAllIcons] = useState(false);
   const [more, setMore] = useState(!!habit || !!preset?.cue);
 
@@ -147,9 +168,18 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
     setName(t.name); setIcon(t.icon); setColor(t.color); setKind(t.frequency.kind);
     if (t.frequency.kind === 'weekdays') setDays(t.frequency.days);
     if (t.frequency.kind === 'perWeek') setTimes(t.frequency.times);
+    if (t.frequency.kind === 'perMonth') setMonthTimes(t.frequency.times);
+    if (t.frequency.kind === 'everyN') setEvery(t.frequency.every);
     setTarget(String(t.target)); setUnit(t.unit); setTimeOfDay(t.timeOfDay); setReminders(t.reminder ? [t.reminder] : []);
     if (t.category) setCategory(t.category);
     setMini(t.mini ?? '');
+  };
+
+  const catNames = useStore((st) => st.categories);
+  const ideas = habit || iconTouched ? [] : suggestIdeas(name, avoid);
+  const applyIdea = (i: Idea) => {
+    const c = catNames[i.cat];
+    applyTemplate({ ...i.habit, ...(c && !c.deleted && !category && { category: c.name }) });
   };
 
   const submit = async (e: FormEvent) => {
@@ -212,6 +242,13 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
             <input value={name} onChange={(e) => onName(e.target.value)} maxLength={80} placeholder="mis. Minum air" required enterKeyHint="done" />
           </label>
         </div>
+        {ideas.length > 0 && (
+          <ul className="name-ideas" aria-label="Saran kegiatan">
+            {ideas.map((i) => (
+              <li key={i.habit.name}><button type="button" onClick={() => applyIdea(i)}><HabitTile icon={i.habit.icon} color={i.habit.color} size="sm" /><span className="grow">{i.habit.name}</span><span className="muted small">{ideaSummary(i.habit)}</span></button></li>
+            ))}
+          </ul>
+        )}
         <div className="segmented kind-pick" role="group" aria-label="Jenis kebiasaan">
           <button type="button" className={!avoid ? 'on' : ''} aria-pressed={!avoid} onClick={() => setHabitKind('build')}>Bangun kebiasaan</button>
           <button type="button" className={avoid ? 'on' : ''} aria-pressed={avoid} onClick={() => setHabitKind('avoid')}>Hindari kebiasaan</button>
@@ -223,7 +260,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
             {TEMPLATES.map((t) => (
               <button type="button" key={t.name} className="chip" onClick={() => applyTemplate(t)}><HabitTile icon={t.icon} color={t.color} size="sm" /> {t.name}</button>
             ))}
-            <button type="button" className="link small-link" onClick={() => setPacks(true)}>Lihat paket kebiasaan</button>
+            <button type="button" className="link small-link" onClick={() => setExplore(true)}>Jelajahi {ALL_IDEAS.length} kebiasaan</button>
           </div>
         )}
         <fieldset className="field">
@@ -430,7 +467,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
         {error && <p className="form-error" role="alert">{error}</p>}
       </form>
       {managing && <CategoryManager onClose={() => setManaging(false)} />}
-      {packs && <PackDialog onClose={() => setPacks(false)} onAdded={onClose} />}
+      {explore && <ExploreDialog onClose={(added) => { setExplore(false); if (added) onClose(); }} />}
     </Modal>
   );
 }
