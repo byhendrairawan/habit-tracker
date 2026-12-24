@@ -1,4 +1,4 @@
-import { mergeInto, validateCategory, validateCheckIn, validateHabit, validateReview, validateScore } from '@habit/core';
+import { mergeInto, validateCategory, validateCheckIn, validateDayNote, validateHabit, validateReview, validateScore, validateTask } from '@habit/core';
 import { ApiError, api } from './api';
 import { type State, actions, getState, isCounter, setChangeHandler, setState } from './store';
 
@@ -59,23 +59,27 @@ async function pushPull(): Promise<number | null> {
   const categories = take(s.dirtyCategories, s.categories, validateCategory, BATCH);
   const reviews = take(s.dirtyReviews, s.reviews, validateReview, BATCH);
   const scores = take(s.dirtyScores, s.scores, validateScore, BATCH);
-  const checkins = take(s.dirtyCheckins, s.checkins, validateCheckIn, Math.max(1, BATCH - habits.length - categories.length - reviews.length - scores.length))
+  const tasks = take(s.dirtyTasks, s.tasks, validateTask, BATCH);
+  const days = take(s.dirtyDays, s.days, validateDayNote, BATCH);
+  const checkins = take(s.dirtyCheckins, s.checkins, validateCheckIn, Math.max(1, BATCH - habits.length - categories.length - reviews.length - scores.length - tasks.length - days.length))
     .map((c) => (s.bases[c.id] !== undefined && c.value >= 0 && isCounter(s.habits[c.habitId]) ? { ...c, base: s.bases[c.id] } : c));
   const prefs = s.prefsDirty && s.prefsUpdatedAt > 0 ? [actions.prefsDoc()] : [];
-  const sent = new Map<string, number>([...habits, ...checkins, ...categories, ...reviews, ...scores].map((r) => [r.id, r.updatedAt]));
+  const sent = new Map<string, number>([...habits, ...checkins, ...categories, ...reviews, ...scores, ...tasks, ...days].map((r) => [r.id, r.updatedAt]));
   const sentPrefs = s.prefsUpdatedAt;
   // Keluar, ganti akun, atau hapus data selama permintaan berjalan: jawabannya bukan lagi untuk data yang sekarang.
   const sameSession = () => getState().auth === s.auth;
   if (s.sync.status !== 'syncing') setState((st) => ({ sync: { ...st.sync, status: 'syncing' } }), false);
   try {
-    const res = await api.sync(s.auth.server, s.auth.token, { cursor: s.cursor, habits, checkins, categories, prefs, reviews, scores });
+    const res = await api.sync(s.auth.server, s.auth.token, { cursor: s.cursor, habits, checkins, categories, prefs, reviews, scores, tasks, days });
     if (!sameSession()) return null;
     const cats = res.categories ?? [];
     const revs = res.reviews ?? [];
     const scs = res.scores ?? [];
+    const tks = res.tasks ?? [];
+    const dys = res.days ?? [];
     // Server lama tidak mengenal jenis ini: biarkan menunggu di perangkat sampai servernya diperbarui.
-    const unknown = new Set([...(res.reviews ? [] : reviews), ...(res.scores ? [] : scores)].map((r) => r.id));
-    const quiet = !sent.size && !bad.size && !prefs.length && !res.habits.length && !res.checkins.length && !cats.length && !revs.length && !scs.length && res.cursor === s.cursor;
+    const unknown = new Set([...(res.reviews ? [] : reviews), ...(res.scores ? [] : scores), ...(res.tasks ? [] : tasks), ...(res.days ? [] : days)].map((r) => r.id));
+    const quiet = !sent.size && !bad.size && !prefs.length && !res.habits.length && !res.checkins.length && !cats.length && !revs.length && !scs.length && !tks.length && !dys.length && res.cursor === s.cursor;
     setState((st) => {
       const sync = { status: 'ok' as const, lastSyncAt: Date.now(), error: null };
       if (quiet) return { sync };
@@ -102,6 +106,8 @@ async function pushPull(): Promise<number | null> {
       const ks = merge(st.categories, cats);
       const rs = merge(st.reviews, revs);
       const ss = merge(st.scores, scs);
+      const ts = merge(st.tasks, tks);
+      const ds = merge(st.days, dys);
       const still = (ids: string[], map: Record<string, { updatedAt: number }>) => {
         const out = ids.filter((id) => !bad.has(id) && !replaced.has(id) && (!sent.has(id) || unknown.has(id) || map[id]?.updatedAt !== sent.get(id)));
         return out.length === ids.length ? ids : out;
@@ -114,12 +120,16 @@ async function pushPull(): Promise<number | null> {
         categories: ks,
         reviews: rs,
         scores: ss,
+        tasks: ts,
+        days: ds,
         cursor: res.cursor,
         dirtyHabits: still(st.dirtyHabits, hs),
         dirtyCheckins,
         dirtyCategories: still(st.dirtyCategories, ks),
         dirtyReviews: still(st.dirtyReviews, rs),
         dirtyScores: still(st.dirtyScores, ss),
+        dirtyTasks: still(st.dirtyTasks, ts),
+        dirtyDays: still(st.dirtyDays, ds),
         bases: Object.fromEntries(Object.entries(st.bases).filter(([id]) => waiting.has(id))),
         prefsDirty: st.prefsDirty && st.prefsUpdatedAt !== sentPrefs,
         sync,
@@ -141,7 +151,7 @@ async function pushPull(): Promise<number | null> {
 
 /** Catatan yang belum terkirim ke server. */
 export const pendingCount = (s: State) =>
-  s.dirtyHabits.length + s.dirtyCheckins.length + s.dirtyCategories.length + s.dirtyReviews.length + s.dirtyScores.length;
+  s.dirtyHabits.length + s.dirtyCheckins.length + s.dirtyCategories.length + s.dirtyReviews.length + s.dirtyScores.length + s.dirtyTasks.length + s.dirtyDays.length;
 
 export function syncSoon(ms = 1500) {
   if (!getState().auth) return;
@@ -159,6 +169,8 @@ export async function signedIn(server: string, token: string, email: string) {
     dirtyCategories: Object.keys(s.categories),
     dirtyReviews: Object.keys(s.reviews),
     dirtyScores: Object.keys(s.scores),
+    dirtyTasks: Object.keys(s.tasks),
+    dirtyDays: Object.keys(s.days),
     prefsDirty: s.prefsUpdatedAt > 0,
     bases: {},
   }));

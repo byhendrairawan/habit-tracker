@@ -72,7 +72,7 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
     if (!auth) return;
     try {
       const d = await api.snapshot(auth.server, auth.token, s.day);
-      setPending({ title: fmtDay(s.day), data: { habits: d.habits, checkins: d.checkins, categories: d.categories, prefs: d.prefs, reviews: d.reviews, scores: d.scores }, source: 'titik pemulihan server' });
+      setPending({ title: fmtDay(s.day), data: { habits: d.habits, checkins: d.checkins, categories: d.categories, prefs: d.prefs, reviews: d.reviews, scores: d.scores, tasks: d.tasks, days: d.days }, source: 'titik pemulihan server' });
     } catch (e) {
       toast({ title: 'Gagal memuat titik pemulihan', body: e instanceof ApiError ? e.message : 'Periksa koneksi', icon: 'alert', tone: 'red' });
     }
@@ -199,7 +199,7 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
 
         <section>
           <h3 className="sub-title">Ekspor & impor</h3>
-          <p className="muted small">JSON berisi semuanya (kebiasaan, check-in, kategori, setelan). CSV bisa dibuka di Excel atau Google Sheets.</p>
+          <p className="muted small">JSON berisi semuanya (kebiasaan, check-in, tugas, catatan, kategori, setelan). CSV bisa dibuka di Excel atau Google Sheets.</p>
           <div className="btn-row">
             <button className="btn ghost" onClick={() => void exportJson()}><Icon name="download" size={16} /> Ekspor JSON</button>
             <button className="btn ghost" onClick={() => void exportCsv()}><Icon name="download" size={16} /> Ekspor CSV</button>

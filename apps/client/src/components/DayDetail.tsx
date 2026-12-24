@@ -1,4 +1,4 @@
-import { type DateKey, dayItems, habitOn, isAvoid } from '@habit/core';
+import { type DateKey, dayItems, habitOn, isAvoid, tasksOn } from '@habit/core';
 import { useMemo } from 'react';
 import { longDate, progressLabel } from '../lib/format';
 import { useData, useToday } from '../lib/hooks';
@@ -13,6 +13,9 @@ export function DayDetail({ date, onClose }: { date: DateKey; onClose: () => voi
   const { habits, idx } = useData();
   const t = useToday();
   const checkins = useStore((s) => s.checkins);
+  const note = useStore((s) => { const d = s.days[date]; return d && !d.deleted ? d : undefined; });
+  const taskMap = useStore((s) => s.tasks);
+  const tasks = useMemo(() => tasksOn(Object.values(taskMap), date, t), [taskMap, date, t]);
   const day = useMemo(() => dayItems(habits.filter((h) => !h.archived), idx, date, t), [habits, idx, date, t]);
   const open = () => {
     setState({ selectedDate: date }, false);
@@ -29,7 +32,7 @@ export function DayDetail({ date, onClose }: { date: DateKey; onClose: () => voi
         <ul className="day-detail">
           {day.items.map(({ habit: h, value, done, mini, skipped }) => {
             const c = checkins[`${h.id}:${date}`];
-            const note = c && !c.deleted ? c : undefined;
+            const own = c && !c.deleted ? c : undefined;
             const avoid = isAvoid(h);
             const state = skipped ? 'Dilewati' : avoid ? (value > 0 ? `Terjadi ${value}×` : 'Bersih') : mini ? 'Versi kecil' : done ? 'Selesai' : value > 0 ? progressLabel(habitOn(h, date), value) : 'Belum';
             return (
@@ -37,14 +40,28 @@ export function DayDetail({ date, onClose }: { date: DateKey; onClose: () => voi
                 <HabitTile icon={h.icon} color={h.color} size="sm" done={done && !avoid} />
                 <span className="grow">
                   <strong>{h.name}</strong>
-                  {note?.note && <span className="muted small dd-note">{note.note}</span>}
+                  {own?.note && <span className="muted small dd-note">{own.note}</span>}
                 </span>
-                {note?.mood ? <span className="mood-face" title={MOODS[note.mood - 1]!.label}>{MOODS[note.mood - 1]!.face}</span> : null}
+                {own?.mood ? <span className="mood-face" title={MOODS[own.mood - 1]!.label}>{MOODS[own.mood - 1]!.face}</span> : null}
                 <span className="dd-state">{done && !avoid && <Glyph name="check" size={14} />} {state}</span>
               </li>
             );
           })}
         </ul>
+      )}
+      {tasks.length > 0 && (
+        <>
+          <h3 className="card-title dd-head">Tugas</h3>
+          <ul className="day-detail">
+            {tasks.map((x) => <li key={x.id} className={x.doneOn ? 'ok' : ''}><span className="grow">{x.text}</span><span className="dd-state">{x.doneOn && <Glyph name="check" size={14} />} {x.doneOn ? 'Selesai' : 'Belum'}</span></li>)}
+          </ul>
+        </>
+      )}
+      {note && (
+        <>
+          <h3 className="card-title dd-head">Catatan hari {note.mood ? <span className="mood-face" role="img" aria-label={MOODS[note.mood - 1]!.label} title={MOODS[note.mood - 1]!.label}>{MOODS[note.mood - 1]!.face}</span> : null}</h3>
+          {note.note && <p className="day-note-text">{note.note}</p>}
+        </>
       )}
     </Modal>
   );

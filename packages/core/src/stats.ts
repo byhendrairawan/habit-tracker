@@ -1,6 +1,7 @@
 import { addDays, diffDays, rangeKeys, today, weekStart, weekday } from './dates';
 import { type CheckInIndex, countsOn, isAvoid, isDoneOn, isDueOn, isMiniOn, isSkippedOn, perHabit, periodOf, periodProgressUntil, periodQuota, valueOn } from './schedule';
-import type { DateKey, Habit } from './types';
+import { moodByDay } from './mood';
+import type { DateKey, DayNote, Habit } from './types';
 
 const MAX_LOOKBACK_DAYS = 3650;
 
@@ -296,7 +297,7 @@ export function volumeStats(h: Habit, idx: CheckInIndex, todayKey: DateKey, week
   return { total, days, average: days ? total / days : 0, max, weeks: buckets };
 }
 
-/** Suasana hati per hari (rata-rata semua catatan hari itu) dan kaitannya dengan penyelesaian. */
+/** Suasana hati per hari (lihat moodByDay) dan kaitannya dengan penyelesaian. */
 export interface MoodStats {
   days: { date: DateKey; mood: number }[];
   average: number | null;
@@ -305,19 +306,8 @@ export interface MoodStats {
   lowRate: number | null;
 }
 
-export function moodStats(habits: Habit[], idx: CheckInIndex, from: DateKey, to: DateKey): MoodStats {
-  const by = new Map<DateKey, { sum: number; n: number }>();
-  for (const h of habits) {
-    if (h.deleted) continue;
-    for (const c of idx.get(h.id)?.values() ?? []) {
-      if (!c.mood || c.date < from || c.date > to) continue;
-      const m = by.get(c.date) ?? { sum: 0, n: 0 };
-      m.sum += c.mood;
-      m.n++;
-      by.set(c.date, m);
-    }
-  }
-  const days = [...by].map(([date, m]) => ({ date, mood: m.sum / m.n })).sort((a, b) => (a.date < b.date ? -1 : 1));
+export function moodStats(habits: Habit[], idx: CheckInIndex, from: DateKey, to: DateKey, notes: Record<string, DayNote> = {}): MoodStats {
+  const days = [...moodByDay(habits, idx, notes, from, to)].map(([date, mood]) => ({ date, mood })).sort((a, b) => (a.date < b.date ? -1 : 1));
   const rate = (pick: (m: number) => boolean) => {
     const rs = days.filter((d) => pick(d.mood)).map((d) => dayScore(habits, idx, d.date, to)).filter((s) => s.due > 0);
     return rs.length < 3 ? null : rs.reduce((a, s) => a + s.done / s.due, 0) / rs.length;

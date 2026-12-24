@@ -23,6 +23,22 @@ function Face({ mouth, fill }: { mouth: string; fill?: boolean }) {
   );
 }
 
+export function MoodPick({ value: m, onChange }: { value: number | null; onChange: (m: number | null) => void }) {
+  return (
+    <fieldset className="field">
+      <legend>Suasana hati</legend>
+      <div className="mood-pick" role="radiogroup" aria-label="Suasana hati">
+        {MOODS.map((x, i) => (
+          <button type="button" key={i} role="radio" aria-checked={m === i + 1} className={`mood${m === i + 1 ? ' on' : ''}`} onClick={() => onChange(m === i + 1 ? null : i + 1)}>
+            <span className="mood-face">{x.face}</span>
+            <span className="small">{x.label}</span>
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 export function NoteDialog({ habit, date, note, mood, onClose }: { habit: Habit; date: string; note: string; mood: number | null; onClose: () => void }) {
   const [text, setText] = useState(note);
   const [m, setM] = useState<number | null>(mood);
@@ -38,17 +54,7 @@ export function NoteDialog({ habit, date, note, mood, onClose }: { habit: Habit;
     >
       <div className="form">
         <p className="muted small">{longDate(date)}</p>
-        <fieldset className="field">
-          <legend>Suasana hati</legend>
-          <div className="mood-pick" role="radiogroup" aria-label="Suasana hati">
-            {MOODS.map((x, i) => (
-              <button type="button" key={i} role="radio" aria-checked={m === i + 1} className={`mood${m === i + 1 ? ' on' : ''}`} onClick={() => setM(m === i + 1 ? null : i + 1)}>
-                <span className="mood-face">{x.face}</span>
-                <span className="small">{x.label}</span>
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        <MoodPick value={m} onChange={setM} />
         <label className="field">
           <span>Catatan (opsional)</span>
           <textarea rows={4} maxLength={280} value={text} onChange={(e) => setText(e.target.value)} placeholder="Apa yang membantu atau menghambat hari ini?" />

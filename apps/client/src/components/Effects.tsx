@@ -13,10 +13,11 @@ export function Effects({ todayKey }: { todayKey: string }) {
   const habits = useStore((s) => s.habits);
   const checkins = useStore((s) => s.checkins);
   const settings = useStore((s) => s.settings);
+  const tasks = useStore((s) => s.tasks);
   useEffect(() => {
-    const t = setTimeout(() => void scheduleNotifications({ habits, checkins, settings }).catch(() => undefined), 800);
+    const t = setTimeout(() => void scheduleNotifications({ habits, checkins, settings, tasks }).catch(() => undefined), 800);
     return () => clearTimeout(t);
-  }, [habits, checkins, todayKey, settings.reminders, settings.dailySummary, settings.summaryTime]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [habits, checkins, tasks, todayKey, settings.reminders, settings.dailySummary, settings.summaryTime]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const t = setTimeout(() => {
       const list = Object.values(habits).filter((h) => !h.deleted && !h.archived);

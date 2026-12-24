@@ -1,5 +1,5 @@
 import { isValidKey } from './dates';
-import type { Category, CheckIn, Habit, PrefsDoc, Review, ScoreItem } from './types';
+import type { Category, CheckIn, DayNote, Habit, PrefsDoc, Review, ScoreItem, Task } from './types';
 
 export const HEALTH_SOURCES = ['steps', 'distance', 'calories', 'sleep', 'mindfulness', 'exercise'] as const;
 
@@ -7,6 +7,10 @@ export const HEALTH_SOURCES = ['steps', 'distance', 'calories', 'sleep', 'mindfu
 export const REVIEW_MAX = 500;
 /** Banyak target lama yang disimpan per kebiasaan. */
 export const PAST_MAX = 24;
+/** Panjang satu tugas. */
+export const TASK_MAX = 120;
+/** Panjang catatan satu hari. */
+export const DAY_NOTE_MAX = 1000;
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const isStr = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
@@ -129,4 +133,26 @@ export function validateScore(r: unknown): string | null {
   return null;
 }
 
-export type { Category, CheckIn, Habit, PrefsDoc, Review, ScoreItem };
+export function validateTask(r: unknown): string | null {
+  if (!r || typeof r !== 'object') return 'bukan objek';
+  const o = r as Record<string, unknown>;
+  if (!isStr(o.id, 64) || o.id.length < 1) return 'id';
+  if (!isStr(o.text, TASK_MAX) || o.text.trim().length < 1) return 'text';
+  if (!isStr(o.date, 10) || !isValidKey(o.date)) return 'date';
+  if (o.time !== undefined && !(isStr(o.time, 5) && HHMM.test(o.time))) return 'time';
+  if (o.doneOn !== undefined && !(isStr(o.doneOn, 10) && isValidKey(o.doneOn))) return 'doneOn';
+  if (!isNum(o.createdAt) || !isNum(o.updatedAt) || typeof o.deleted !== 'boolean') return 'meta';
+  return null;
+}
+
+export function validateDayNote(r: unknown): string | null {
+  if (!r || typeof r !== 'object') return 'bukan objek';
+  const o = r as Record<string, unknown>;
+  if (!isStr(o.id, 10) || !isValidKey(o.id)) return 'id';
+  if (!isStr(o.note, DAY_NOTE_MAX)) return 'note';
+  if (o.mood !== undefined && !(Number.isInteger(o.mood) && (o.mood as number) >= 1 && (o.mood as number) <= 5)) return 'mood';
+  if (!isNum(o.updatedAt) || typeof o.deleted !== 'boolean') return 'meta';
+  return null;
+}
+
+export type { Category, CheckIn, DayNote, Habit, PrefsDoc, Review, ScoreItem, Task };

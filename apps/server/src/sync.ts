@@ -1,7 +1,7 @@
 import { gunzipSync, gzipSync } from 'node:zlib';
 import {
-  type BackupData, type Category, type CheckIn, type Habit, type PrefsDoc, type Review, type ScoreItem, type SyncRequest, type SyncResponse,
-  validateCategory, validateCheckIn, validateHabit, validatePrefs, validateReview, validateScore,
+  type BackupData, type Category, type CheckIn, type DayNote, type Habit, type PrefsDoc, type Review, type ScoreItem, type SyncRequest, type SyncResponse, type Task,
+  validateCategory, validateCheckIn, validateDayNote, validateHabit, validatePrefs, validateReview, validateScore, validateTask,
 } from '@habit/core';
 import { type DB, jsonList } from './db';
 
@@ -28,8 +28,10 @@ export function parseSyncRequest(body: unknown): SyncRequest {
   const prefs = b.prefs ?? [];
   const reviews = b.reviews ?? [];
   const scores = b.scores ?? [];
-  const all = [habits, checkins, categories, prefs, reviews, scores] as unknown[][];
-  if (!all.every(Array.isArray)) throw new SyncError('habits/checkins/categories/prefs/reviews/scores harus array');
+  const tasks = b.tasks ?? [];
+  const days = b.days ?? [];
+  const all = [habits, checkins, categories, prefs, reviews, scores, tasks, days] as unknown[][];
+  if (!all.every(Array.isArray)) throw new SyncError('habits/checkins/categories/prefs/reviews/scores/tasks/days harus array');
   if (all.reduce((n, a) => n + a.length, 0) > MAX_BATCH) throw new SyncError(`Maksimal ${MAX_BATCH} record per sinkronisasi`);
   const errors: { type: string; index: number; field: string }[] = [];
   const check = (type: string, list: unknown[], fn: (x: unknown) => string | null) =>
@@ -43,10 +45,12 @@ export function parseSyncRequest(body: unknown): SyncRequest {
   check('prefs', prefs as unknown[], validatePrefs);
   check('review', reviews as unknown[], validateReview);
   check('score', scores as unknown[], validateScore);
+  check('task', tasks as unknown[], validateTask);
+  check('day', days as unknown[], validateDayNote);
   if (errors.length) throw new SyncError('Record tidak valid', errors.slice(0, 20));
   return {
     cursor, habits: habits as Habit[], checkins: checkins as CheckIn[], categories: categories as Category[], prefs: prefs as PrefsDoc[],
-    reviews: reviews as Review[], scores: scores as ScoreItem[],
+    reviews: reviews as Review[], scores: scores as ScoreItem[], tasks: tasks as Task[], days: days as DayNote[],
   };
 }
 
@@ -74,6 +78,11 @@ const pickCategory = (c: Category): Category => ({
 const pickPrefs = (p: PrefsDoc): PrefsDoc => ({ id: 'prefs', data: p.data, updatedAt: p.updatedAt, deleted: p.deleted });
 const pickReview = (r: Review): Review => ({ id: r.id, good: r.good, hard: r.hard, change: r.change, updatedAt: r.updatedAt, deleted: r.deleted });
 const pickScore = (r: ScoreItem): ScoreItem => ({ id: r.id, text: r.text.trim(), rating: r.rating, sortOrder: r.sortOrder, updatedAt: r.updatedAt, deleted: r.deleted });
+const pickTask = (r: Task): Task => ({
+  id: r.id, text: r.text.trim(), date: r.date, ...(r.time !== undefined && { time: r.time }), ...(r.doneOn !== undefined && { doneOn: r.doneOn }),
+  createdAt: r.createdAt, updatedAt: r.updatedAt, deleted: r.deleted,
+});
+const pickDay = (r: DayNote): DayNote => ({ id: r.id, note: r.note, ...(r.mood !== undefined && { mood: r.mood }), updatedAt: r.updatedAt, deleted: r.deleted });
 
 type CRow = { id: string; habit_id: string; date: string; value: number; updated_at: number; deleted: number; note: string | null; mood: number | null; mini: number | null };
 const rowToCheckIn = (r: CRow): CheckIn => ({
@@ -107,6 +116,8 @@ async function readSince(db: DB, userId: string, cursor: number, rejected: { hab
     prefs: items<PrefsDoc>('prefs'),
     reviews: items<Review>('review'),
     scores: items<ScoreItem>('score'),
+    tasks: items<Task>('task'),
+    days: items<DayNote>('day'),
   };
 }
 
@@ -115,7 +126,7 @@ export function exportAll(db: DB, userId: string): Promise<BackupData> {
   return readSince(db, userId, 0, { habits: [], checkins: [], items: [] });
 }
 
-type Item = Category | PrefsDoc | Review | ScoreItem;
+type Item = Category | PrefsDoc | Review | ScoreItem | Task | DayNote;
 
 const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
 
@@ -183,7 +194,8 @@ async function reserveSeq(db: DB, n: number): Promise<number> {
 
 export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date.now()): Promise<SyncResponse> {
   return pool.tx(async (db) => {
-    const incoming = req.habits.length + req.checkins.length + (req.categories?.length ?? 0) + (req.prefs?.length ?? 0) + (req.reviews?.length ?? 0) + (req.scores?.length ?? 0);
+    const incoming = req.habits.length + req.checkins.length + (req.categories?.length ?? 0) + (req.prefs?.length ?? 0) + (req.reviews?.length ?? 0) + (req.scores?.length ?? 0) +
+      (req.tasks?.length ?? 0) + (req.days?.length ?? 0);
     if (incoming > 0) await ensureSnapshot(db, userId, now);
     const clamp = (t: number) => (t > now + MAX_FUTURE_MS ? now : t);
     const rejected = { habits: [] as string[], checkins: [] as string[], items: [] as string[] };
@@ -238,12 +250,14 @@ export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date
       outC.set(c.id, c);
     }
 
-    // Kategori, preferensi, tinjauan, dan kartu skor: LWW per (jenis, id).
+    // Kategori, preferensi, tinjauan, kartu skor, tugas, dan catatan hari: LWW per (jenis, id).
     const items: [string, Item][] = [
       ...(req.categories ?? []).map((c) => ['category', pickCategory(c)] as [string, Category]),
       ...(req.prefs ?? []).map((p) => ['prefs', pickPrefs(p)] as [string, PrefsDoc]),
       ...(req.reviews ?? []).map((r) => ['review', pickReview(r)] as [string, Review]),
       ...(req.scores ?? []).map((r) => ['score', pickScore(r)] as [string, ScoreItem]),
+      ...(req.tasks ?? []).map((r) => ['task', pickTask(r)] as [string, Task]),
+      ...(req.days ?? []).map((r) => ['day', pickDay(r)] as [string, DayNote]),
     ];
     const key = (kind: string, id: string) => `${kind}:${id}`;
     const curI = new Map(

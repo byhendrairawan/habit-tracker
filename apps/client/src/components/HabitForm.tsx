@@ -8,6 +8,7 @@ import { keepSkips } from '../lib/checkin';
 import { type HabitInput, actions } from '../lib/store';
 import { Glyph, HABIT_GLYPHS, HABIT_GLYPH_KEYS, HabitTile, habitGlyphKey } from './Glyph';
 import { Icon } from './Icon';
+import { PackDialog } from './PackDialog';
 import { Modal } from './Modal';
 
 export const ICONS = HABIT_GLYPH_KEYS;
@@ -105,6 +106,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
   const [mini, setMini] = useState(habit?.mini ?? '');
   const [identity, setIdentity] = useState(habit?.identity ?? '');
   const [managing, setManaging] = useState(false);
+  const [packs, setPacks] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [iconTouched, setIconTouched] = useState(!!habit);
   const [allIcons, setAllIcons] = useState(false);
@@ -221,6 +223,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
             {TEMPLATES.map((t) => (
               <button type="button" key={t.name} className="chip" onClick={() => applyTemplate(t)}><HabitTile icon={t.icon} color={t.color} size="sm" /> {t.name}</button>
             ))}
+            <button type="button" className="link small-link" onClick={() => setPacks(true)}>Lihat paket kebiasaan</button>
           </div>
         )}
         <fieldset className="field">
@@ -404,6 +407,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
         {error && <p className="form-error" role="alert">{error}</p>}
       </form>
       {managing && <CategoryManager onClose={() => setManaging(false)} />}
+      {packs && <PackDialog onClose={() => setPacks(false)} onAdded={onClose} />}
     </Modal>
   );
 }

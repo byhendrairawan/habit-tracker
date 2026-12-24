@@ -103,6 +103,15 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Tugas, catatan hari, paket, dan pencarian (v1.12)
+
+- **Tugas** (`Task`): urusan sekali selesai di bawah daftar kebiasaan, dengan tanggal dan pengingat opsional. Yang belum selesai terbawa ke hari ini. Tidak dihitung dalam persentase dan streak.
+- **Catatan hari** (`DayNote`, satu per tanggal): suasana hati satu ketukan dan catatan untuk hari itu, juga tampil di Jurnal.
+- **Kebiasaan dan suasana hati** (`packages/core/src/mood.ts`): rata-rata suasana hati pada hari kebiasaan dilakukan dan tidak. Baru tampil bila ada minimal lima hari di tiap sisi dan selisihnya minimal 0,3.
+- **Paket kebiasaan** (`apps/client/src/lib/packs.ts`): enam kumpulan kebiasaan siap pakai, bisa dipilih sebagian.
+- **Pencarian**: kebiasaan, tugas, catatan, dan menu. Ctrl+K di komputer, menu ⋯ di Hari Ini pada HP. Tombol G membuat tugas baru.
+- Tugas dan catatan hari disimpan di tabel `items` (tanpa migrasi). Deploy server lebih dulu, baru rilis aplikasi; server lama membuat keduanya menunggu di perangkat.
+
 ### Rencana, saran target, tinjauan, dan kartu skor (v1.11)
 
 - **Rencana jelas** (`Habit.place`, maks. 60 karakter): bersama pemicu dan jam pengingat menjadi satu kalimat, "Setelah sarapan, saya akan membaca pukul 07:00 di teras".
