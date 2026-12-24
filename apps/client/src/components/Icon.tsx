@@ -20,6 +20,7 @@ const P: Record<string, string> = {
   trophy: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4',
   target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
   bell: 'M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0',
+  bellOff: 'M3.5 3.5l17 17M6 9.6V16l-1.5 2H17M9 5.8A6 6 0 0 1 18 11v3.5M10 20a2 2 0 0 0 4 0',
   download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
   upload: 'M12 20V9M7 14l5-5 5 5M5 4h14',
   more: 'M5.5 12h.01M12 12h.01M18.5 12h.01',

@@ -6,13 +6,14 @@ import { healthAvailable, requestHealth } from '../lib/health';
 import { toast } from '../lib/toast';
 import { COLOR_NAME, ideaSummary, cleanCue, cleanIdentity, cleanPair, cleanPlace, DAY_SHORT, TIME_LABEL, WEEK_ORDER, fmtNum, planSentence, shortDate } from '../lib/format';
 import { keepSkips, stepFor } from '../lib/checkin';
-import { type HabitInput, actions, useStore } from '../lib/store';
+import { type HabitInput, actions, getState, useStore } from '../lib/store';
 import { ALL_IDEAS, type Idea, suggestIdeas } from '../lib/ideas';
 import { COLORS, TEMPLATES } from '../lib/templates';
 import { Glyph, HABIT_GLYPHS, HABIT_GLYPH_KEYS, HabitTile, habitGlyphKey } from './Glyph';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { NumberInput } from './NumberInput';
+import { ReminderOff, enableReminders } from './ReminderOff';
 
 const ExploreDialog = lazyPart(() => import('./ExploreDialog').then((m) => m.ExploreDialog));
 
@@ -129,6 +130,14 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
   const [iconTouched, setIconTouched] = useState(!!from?.icon);
   const [allIcons, setAllIcons] = useState(false);
   const [more, setMore] = useState(!!habit || !!preset?.cue);
+
+  const addReminder = () => {
+    setReminders((cur) => [...cur, cur.length ? '20:00' : '07:00']);
+    // Pengingat pertama di perangkat ini: minta izinnya sekarang. Bila sudah ada jam lain, pengingat memang sengaja dimatikan.
+    const s = getState();
+    const any = Object.values(s.habits).some((h) => !h.deleted && !h.archived && remindersOf(h).length > 0) || Object.values(s.tasks).some((x) => !x.deleted && !!x.time);
+    if (!s.settings.reminders && !reminders.length && !any) void enableReminders();
+  };
 
   const avoid = habitKind === 'avoid';
   const frequency: Frequency = avoid ? { kind: 'daily' }
@@ -399,9 +408,10 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
                 </span>
               ))}
               {reminders.length < MAX_REMINDERS && (
-                <button type="button" className="chip" onClick={() => setReminders((cur) => [...cur, cur.length ? '20:00' : '07:00'])}>+ Tambah jam</button>
+                <button type="button" className="chip" onClick={addReminder}>+ Tambah jam</button>
               )}
             </div>
+            {reminders.length > 0 && <ReminderOff />}
           </fieldset>
           {plan && <p className="plan-line"><span className="muted small">Rencanamu</span>{plan}</p>}
           {!avoid && (

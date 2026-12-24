@@ -20,7 +20,7 @@ const pgUrl = env.DATABASE_URL;
 const dbPath = pgUrl || resolve(env.DB_PATH ?? './data/habits.db');
 if (!pgUrl) mkdirSync(dirname(dbPath), { recursive: true });
 
-const app = await buildApp({ dbPath, jwtSecret: secret, staticDir: env.STATIC_DIR ? resolve(env.STATIC_DIR) : undefined, logger: true, release: releaseFromEnv() });
+const app = await buildApp({ dbPath, jwtSecret: secret, staticDir: env.STATIC_DIR ? resolve(env.STATIC_DIR) : undefined, logger: true, release: releaseFromEnv(), clientIpHeader: env.CLIENT_IP_HEADER?.toLowerCase() || undefined });
 const port = Number(env.PORT ?? 8787);
 await app.listen({ port, host: env.HOST ?? '0.0.0.0' });
 

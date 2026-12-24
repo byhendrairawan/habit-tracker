@@ -52,10 +52,10 @@ async function scanQr(): Promise<string | null> {
 
 /* ---------------- Belum masuk ---------------- */
 
-export function AuthForm({ defaultServer }: { defaultServer: string }) {
+export function AuthForm({ defaultServer, defaultEmail = '' }: { defaultServer: string; defaultEmail?: string }) {
   const [mode, setMode] = useState<'login' | 'register' | 'pair' | 'recover'>('login');
   const [server, setServer] = useState(defaultServer);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(defaultEmail);
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -236,7 +236,7 @@ function PairDialog({ onClose }: { onClose: () => void }) {
         <ol className="steps small">
           <li>Di HP Android: buka Habit Tracker › Pengaturan › Akun › <strong>Kode / QR</strong> › Pindai QR.</li>
           <li>Di komputer atau browser: pilih <strong>Kode / QR</strong>, isi alamat server, lalu ketik kodenya.</li>
-          <li>Kamera HP biasa juga bisa: QR membuka versi web dan langsung masuk.</li>
+          <li>Pindai dari dalam aplikasi. Kamera HP biasa hanya bisa dipakai bila servermu juga menyajikan versi web.</li>
         </ol>
         <div className="btn-row">
           <button className="btn ghost" onClick={() => void make()}><Icon name="sync" size={16} /> Kode baru</button>

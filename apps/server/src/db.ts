@@ -101,6 +101,8 @@ const MIGRATIONS: string[] = [
   'ALTER TABLE checkins ADD COLUMN mini INTEGER;',
   // v1.14.1: hitungan terakhir per perangkat, supaya kiriman ulang tidak dihitung dua kali.
   'ALTER TABLE checkins ADD COLUMN op TEXT;',
+  // v1.14.3: percobaan masuk per akun.
+  'CREATE TABLE login_tries (key TEXT PRIMARY KEY, n INTEGER NOT NULL, reset_at INTEGER NOT NULL);',
 ];
 
 
@@ -193,6 +195,8 @@ const PG_MIGRATIONS: string[] = [
    ALTER TABLE recovery_codes ENABLE ROW LEVEL SECURITY;`,
   'ALTER TABLE checkins ADD COLUMN IF NOT EXISTS mini INTEGER;',
   'ALTER TABLE checkins ADD COLUMN IF NOT EXISTS op TEXT;',
+  `CREATE TABLE IF NOT EXISTS login_tries (key TEXT PRIMARY KEY, n INTEGER NOT NULL, reset_at BIGINT NOT NULL);
+   ALTER TABLE login_tries ENABLE ROW LEVEL SECURITY;`,
 ];
 
 /** Buka database: URL postgres://... memakai Postgres, selain itu path file SQLite (atau ':memory:'). */

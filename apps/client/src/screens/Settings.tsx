@@ -5,6 +5,7 @@ import { DataCard } from '../components/SettingsData';
 import { healthAvailable, healthStatus, openHealthSettings, pullHealth, requestHealth } from '../lib/health';
 import { Logo } from '../components/Art';
 import { Glyph } from '../components/Glyph';
+import { useLateAlarms } from '../components/ExactAlarm';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { SubTabs, useSubTab } from '../components/SubTabs';
@@ -52,6 +53,7 @@ const TAB_IDS = TABS.map((x) => x.id);
 export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   const settings = useStore((s) => s.settings);
   const auth = useStore((s) => s.auth);
+  const ended = useStore((s) => s.ended);
   const sync = useStore((s) => s.sync);
   const pending = useStore(pendingCount);
   const update = useUpdate();
@@ -66,6 +68,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   const [showLock, setShowLock] = useState(false);
 
   useEffect(() => { void notificationPermission().then(setPerm).catch(() => setPerm('unsupported')); }, []);
+  const [late, askExact] = useLateAlarms();
   const desk = desktopBridge();
   const [autostart, setAutostart] = useState<boolean | null>(null);
   useEffect(() => { void desk?.getAutostart?.().then(setAutostart).catch(() => undefined); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -185,7 +188,10 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
               <AccountTools />
             </>
           ) : (
-            <AuthForm defaultServer={settings.server} />
+            <>
+              {ended && <p className="notice"><span className="grow">Sesi akun berakhir. Masuk lagi agar catatan di perangkat ini tersinkron.</span></p>}
+              <AuthForm defaultServer={ended?.server ?? settings.server} defaultEmail={ended?.email} />
+            </>
           )}
         </div>
         )}
@@ -199,6 +205,11 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
             <input type="time" aria-label="Jam ringkasan" value={settings.summaryTime} disabled={!settings.dailySummary} onChange={(e) => e.target.value && actions.setSettings({ summaryTime: e.target.value })} />
             <input type="checkbox" className="toggle" aria-label="Ringkasan harian" checked={settings.dailySummary} onChange={(e) => void setNotif({ dailySummary: e.target.checked }, e.target.checked)} />
           </Row>
+          {late && (
+            <Row title="Alarm tepat waktu" sub="Belum diizinkan Android, jadi pengingat bisa terlambat">
+              <button className="btn ghost small" onClick={() => void askExact()}>Izinkan</button>
+            </Row>
+          )}
           {desk?.setAutostart && (
             <Row title="Jalankan saat komputer menyala" sub="Tetap di system tray agar pengingat muncul walau jendela ditutup">
               <input type="checkbox" className="toggle" aria-label="Jalankan saat komputer menyala" checked={!!autostart} onChange={(e) => { desk.setAutostart!(e.target.checked); setAutostart(e.target.checked); }} />

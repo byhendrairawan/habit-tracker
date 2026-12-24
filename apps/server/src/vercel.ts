@@ -15,7 +15,7 @@ async function init() {
   if (!url) throw new Error('DATABASE_URL belum diset');
   if (!secret || secret.length < 32) throw new Error('JWT_SECRET wajib diisi (minimal 32 karakter)');
   const db: DB = await openDb(url);
-  const app = await buildApp({ dbPath: url, db, jwtSecret: secret, release: releaseFromEnv() });
+  const app = await buildApp({ dbPath: url, db, jwtSecret: secret, release: releaseFromEnv(), clientIpHeader: 'x-real-ip' });
   await app.ready();
   return app;
 }

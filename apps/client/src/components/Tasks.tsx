@@ -2,12 +2,13 @@ import { type RepeatUnit, STEPS_MAX, STEP_TEXT_MAX, TASK_MAX, type Task, type Ta
 import { type FormEvent, type KeyboardEvent, useMemo, useRef, useState } from 'react';
 import { DAY_LONG, MONTHS, dayTitle, shortDate } from '../lib/format';
 import { useToday } from '../lib/hooks';
-import { haptic, requestNotificationPermission } from '../lib/platform';
+import { haptic } from '../lib/platform';
 import { actions, useStore } from '../lib/store';
 import { toast } from '../lib/toast';
 import { Icon } from './Icon';
 import { Menu } from './Menu';
 import { Modal } from './Modal';
+import { ReminderOff, ReminderTime } from './ReminderOff';
 
 /** "Tiap Senin", "Tiap tanggal 5", dan seterusnya. */
 export function repeatLabel(r: { every: RepeatUnit; from: string }) {
@@ -83,7 +84,7 @@ function TaskRow({ task: x, date, today: t, onEdit }: { task: Task; date: string
             {(late || x.time || x.repeat) && (
               <span className="habit-sub">
                 {late && <span className="lbl late">Dari {shortDate(x.date)}</span>}
-                {x.time && !late && <span className="rem"><Icon name="bell" size={13} /> {x.time}</span>}
+                {x.time && !late && <ReminderTime time={x.time} />}
                 {x.repeat && <span className="rem"><Icon name="repeat" size={13} /> {repeatLabel(x.repeat)}</span>}
               </span>
             )}
@@ -124,7 +125,6 @@ const REPEATS: [RepeatUnit | '', string][] = [['', 'Tidak'], ['day', 'Tiap hari'
 
 export function TaskDialog({ task, date, text: initial = '', onClose }: { task?: Task; date: string; text?: string; onClose: () => void }) {
   const t = useToday();
-  const reminders = useStore((s) => s.settings.reminders);
   const [text, setText] = useState(task?.text ?? initial);
   // Tugas baru tidak bisa dijadwalkan ke hari yang sudah lewat.
   const [day, setDay] = useState(task?.date ?? (date < t ? t : date));
@@ -136,10 +136,6 @@ export function TaskDialog({ task, date, text: initial = '', onClose }: { task?:
   const tomorrow = addDays(t, 1);
   // Harinya tetap mengikuti pola lama, kecuali tanggal atau polanya diganti di sini.
   const repeat = !every || !day ? null : task?.repeat?.every === every && day === task.date ? task.repeat : { every, from: day };
-  const enable = async () => {
-    if (await requestNotificationPermission().catch(() => false)) actions.setSettings({ reminders: true });
-    else toast({ title: 'Izin notifikasi ditolak', body: 'Aktifkan lewat pengaturan sistem atau browser.', icon: 'alert', tone: 'red' });
-  };
   const addStep = () => {
     if (!draft.trim() || steps.length >= STEPS_MAX) return;
     setSteps((s) => [...s, { text: draft.trim(), done: false }]);
@@ -210,7 +206,7 @@ export function TaskDialog({ task, date, text: initial = '', onClose }: { task?:
             <input type="time" aria-label="Jam pengingat tugas" value={time} onChange={(e) => setTime(e.target.value)} />
             {time && <button type="button" className="btn ghost" onClick={() => setTime('')}>Hapus jam</button>}
           </div>
-          {time && !reminders && <p className="muted small">Pengingat sedang mati di perangkat ini. <button type="button" className="link small-link" onClick={() => void enable()}>Nyalakan</button></p>}
+          {time && <ReminderOff />}
         </fieldset>
       </form>
     </Modal>

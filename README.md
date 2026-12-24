@@ -103,6 +103,14 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Keandalan (v1.14.3)
+
+- **Sesi login** diperpanjang selama perangkat dipakai: jawaban `/api/sync` membawa token baru bila yang lama lebih dari sehari. Bila sesi tetap berakhir (30 hari tidak dipakai, atau dikeluarkan dari perangkat lain), aplikasi menampilkan "Masuk lagi" dan catatan di perangkat tetap ada.
+- **Pengingat:** jam pertama meminta izin notifikasi, dan lonceng dicoret bila pengingat mati di perangkat itu. Izin alarm tepat waktu Android diminta sekali lewat tombol; tanpa izin itu dipakai alarm biasa.
+- **"Minggu ini" dan penyelesaian 30/90 hari** menghitung hari ini hanya untuk kebiasaan yang sudah selesai (`rateToDate`).
+- **Batas masuk:** 20 percobaan per akun tiap 15 menit (tabel `login_tries`, dibuat otomatis saat server mulai), selain batas per alamat. `X-Forwarded-For` hanya dipercaya dari proksi di jaringan sendiri; hosting lain memakai `CLIENT_IP_HEADER`.
+- Server tanpa versi web menampilkan petunjuk di `/` untuk QR yang dibuka dengan kamera HP. Deploy server lebih dulu, baru rilis aplikasi.
+
 ### Lupa PIN (v1.14.2)
 
 - Pemilik membuat PIN baru tanpa kehilangan data dengan sidik jari, kata sandi akun, atau **kode pemulihan PIN** yang diberikan saat kunci diaktifkan (`apps/client/src/lib/lock.ts`).

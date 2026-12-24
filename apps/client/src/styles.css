@@ -324,6 +324,7 @@ main { padding: max(20px, env(safe-area-inset-top)) 16px calc(var(--tabbar-h) + 
 .habit-name { font-weight: 500; font-size: var(--fs-4); line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .habit-sub { font-size: var(--fs-2); color: var(--muted); display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; min-width: 0; font-feature-settings: 'tnum'; white-space: nowrap; }
 .habit-sub .lbl { overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 100%; }
+.rem.off { color: var(--faint); }
 .habit-sub .rem { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .habit-actions { display: flex; align-items: center; gap: 4px; }
 .check-btn {
@@ -1046,6 +1047,7 @@ main:focus-visible { outline: none; }
 .strip { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; min-height: 48px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--hairline); font-size: var(--fs-3); }
 .strip > svg { color: var(--accent); flex-shrink: 0; }
 .strip strong { font-weight: 600; }
+.strip.ended { margin-bottom: 16px; }
 .view-bar { align-self: flex-start; }
 
 /* Baris selesai: rona tipis warna kebiasaan, sehingga yang tersisa langsung terlihat. */

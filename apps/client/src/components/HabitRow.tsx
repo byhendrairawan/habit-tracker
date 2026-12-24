@@ -10,6 +10,7 @@ import type { CheckIn } from '@habit/core';
 import { HabitTile } from './Glyph';
 import { Icon } from './Icon';
 import { Menu } from './Menu';
+import { ReminderTime } from './ReminderOff';
 import { PauseDialog, pauseItem } from './PauseDialog';
 import { ValueDialog } from './ValueDialog';
 import { ProgressRing } from './ProgressRing';
@@ -182,7 +183,7 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
               </>
             )}
             {(note || mood) && <span className="note-tag" title={note ?? 'Suasana hati'}>{mood ? MOODS[mood - 1]!.face : <Icon name="note" size={12} />}</span>}
-            {habit.reminder && !skipped && <span className="rem" title={`Pengingat ${habit.reminder}`}><Icon name="bell" size={13} /> {habit.reminder}</span>}
+            {habit.reminder && !skipped && <ReminderTime time={habit.reminder} />}
           </span>
           {ownLine && <span className="habit-ctx">{context}</span>}
         </span>

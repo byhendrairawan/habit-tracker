@@ -1,4 +1,4 @@
-import { type Habit, type Task, TIME_OF_DAY_ORDER, activeDayStreak, addDays, completionRate, dayItems, dayScore, lastWeekStart, missedOnce, recapYear, reviewMonth, weekStart, weekday } from '@habit/core';
+import { type Habit, type Task, TIME_OF_DAY_ORDER, activeDayStreak, addDays, completionRate, dayItems, dayScore, lastWeekStart, missedOnce, rateToDate, recapYear, reviewMonth, weekStart, weekday } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { HolidayDialog, HolidayStrip, useHoliday } from '../components/HolidayDialog';
 import { endHoliday, unfilledOn } from '../lib/checkin';
@@ -6,6 +6,7 @@ import { Menu } from '../components/Menu';
 import { DatePick, DateStrip } from '../components/DateStrip';
 import { DayNoteCard } from '../components/DayNote';
 import { TaskGroup } from '../components/Tasks';
+import { ExactStrip, useExactOffer } from '../components/ExactAlarm';
 import { HabitRow } from '../components/HabitRow';
 import { ALL_IDEAS } from '../lib/ideas';
 import { TEMPLATES } from '../lib/templates';
@@ -53,11 +54,12 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   const quotes = useStore((s) => s.settings.quotes);
   const cats = useCategories();
   const holiday = useHoliday();
+  const exact = useExactOffer();
   const [askHoliday, setAskHoliday] = useState(false);
   const live = useMemo(() => habits.filter((h) => !h.archived), [habits]);
   const day = useMemo(() => dayItems(habits, idx, selected), [habits, idx, selected]);
   const streak = useMemo(() => activeDayStreak(habits, idx, todayKey), [habits, idx, todayKey]);
-  const week = useMemo(() => completionRate(live, idx, weekStart(todayKey), todayKey), [live, idx, todayKey]);
+  const week = useMemo(() => rateToDate(live, idx, weekStart(todayKey), todayKey), [live, idx, todayKey]);
   const [showDone, setShowDone] = useState(false);
   const sky = useSky();
   const [plant, setPlant] = useState<string | null>(null);
@@ -180,10 +182,10 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
             {isToday && plant && <PlantNote id={plant} />}
             <div className="hero-stats">
               <div title="Hari berturut-turut dengan minimal 75% kebiasaan selesai"><b>{streak}</b><span>hari aktif beruntun</span></div>
-              <div title="Persentase kebiasaan selesai sejak Senin"><b>{week == null ? '–' : `${Math.round(week * 100)}%`}</b><span>minggu ini</span></div>
+              <div title="Persentase kebiasaan selesai sejak Senin. Hari ini dihitung setelah dicentang."><b>{week == null ? '–' : `${Math.round(week * 100)}%`}</b><span>minggu ini</span></div>
             </div>
           </section>
-          {holiday ? <HolidayStrip holiday={holiday} /> : isToday && missed > 0 ? (
+          {holiday ? <HolidayStrip holiday={holiday} /> : isToday && exact.offer ? <ExactStrip {...exact} /> : isToday && missed > 0 ? (
             <div className="strip">
               <Icon name="undo" size={18} />
               <span className="grow"><strong>Kemarin</strong> {missed} belum dicentang</span>
