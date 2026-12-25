@@ -30,6 +30,12 @@ export function dayTitle(k: DateKey) {
   return `${DAY_LONG[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 
+/** "Jum, 25 Des": judul Hari Ini di layar sempit atau dengan huruf besar. */
+export function dayTitleShort(k: DateKey) {
+  const d = fromKey(k);
+  return `${DAY_SHORT[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]!.slice(0, 3)}`;
+}
+
 export function frequencyLabel(f: Frequency) {
   switch (f.kind) {
     case 'daily':

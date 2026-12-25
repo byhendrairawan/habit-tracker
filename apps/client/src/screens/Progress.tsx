@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityCalendar, TrendLine, WeekBars } from '../components/Charts';
 import { AimCard } from '../components/AimCard';
 import { DayDetail } from '../components/DayDetail';
+import { EmptyState } from '../components/EmptyState';
 import { CountUp, Flame } from '../components/Flame';
 import { Garden } from '../components/Garden';
 import { Medal, TIER_LABEL, tierOf } from '../components/Medal';
@@ -68,7 +69,7 @@ function useFreshBadges(earnedIds: string[], titles: Record<string, string>) {
   return fresh;
 }
 
-export function Progress() {
+export function Progress({ onAdd, onToday }: { onAdd: () => void; onToday: () => void }) {
   const { habits, idx } = useData();
   const t = useToday();
   const [range, setRange] = useState<30 | 90>(30);
@@ -108,19 +109,22 @@ export function Progress() {
   const hasRecap = useMemo(() => completionRate(habits.filter((h) => !h.archived), idx, recapFrom, addDays(recapFrom, 6)) !== null, [habits, idx, recapFrom]);
   const recapOf = recapYear(t);
   const hasYear = habits.some((h) => h.startDate <= `${recapOf}-12-01` && (idx.get(h.id)?.size ?? 0) > 0);
+  // Belum ada yang bisa dihitung: ajakan mulai, bukan deretan angka 0. Kebiasaan yang dihindari terhitung tanpa dicentang.
+  const started = useMemo(() => totalCheckIns(habits, idx) > 0 || habits.some(isAvoid), [habits, idx]);
+  const blank = tab === 'ringkasan' || tab === 'grafik' ? !started : tab === 'kebiasaan' && !habits.length;
   // Hanya tab yang terbuka yang dihitung.
-  const sum = useMemo(() => tab !== 'ringkasan' ? null : {
+  const sum = useMemo(() => blank || tab !== 'ringkasan' ? null : {
     rate: rateToDate(active, idx, addDays(t, -(range - 1)), t),
     activeDays: activeDayStreak(active, idx, t),
     bestActiveDays: bestActiveDayStreak(active, idx, t),
     total: totalCheckIns(activeCat ? active : habits, idx),
     week: series(active, idx, addDays(t, -6), t),
-  }, [tab, active, activeCat, habits, idx, t, range]);
-  const charts = useMemo(() => tab !== 'grafik' ? null : {
+  }, [blank, tab, active, activeCat, habits, idx, t, range]);
+  const charts = useMemo(() => blank || tab !== 'grafik' ? null : {
     trend: settledDays(series(active, idx, addDays(t, -(range - 1)), t)),
     heat: series(active, idx, weekStart(addDays(t, -7 * 52)), t),
-  }, [tab, active, idx, t, range]);
-  const rows = useMemo(() => tab !== 'kebiasaan' ? null : active.map((h) => ({ h, st: habitStreak(h, idx, t), power: isAvoid(h) ? null : strengthNow(h, idx, t) })), [tab, active, idx, t]);
+  }, [blank, tab, active, idx, t, range]);
+  const rows = useMemo(() => blank || tab !== 'kebiasaan' ? null : active.map((h) => ({ h, st: habitStreak(h, idx, t), power: isAvoid(h) ? null : strengthNow(h, idx, t) })), [blank, tab, active, idx, t]);
 
   const who = useMemo(() => tab !== 'kebiasaan' ? [] : identities(activeCat ? active : habits, idx, t), [tab, activeCat, active, habits, idx, t]);
 
@@ -134,7 +138,7 @@ export function Progress() {
         </div>
       </header>
       <SubTabs label="Bagian progres" tabs={TABS} value={tab} onPick={setTab} />
-      {((BY_CAT.includes(tab) && cats.length > 0) || sum || charts) && (
+      {!blank && ((BY_CAT.includes(tab) && cats.length > 0) || sum || charts) && (
         <div className="filter-bar">
           {BY_CAT.includes(tab) && <CatFilter cats={cats} value={activeCat} onChange={setCat} />}
           {(sum || charts) && (
@@ -143,6 +147,14 @@ export function Progress() {
             </div>
           )}
         </div>
+      )}
+
+      {blank && (
+        <section className="p-section">
+          {habits.length
+            ? <EmptyState text="Centang satu kebiasaan, lalu kemajuannya tampil di sini." action={<button className="btn primary" onClick={onToday}>Buka Hari Ini</button>} />
+            : <EmptyState text="Kemajuanmu tampil di sini setelah kebiasaan pertama dicentang." action={<button className="btn primary" onClick={onAdd}><Icon name="plus" size={18} /> Buat kebiasaan</button>} />}
+        </section>
       )}
 
       {sum && (
@@ -156,7 +168,7 @@ export function Progress() {
           <p className="muted small stats-note">Hari aktif: minimal 75% kebiasaan hari itu selesai.</p>
           {hasYear && (
             <div className="strip">
-              <Icon name="today" size={18} />
+              <Icon name="recap" size={18} />
               <span className="grow"><strong>Rekap {recapOf}</strong></span>
               <button className="btn small" onClick={() => setYear(true)}>Lihat</button>
             </div>
@@ -248,7 +260,7 @@ export function Progress() {
                         {power && <span className="power" role="img" aria-label={`Kekuatan ${power.value} dari 100`}><i><b style={{ width: `${power.value}%` }} /></i><small className="num">{power.value}</small></span>}
                       </span>
                       <span className="streak-side">
-                        <span className="streak-num"><Flame n={st.current * (st.unit === 'days' ? 1 : st.unit === 'weeks' ? 7 : 30)} size={18} /> {st.current}</span>
+                        <span className="streak-num"><Flame n={st.current} size={18} /> {st.current}</span>
                         <span className="muted small">terbaik {st.best} {st.unit === 'days' ? 'hari' : st.unit === 'weeks' ? 'minggu' : 'bulan'}</span>
                       </span>
                     </li>
@@ -275,15 +287,20 @@ export function Progress() {
       <section className="p-section" aria-label="Lencana">
         <div className="card">
           <h2 className="card-title">Lencana <span className="count">{earned.filter((b) => b.earned).length} dari {earned.length}</span></h2>
-          <ul className="medals">
-            {[...earned].sort((a, b) => Number(b.earned) - Number(a.earned)).map((b) => (
-              <li key={b.id} className={b.earned ? 'earned' : 'locked'} title={b.desc}>
-                <Medal badge={b} fresh={fresh.includes(b.id)} />
-                <strong>{b.title}</strong>
-                <span className="muted small">{b.earned ? `${TIER_LABEL[tierOf(b.id)]}. ${b.desc}` : `${Math.round(b.progress * 100)}%. ${b.desc}`}</span>
-              </li>
-            ))}
-          </ul>
+          {([['Sudah diraih', earned.filter((b) => b.earned)], ['Berikutnya', earned.filter((b) => !b.earned).sort((a, b) => b.progress - a.progress)]] as const).map(([label, rows]) => rows.length > 0 && (
+            <section key={label} className="medal-group" aria-label={label}>
+              <h3 className="medal-head">{label}</h3>
+              <ul className="medals">
+                {rows.map((b) => (
+                  <li key={b.id} className={b.earned ? 'earned' : b.progress > 0 ? 'locked' : 'locked idle'} title={b.desc}>
+                    <Medal badge={b} fresh={fresh.includes(b.id)} />
+                    <strong>{b.title}</strong>
+                    <span className="muted small">{b.earned ? `${TIER_LABEL[tierOf(b.id)]}. ${b.desc}` : `${b.progress > 0 ? `${Math.round(b.progress * 100)}%. ` : ''}${b.desc}`}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
         </div>
       </section>
       )}

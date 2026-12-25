@@ -73,7 +73,7 @@ function buildSlides(r: WeeklyRecap, habits: ReturnType<typeof useData>['habits'
         <p className="st-eyebrow">Streak dan kebun</p>
         {r.topStreak && (
           <>
-            <Flame n={r.topStreak.current * (r.topStreak.unit === 'days' ? 1 : 7)} size={72} />
+            <Flame n={r.topStreak.current} size={72} />
             <p className="st-title">{r.topStreak.current} {r.topStreak.unit === 'days' ? 'hari' : r.topStreak.unit === 'weeks' ? 'minggu' : 'bulan'} beruntun</p>
             <p className="st-sub">{r.topStreak.habit.name}</p>
           </>

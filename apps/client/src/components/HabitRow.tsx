@@ -170,7 +170,7 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
         <HabitTile icon={habit.icon} color={habit.color} />
         <span className="habit-text">
           <span className="habit-name">{habit.name}</span>
-          <span className="habit-sub">
+          <span className={`habit-sub${multi ? ' counted' : ''}`}>
             {skipped ? (
               <span className="lbl">{isPaused(habit, date) ? `Dijeda sampai ${shortDate(habit.pausedUntil!)}` : `Dilewati ${when}`}</span>
             ) : (

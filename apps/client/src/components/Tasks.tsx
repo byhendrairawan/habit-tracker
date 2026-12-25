@@ -64,7 +64,7 @@ function TaskRow({ task: x, date, today: t, onEdit }: { task: Task; date: string
   const done = !!x.doneOn;
   const move = (to: string, label: string) => {
     actions.updateTask(x.id, { date: to });
-    toast({ title: `${x.text} dipindah ke ${label}`, icon: 'today', action: { label: 'Urungkan', run: () => void actions.updateTask(x.id, { date: x.date }) } });
+    toast({ title: `${x.text} dipindah ke ${label}`, icon: 'calendar', action: { label: 'Urungkan', run: () => void actions.updateTask(x.id, { date: x.date }) } });
   };
   const remove = () => {
     actions.updateTask(x.id, { deleted: true });
@@ -99,7 +99,7 @@ function TaskRow({ task: x, date, today: t, onEdit }: { task: Task; date: string
           <Menu label={`Pilihan untuk tugas ${x.text}`} items={[
             { label: 'Ubah', icon: <Icon name="edit" size={16} />, run: () => onEdit(x) },
             !done && x.date !== t && { label: 'Pindah ke hari ini', icon: <Icon name="today" size={16} />, run: () => move(t, 'hari ini') },
-            !done && x.date <= t && { label: 'Pindah ke besok', icon: <Icon name="skip" size={16} />, run: () => move(addDays(t, 1), 'besok') },
+            !done && x.date <= t && { label: 'Pindah ke besok', icon: <Icon name="tomorrow" size={16} />, run: () => move(addDays(t, 1), 'besok') },
             !!skipTo && skipTo !== x.date && { label: 'Lewati kali ini', hint: `Berikutnya ${shortDate(skipTo)}`, icon: <Icon name="repeat" size={16} />, run: () => move(skipTo, shortDate(skipTo)) },
             { label: 'Hapus', icon: <Icon name="trash" size={16} />, danger: true, run: remove },
           ]} />

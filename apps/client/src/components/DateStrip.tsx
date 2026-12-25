@@ -13,7 +13,7 @@ export function DatePick({ selected, todayKey, onSelect }: { selected: DateKey; 
   };
   return (
     <span className="date-pick">
-      <button className="icon-btn" onClick={open} aria-label="Pilih tanggal dari kalender" title="Pilih tanggal"><Icon name="today" size={22} /></button>
+      <button className="icon-btn" onClick={open} aria-label="Pilih tanggal dari kalender" title="Pilih tanggal"><Icon name="calendar" size={22} /></button>
       <input
         ref={picker} type="date" className="visually-hidden" tabIndex={-1} aria-hidden="true" value={selected} max={todayKey}
         onChange={(e) => e.target.value && onSelect(e.target.value)}

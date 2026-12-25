@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { addDays, lastWeekStart, today } from '@habit/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
-import { flameTier } from '../src/components/Flame';
+import { Flame } from '../src/components/Flame';
 import { RecapStory } from '../src/components/Recap';
 import { celebrate } from '../src/lib/platform';
 import { skyAt } from '../src/lib/sky';
@@ -28,8 +28,10 @@ describe('langit & api', () => {
   it('fase langit mengikuti jam', () => {
     expect([5, 10, 11, 14, 15, 17, 18, 23, 2].map(skyAt)).toEqual(['dawn', 'dawn', 'day', 'day', 'dusk', 'dusk', 'night', 'night', 'night']);
   });
-  it('api berevolusi sesuai streak', () => {
-    expect([0, 1, 6, 7, 29, 30, 99, 100].map(flameTier)).toEqual(['out', 'lit', 'lit', 'big', 'big', 'gold', 'gold', 'blue']);
+  it('api memakai satu warna, dan padam saat streak 0', () => {
+    const paint = (n: number) => { const { container, unmount } = render(<Flame n={n} />); const c = [...container.querySelectorAll('path')].map((p) => p.getAttribute('fill')).join(); unmount(); return c; };
+    expect(new Set([1, 7, 30, 100].map(paint)).size).toBe(1);
+    expect(paint(0)).not.toBe(paint(1));
   });
 });
 

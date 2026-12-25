@@ -263,7 +263,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
             ))}
           </ul>
         )}
-        <div className="segmented kind-pick" role="group" aria-label="Jenis kebiasaan">
+        <div className="segmented fill two" role="group" aria-label="Jenis kebiasaan">
           <button type="button" className={!avoid ? 'on' : ''} aria-pressed={!avoid} onClick={() => setHabitKind('build')}>Bangun kebiasaan</button>
           <button type="button" className={avoid ? 'on' : ''} aria-pressed={avoid} onClick={() => setHabitKind('avoid')}>Hindari kebiasaan</button>
         </div>
@@ -282,7 +282,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
         <fieldset className="field">
           <legend>Frekuensi</legend>
           <div className="segmented fill">
-            {([['daily', 'Setiap hari'], ['weekdays', 'Hari tertentu'], ['week', 'Per minggu'], ['other', 'Lainnya']] as [FreqGroup, string][]).map(([g, l]) => (
+            {([['daily', 'Setiap hari'], ['weekdays', 'Pilih hari'], ['week', 'Per minggu'], ['other', 'Lainnya']] as [FreqGroup, string][]).map(([g, l]) => (
               <button type="button" key={g} className={group === g ? 'on' : ''} aria-pressed={group === g} onClick={() => setGroup(g)}>{l}</button>
             ))}
           </div>
@@ -325,7 +325,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
         )}
         <fieldset className="field">
           <legend>Waktu</legend>
-          <div className="segmented">
+          <div className="segmented fill">
             {(Object.keys(TIME_LABEL) as TimeOfDay[]).map((t) => (
               <button type="button" key={t} className={timeOfDay === t ? 'on' : ''} aria-pressed={timeOfDay === t} onClick={() => setTimeOfDay(t)}>{TIME_LABEL[t]}</button>
             ))}

@@ -10,7 +10,6 @@ import { Icon } from './Icon';
 import { Story } from './Story';
 
 const UNIT = { days: 'hari', weeks: 'minggu', months: 'bulan' } as const;
-const UNIT_DAYS = { days: 1, weeks: 7, months: 30 } as const;
 
 export function YearStory({ year, onClose, onShare }: { year: number; onClose: () => void; onShare?: () => void }) {
   const { habits, idx } = useData();
@@ -74,7 +73,7 @@ function buildSlides(r: YearRecap, plants: { h: Parameters<typeof plantOf>[0]; p
     slides.push(
       <div className="st-center" key="d">
         <p className="st-eyebrow">Streak terpanjang</p>
-        <Flame n={r.longest.best * UNIT_DAYS[r.longest.unit]} size={72} />
+        <Flame n={r.longest.best} size={72} />
         <p className="st-title">{r.longest.best} {UNIT[r.longest.unit]} beruntun</p>
         <p className="st-sub">{r.longest.habit.name}</p>
       </div>,

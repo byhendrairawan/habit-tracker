@@ -14,7 +14,7 @@ import { TEMPLATES } from '../lib/templates';
 import { HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { ProgressRing } from '../components/ProgressRing';
-import { TIME_LABEL, dayTitle, nextLine } from '../lib/format';
+import { TIME_LABEL, dayTitle, dayTitleShort, nextLine } from '../lib/format';
 import { useData, useMedia, useToday } from '../lib/hooks';
 import { actions, setState, useStore } from '../lib/store';
 import { QuoteCard } from '../components/QuoteCard';
@@ -87,6 +87,11 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   const isToday = selected === todayKey;
   // Di layar lebar, kartu kemajuan dan rekap duduk di kolom kanan supaya daftar mulai lebih atas.
   const wide = useMedia('(min-width: 1100px)');
+  // Judul tanggal disingkat bila bentuk panjangnya akan pecah menjadi dua baris.
+  const small = useMedia('(max-width: 379px)');
+  const phone = useMedia('(max-width: 430px)');
+  const largeText = useStore((s) => s.settings.textSize) === 'l';
+  const heading = small || (phone && largeText) ? dayTitleShort(selected) : dayTitle(selected);
   const future = selected > todayKey;
   const perfect = !future && day.total > 0 && day.done >= day.total;
   const collapse = perfect && !showDone;
@@ -108,7 +113,7 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
         {perfect && <span className="confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ ['--i' as string]: i, ['--petal' as string]: day.items[i % day.items.length]!.habit.color }} />)}</span>}
         <div className="hero-head">
           <ProgressRing value={ratio} size={56} stroke={5} color="var(--ring)" track="var(--ring-bg)">
-            <strong className="num"><CountUp value={Math.round(ratio * 100)} suffix="%" /></strong>
+            {perfect ? <Icon name="check" size={26} strokeWidth={2.2} /> : <strong className="num"><CountUp value={Math.round(ratio * 100)} suffix="%" /></strong>}
           </ProgressRing>
           <div>
             {perfect
@@ -131,7 +136,7 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
     ) : null;
   const recap = wide && !action && (isToday && hasYear && !yearHidden && yearSeason(todayKey) ? (
       <div className="strip">
-        <Icon name="today" size={18} />
+        <Icon name="recap" size={18} />
         <span className="grow"><strong>Rekap {year}</strong> sudah bisa dilihat</span>
         <button className="btn small" onClick={() => setYearOpen(true)}>Lihat</button>
         <button className="icon-btn small" onClick={() => { markYearSeen(year); setYearDone(year); }} aria-label="Sembunyikan rekap tahun"><Icon name="close" size={16} /></button>
@@ -148,11 +153,11 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   if (habits.length === 0) {
     return (
       <section className="screen today">
-        <header className="screen-head"><h1 className="title">{dayTitle(selected)}</h1></header>
+        <header className="screen-head"><h1 className="title">{heading}</h1></header>
         <div className="empty card">
           <EmptyGarden />
           <h2>Mulai dari satu kebiasaan kecil</h2>
-          <p>Pilih templat di bawah atau buat sendiri. Datamu tersimpan di perangkat ini dan bisa disinkronkan ke HP serta komputer.</p>
+          <p>Pilih satu templat, atau buat sendiri.</p>
           <div className="templates center">
             {TEMPLATES.map((t) => (
               <button key={t.name} className="chip big" onClick={() => actions.addHabit({ ...t, startDate: todayKey })}><HabitTile icon={t.icon} color={t.color} size="sm" /> {t.name}</button>
@@ -173,14 +178,14 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   return (
     <section className="screen today">
       <header className="screen-head">
-        <h1 className="title">{view === 'month' ? monthLabel(selected.slice(0, 7)) : dayTitle(selected)}</h1>
+        <h1 className="title">{view === 'month' ? monthLabel(selected.slice(0, 7)) : heading}</h1>
         <div className="head-actions tight">
           <DatePick selected={selected} todayKey={todayKey} onSelect={select} />
           <Menu label="Pilihan layar Hari Ini" items={[
             { label: 'Cari', icon: <Icon name="search" size={16} />, run: onSearch },
-            holiday ? { label: 'Akhiri libur', icon: <Icon name="undo" size={16} />, run: () => endHoliday() } : { label: 'Mulai libur…', icon: <Icon name="skip" size={16} />, run: () => setAskHoliday(true) },
+            holiday ? { label: 'Akhiri libur', icon: <Icon name="undo" size={16} />, run: () => endHoliday() } : { label: 'Mulai libur…', icon: <Icon name="holiday" size={16} />, run: () => setAskHoliday(true) },
             habits.some((h) => h.startDate <= addDays(recapFrom, 6)) && { label: 'Rekap minggu lalu', icon: <Icon name="book" size={16} />, run: () => setRecapOpen(true) },
-            hasYear && { label: `Rekap ${year}`, icon: <Icon name="today" size={16} />, run: () => setYearOpen(true) },
+            hasYear && { label: `Rekap ${year}`, icon: <Icon name="recap" size={16} />, run: () => setYearOpen(true) },
             view === 'day' && (groupBy === 'category' || habits.some((h) => !!h.category)) && { label: groupBy === 'category' ? 'Susun menurut waktu' : 'Susun menurut kategori', icon: <Icon name={groupBy === 'category' ? 'timer' : 'tag'} size={16} />, run: () => actions.setSettings({ groupBy: groupBy === 'category' ? 'time' : 'category' }) },
             { label: 'Bagikan progres', icon: <Icon name="share" size={16} />, run: () => setSharing(true) },
           ]} />
