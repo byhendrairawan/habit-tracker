@@ -136,11 +136,13 @@ describe('layar', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Air, .* ${Number(T.slice(8))} .*: selesai$`) }));
     expect(actions.valueOf(h.id, T)).toBe(0);
   });
-  it('mengingatkan yang kosong kemarin, dan bisa disembunyikan', () => {
-    actions.addHabit({ ...base, name: 'Air' });
+  it('yang kosong kemarin dibuka lewat satu tombol di samping pilihan tampilan', () => {
+    const h = actions.addHabit({ ...base, name: 'Air' });
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Sembunyikan pengingat kemarin' }));
-    expect(screen.queryByText('Kemarin')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Kemarin: 1 belum diisi' }));
+    expect(getState().selectedDate).toBe(addDays(T, -1));
+    act(() => { actions.setValue(h.id, addDays(T, -1), 1); setState({ selectedDate: T }, false); });
+    expect(screen.queryByRole('button', { name: /^Kemarin:/ })).toBeNull();
   });
   it('tombol Kembali menutup dialog, lalu pulang ke Hari Ini, lalu keluar', async () => {
     actions.addHabit({ ...base, name: 'Air' });

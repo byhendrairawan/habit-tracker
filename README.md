@@ -103,6 +103,13 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Hari Ini lebih cepat dipakai (v1.15)
+
+- **Kartu atas** memuat kemajuan hari ini, persentase minggu ini, dan hari beruntun saja. **Kebun** pindah ke kartu sendiri di bawah daftar.
+- **"Kemarin: N belum diisi"** menjadi satu tombol di samping Hari/Minggu/Bulan. Kebiasaan yang terlewat ditandai di barisnya sendiri, tanpa kelompok terpisah.
+- **Tombol +** di HP menawarkan Kebiasaan atau Tugas.
+- **Kebiasaan baru:** jadwal, waktu, dan pengingat di depan; ikon dan warna di "Opsi lain". Alamat server di halaman Akun dilipat di "Pakai server sendiri".
+
 ### Keandalan (v1.14.3)
 
 - **Sesi login** diperpanjang selama perangkat dipakai: jawaban `/api/sync` membawa token baru bila yang lama lebih dari sehari. Bila sesi tetap berakhir (30 hari tidak dipakai, atau dikeluarkan dari perangkat lain), aplikasi menampilkan "Masuk lagi" dan catatan di perangkat tetap ada.

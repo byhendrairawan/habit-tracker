@@ -43,6 +43,7 @@ async function auth(page, mode) {
 async function newHabit(page, name, cue) {
   await open(page, 'hari-ini');
   await page.click('.tab-fab');
+  await page.click('.fab-menu [role=menuitem]');
   await page.waitForSelector('#habit-form input');
   await page.type('#habit-form input', name);
   if (cue) {

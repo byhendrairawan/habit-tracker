@@ -7,6 +7,7 @@ import { Glyph } from './components/Glyph';
 import type { HabitPreset } from './components/HabitForm';
 import { TaskDialog } from './components/Tasks';
 import { Icon } from './components/Icon';
+import { Menu } from './components/Menu';
 import { Modal, closeTopLayer } from './components/Modal';
 import { Effects } from './components/Effects';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -258,7 +259,10 @@ export function App() {
 
       <nav className="tabbar" aria-label="Navigasi">
         {ROUTES.slice(0, 2).map((r) => <Tab key={r.id} r={r} on={route === r.id} go={go} />)}
-        <button className="tab-fab" onClick={openAdd} aria-label="Tambah kebiasaan"><Icon name="plus" size={22} /></button>
+        <Menu label="Tambah" className="fab-menu" button={{ className: 'tab-fab', icon: <Icon name="plus" size={22} /> }} items={[
+          { label: 'Kebiasaan', icon: <Icon name="repeat" size={18} />, run: openAdd },
+          { label: 'Tugas', icon: <Icon name="check" size={18} />, run: () => openTask('new') },
+        ]} />
         {ROUTES.slice(2).map((r) => <Tab key={r.id} r={r} on={route === r.id} go={go} />)}
       </nav>
 

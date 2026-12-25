@@ -2,8 +2,8 @@ import { registerPlugin } from '@capacitor/core';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { ApiError, type Session, api } from '../lib/api';
 import { saveFile } from '../lib/files';
-import { isNative } from '../lib/platform';
-import { actions, setState, useStore } from '../lib/store';
+import { isElectron, isNative } from '../lib/platform';
+import { DEFAULT_SERVER, actions, setState, useStore } from '../lib/store';
 import { signedIn } from '../lib/sync';
 import { toast } from '../lib/toast';
 import { Icon } from './Icon';
@@ -55,6 +55,8 @@ async function scanQr(): Promise<string | null> {
 export function AuthForm({ defaultServer, defaultEmail = '' }: { defaultServer: string; defaultEmail?: string }) {
   const [mode, setMode] = useState<'login' | 'register' | 'pair' | 'recover'>('login');
   const [server, setServer] = useState(defaultServer);
+  // Aplikasi terpasang tanpa alamat bawaan tidak bisa masuk sebelum alamatnya diisi.
+  const [ownServer, setOwnServer] = useState(!defaultServer && (isNative() || isElectron()));
   const [email, setEmail] = useState(defaultEmail);
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -122,11 +124,6 @@ export function AuthForm({ defaultServer, defaultEmail = '' }: { defaultServer: 
         {tab('register', 'Daftar')}
         {tab('pair', 'Kode / QR')}
       </div>
-      <label className="field">
-        <span>Alamat server</span>
-        <input value={server} onChange={(e) => setServer(e.target.value)} placeholder="https://habit.contoh.id" inputMode="url" autoCapitalize="off" />
-        <small className="muted">{mode === 'pair' ? 'Tidak perlu diisi bila memindai QR.' : 'Versi web yang dibuka dari server itu sendiri boleh dikosongkan.'}</small>
-      </label>
       {mode === 'pair' ? (
         <>
           <p className="muted small">Di perangkat yang sudah masuk, buka Pengaturan › Akun › <strong>Tambah perangkat</strong>, lalu pindai QR atau ketik kodenya di sini.</p>
@@ -154,6 +151,14 @@ export function AuthForm({ defaultServer, defaultEmail = '' }: { defaultServer: 
           </label>
         </>
       )}
+      <details className="more own-server" open={ownServer} onToggle={(e) => setOwnServer(e.currentTarget.open)}>
+        <summary><span>Pakai server sendiri</span>{!ownServer && server && server !== DEFAULT_SERVER && <span className="muted small">{server.replace(/^https?:\/\//, '')}</span>}</summary>
+        <label className="field">
+          <span>Alamat server</span>
+          <input value={server} onChange={(e) => setServer(e.target.value)} placeholder="https://habit.contoh.id" inputMode="url" autoCapitalize="off" />
+          <small className="muted">{mode === 'pair' ? 'Tidak perlu diisi bila memindai QR.' : isNative() || isElectron() ? 'Hanya bila kamu menjalankan server sinkron sendiri.' : 'Kosongkan bila aplikasi dibuka dari server itu sendiri.'}</small>
+        </label>
+      </details>
       {error && <p className="form-error" role="alert">{error}</p>}
       <button className="btn primary" disabled={busy}>
         {busy ? 'Memproses…' : mode === 'login' ? 'Masuk' : mode === 'register' ? 'Buat akun' : mode === 'pair' ? 'Hubungkan' : 'Ganti kata sandi & masuk'}
@@ -235,7 +240,7 @@ function PairDialog({ onClose }: { onClose: () => void }) {
         ) : p ? <p className="muted">Kode kedaluwarsa.</p> : <QrSvg text="" />}
         <ol className="steps small">
           <li>Di HP Android: buka Habit Tracker › Pengaturan › Akun › <strong>Kode / QR</strong> › Pindai QR.</li>
-          <li>Di komputer atau browser: pilih <strong>Kode / QR</strong>, isi alamat server, lalu ketik kodenya.</li>
+          <li>Di komputer atau browser: pilih <strong>Kode / QR</strong>, lalu ketik kodenya. Bila memakai server sendiri, isi dulu alamatnya.</li>
           <li>Pindai dari dalam aplikasi. Kamera HP biasa hanya bisa dipakai bila servermu juga menyajikan versi web.</li>
         </ol>
         <div className="btn-row">

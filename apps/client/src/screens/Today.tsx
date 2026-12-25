@@ -1,4 +1,4 @@
-import { type Habit, type Task, TIME_OF_DAY_ORDER, activeDayStreak, addDays, completionRate, dayItems, dayScore, lastWeekStart, missedOnce, rateToDate, recapYear, reviewMonth, weekStart, weekday } from '@habit/core';
+import { type Habit, type Task, TIME_OF_DAY_ORDER, activeDayStreak, addDays, completionRate, countsOn, dayItems, dayScore, lastWeekStart, missedOnce, rateToDate, recapYear, reviewMonth, weekStart, weekday } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { HolidayDialog, HolidayStrip, useHoliday } from '../components/HolidayDialog';
 import { endHoliday, unfilledOn } from '../lib/checkin';
@@ -20,10 +20,9 @@ import { QuoteCard } from '../components/QuoteCard';
 import { InsightList } from '../components/Insights';
 import { DEMO, loadDemo } from '../lib/demo';
 import { CountUp } from '../components/Flame';
-import { Garden, PlantNote } from '../components/Garden';
+import { Garden } from '../components/Garden';
 import { markRecapSeen, markYearSeen, monthLabel, recapRange, recapSeen, useReviewOffer, yearSeason, yearSeen } from '../lib/offers';
 import { lazyPart } from '../lib/parts';
-import { SkyArt } from '../components/Sky';
 import { useSky } from '../lib/sky';
 import { CatTile, useCategories } from '../components/Categories';
 import { type Category, catKey, categoryOf } from '@habit/core';
@@ -37,10 +36,6 @@ const Routine = lazyPart(() => import('../components/Routine').then((m) => m.Rou
 const ShareDialog = lazyPart(() => import('../components/ShareDialog').then((m) => m.ShareDialog));
 const WeekView = lazyPart(() => import('../components/WeekView').then((m) => m.WeekView));
 const YearStory = lazyPart(() => import('../components/YearRecap').then((m) => m.YearStory));
-
-/** Kunci kelompok "Kembali hari ini"; tidak bisa sama dengan nama kategori karena catKey memangkas spasi. */
-const BACK = ' back';
-const CATCHUP_KEY = 'habit-tracker:catchup-seen';
 
 /** Baris yang boleh dilipat saat hari sempurna: bukan "hindari" dan bukan target total mingguan (masih bisa ditambah). */
 const foldable = (h: Habit) => h.kind !== 'avoid' && h.frequency.kind !== 'weeklyTotal';
@@ -62,7 +57,6 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   const week = useMemo(() => rateToDate(live, idx, weekStart(todayKey), todayKey), [live, idx, todayKey]);
   const [showDone, setShowDone] = useState(false);
   const sky = useSky();
-  const [plant, setPlant] = useState<string | null>(null);
   // Rekap minggu lalu ditawarkan Senin–Rabu, sekali per minggu, bila minggu itu punya jadwal.
   const recapFrom = lastWeekStart(todayKey);
   const [recapOpen, setRecapOpen] = useState(false);
@@ -87,12 +81,7 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   const [routine, setRoutine] = useState<{ title: string; habits: Habit[] } | null>(null);
   // Yang belum terisi kemarin: lupa mencentang lebih sering terjadi daripada benar-benar terlewat.
   const yesterday = addDays(todayKey, -1);
-  const [catchHidden, setCatchHidden] = useState(() => { try { return localStorage.getItem(CATCHUP_KEY); } catch { return null; } });
-  const missed = useMemo(() => (catchHidden === todayKey ? 0 : unfilledOn(yesterday).length), [catchHidden, todayKey, yesterday, habits, idx]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hideCatchup = () => {
-    try { localStorage.setItem(CATCHUP_KEY, todayKey); } catch { /* abaikan */ }
-    setCatchHidden(todayKey);
-  };
+  const missed = useMemo(() => unfilledOn(yesterday).length, [yesterday, habits, idx]); // eslint-disable-line react-hooks/exhaustive-deps
   const ratio = day.total ? day.done / day.total : 0;
   const isToday = selected === todayKey;
   const future = selected > todayKey;
@@ -102,14 +91,11 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
     const s = dayScore(habits, idx, d);
     return s.due ? s.done / s.due : null;
   };
-  // Baru terlewat sekali: dinaikkan ke atas hari ini, supaya tidak jadi dua kali.
-  const back = useMemo(() => new Set(isToday ? day.items.filter((i) => missedOnce(i.habit, idx, todayKey)).map((i) => i.habit.id) : []), [isToday, day, idx, todayKey]);
-  const open = todo(day.items);
-  const next = open.find((h) => back.has(h.id)) ?? open[0];
-  const shown = day.items.filter((i) => !collapse || !foldable(i.habit));
-  const list = groups(groupBy, shown.filter((i) => !back.has(i.habit.id)), cats);
-  if (back.size) list.unshift({ key: BACK, label: 'Kembali hari ini', cat: null, items: shown.filter((i) => back.has(i.habit.id)) });
-  // Rutinitas tetap lengkap: yang naik ke atas ikut dijalankan bersama kelompok asalnya.
+  // Baru terlewat sekali: ditandai di barisnya, supaya tidak jadi dua kali.
+  const slipped = useMemo(() => new Set(isToday ? day.items.filter((i) => missedOnce(i.habit, idx, todayKey)).map((i) => i.habit.id) : []), [isToday, day, idx, todayKey]);
+  const next = todo(day.items)[0];
+  const list = groups(groupBy, day.items.filter((i) => !collapse || !foldable(i.habit)), cats);
+  // Rutinitas tetap lengkap walau yang selesai sedang dilipat.
   const full = new Map(groups(groupBy, day.items, cats).map((g) => [g.key, todo(g.items)]));
   const select = (d: string) => setState({ selectedDate: d }, false);
 
@@ -164,7 +150,6 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
           )}
           <section className="hero" data-sky={isToday ? sky : undefined} aria-label={isToday ? 'Ringkasan hari ini' : 'Ringkasan hari'}>
             <div className="hero-scene">
-              {isToday && <SkyArt sky={sky} />}
               {perfect && <span className="confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ ['--i' as string]: i, ['--petal' as string]: day.items[i % day.items.length]!.habit.color }} />)}</span>}
               <div className="hero-head">
                 <ProgressRing value={ratio} size={56} stroke={5} color="var(--ring)" track="var(--ring-bg)">
@@ -174,25 +159,12 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
                   {perfect
                     ? <h2 className="hero-title">Hari sempurna</h2>
                     : <h2 className="hero-title"><span className="hero-num">{day.done}</span> dari <span className="hero-num">{day.total}</span> kebiasaan</h2>}
-                  <p className="hero-sub">{future ? 'Tanggal mendatang, belum bisa diisi.' : nextLine(next, day.total)}</p>
+                  <p className="hero-sub">{future ? 'Tanggal mendatang, belum bisa diisi.' : isToday && day.total ? <><span title="Persentase kebiasaan selesai sejak Senin. Hari ini dihitung setelah dicentang.">{week === null ? '' : `${Math.round(week * 100)}% minggu ini, `}</span><span title="Hari berturut-turut dengan minimal 75% kebiasaan selesai">{streak} hari beruntun</span></> : nextLine(next, day.total)}</p>
                 </div>
               </div>
-              {isToday && <Garden bare picked={plant} onPick={setPlant} />}
-            </div>
-            {isToday && plant && <PlantNote id={plant} />}
-            <div className="hero-stats">
-              <div title="Hari berturut-turut dengan minimal 75% kebiasaan selesai"><b>{streak}</b><span>hari aktif beruntun</span></div>
-              <div title="Persentase kebiasaan selesai sejak Senin. Hari ini dihitung setelah dicentang."><b>{week == null ? '–' : `${Math.round(week * 100)}%`}</b><span>minggu ini</span></div>
             </div>
           </section>
-          {holiday ? <HolidayStrip holiday={holiday} /> : isToday && exact.offer ? <ExactStrip {...exact} /> : isToday && missed > 0 ? (
-            <div className="strip">
-              <Icon name="undo" size={18} />
-              <span className="grow"><strong>Kemarin</strong> {missed} belum dicentang</span>
-              <button className="btn small" onClick={() => select(yesterday)}>Isi</button>
-              <button className="icon-btn small" onClick={hideCatchup} aria-label="Sembunyikan pengingat kemarin"><Icon name="close" size={16} /></button>
-            </div>
-          ) : isToday && monthly && review.offer ? (
+          {holiday ? <HolidayStrip holiday={holiday} /> : isToday && exact.offer ? <ExactStrip {...exact} /> : isToday && monthly && review.offer ? (
             <div className="strip">
               <Icon name="note" size={18} />
               <span className="grow"><strong>Tinjauan {monthLabel(monthly)}</strong> tiga pertanyaan singkat</span>
@@ -214,7 +186,10 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
               <button className="icon-btn small" onClick={() => { markRecapSeen(recapFrom); setRecapDone(recapFrom); }} aria-label="Sembunyikan rekap"><Icon name="close" size={16} /></button>
             </div>
           )}
-          <ViewBar view={view} />
+          <div className="view-row">
+            <ViewBar view={view} />
+            {isToday && !holiday && missed > 0 && <button className="btn small" onClick={() => { select(yesterday); actions.setSettings({ todayView: 'day' }); }}>Kemarin: {missed} belum diisi</button>}
+          </div>
           {view === 'week' && <WeekView habits={habits} selected={selected} todayKey={todayKey} onSelect={(d) => { select(d); actions.setSettings({ todayView: 'day' }); }} />}
           {view === 'month' && <MonthView habits={live} idx={idx} selected={selected} todayKey={todayKey} onMove={select} onSelect={(d) => { select(d); actions.setSettings({ todayView: 'day' }); }} />}
           {view === 'day' && <>
@@ -228,13 +203,13 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
             <button className="done-fold" onClick={() => setShowDone(false)}>Sembunyikan yang selesai</button>
           )}
           {list.filter((g) => g.items.length).map((g) => {
-            const routineOf = g.key === BACK ? todo(g.items) : full.get(g.key) ?? [];
+            const routineOf = full.get(g.key) ?? [];
             return (
             <div className="group" key={g.key} style={g.cat ? { ['--cat' as string]: g.cat.color } : undefined}>
               <h3 className={`group-title${g.cat ? ' by-cat' : ''}`}>
                 {g.cat && <CatTile cat={g.cat} size={24} />} {g.label}
                 {isToday && routineOf.length >= 2 && (
-                  <button className="link-btn" onClick={() => setRoutine({ title: g.key === BACK ? g.label : g.key === 'anytime' ? 'Rutinitas' : `Rutinitas ${g.label.toLowerCase()}`, habits: routineOf })} aria-label={g.key === BACK ? 'Mulai yang terlewat' : `Mulai rutinitas ${g.label.toLowerCase()}`}>
+                  <button className="link-btn" onClick={() => setRoutine({ title: g.key === 'anytime' ? 'Rutinitas' : `Rutinitas ${g.label.toLowerCase()}`, habits: routineOf })} aria-label={`Mulai rutinitas ${g.label.toLowerCase()}`}>
                     <Icon name="play" size={14} /> Mulai
                   </button>
                 )}
@@ -249,10 +224,9 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
                   );
                 })()}
               </h3>
-              {g.key === BACK && <p className="muted small back-note">{routineOf.length ? 'Jadwal terakhir terlewat. Kerjakan hari ini supaya tidak terlewat dua kali.' : 'Sudah kembali ke jadwal.'}</p>}
               <ul className="habit-list">
                 {g.items.map((i) => (
-                  <HabitRow key={i.habit.id} habit={i.habit} value={i.value} done={i.done} mini={i.mini} skipped={i.skipped} nudge={g.key === BACK} date={selected} locked={future} onEdit={onEdit} />
+                  <HabitRow key={i.habit.id} habit={i.habit} value={i.value} done={i.done} mini={i.mini} skipped={i.skipped} missed={!slipped.has(i.habit.id) ? undefined : countsOn(i.habit, idx, yesterday) ? 'Terlewat kemarin' : 'Terlewat jadwal lalu'} date={selected} locked={future} onEdit={onEdit} />
                 ))}
               </ul>
             </div>
@@ -261,6 +235,12 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
           </>}
           {view !== 'month' && <TaskGroup date={selected} onEdit={onTask} />}
           {view !== 'month' && !future && <DayNoteCard date={selected} />}
+          {isToday && view === 'day' && (
+            <div className="card garden-card">
+              <h2 className="card-title">Kebun</h2>
+              <Garden />
+            </div>
+          )}
         </div>
         <aside className="today-side">
           {quotes && <QuoteCard />}

@@ -216,7 +216,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
         'frequency.every': 'Jarak hari harus 2–60.', 'frequency.times': 'Jumlah kali tidak valid.', goalDays: 'Lama tantangan 1–366 hari.', category: 'Kategori maks. 24 karakter.', cue: 'Pemicu maks. 60 karakter.', place: 'Tempat maks. 60 karakter.', pair: 'Teman kebiasaan maks. 60 karakter.', mini: 'Versi kecil maks. 60 karakter.', identity: 'Identitas maks. 60 karakter.', health: 'Sumber Health Connect tidak valid.', step: 'Jumlah sekali ketuk harus lebih dari 0.', aim: 'Sasaran harus lebih dari 0, dan tenggatnya tidak boleh sudah lewat.',
       };
       setError(msg[err] ?? `Data tidak valid (${err}).`);
-      if (['target', 'startDate', 'reminder', 'reminders', 'goalDays', 'category', 'cue', 'place', 'pair', 'mini', 'identity', 'step', 'aim'].includes(err)) setMore(true);
+      if (['target', 'startDate', 'goalDays', 'category', 'cue', 'place', 'pair', 'mini', 'identity', 'step', 'aim'].includes(err)) setMore(true);
       return;
     }
     saving.current = true;
@@ -278,25 +278,6 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
             <button type="button" className="link small-link" onClick={() => setExplore(true)}>Jelajahi {ALL_IDEAS.length} kebiasaan</button>
           </div>
         )}
-        <fieldset className="field">
-          <legend>Ikon <span className="muted small">· {HABIT_GLYPHS[icon]?.label ?? 'Ikon khusus'}{!iconTouched && name && suggestIcon(name) ? ' (disarankan)' : ''}</span></legend>
-          <div className="icon-grid" style={{ ['--pick' as string]: color }}>
-            {shownIcons.map((i) => (
-              <button type="button" key={i} className={`icon-pick${i === icon ? ' on' : ''}`} onClick={() => pickIcon(i)} aria-pressed={i === icon} aria-label={`Ikon ${HABIT_GLYPHS[i]?.label ?? 'khusus'}`} title={HABIT_GLYPHS[i]?.label ?? 'Ikon khusus'}>
-                <Glyph name={i} size={22} />
-              </button>
-            ))}
-          </div>
-          <button type="button" className="link small-link" onClick={() => setAllIcons((v) => !v)} aria-expanded={allIcons}>{allIcons ? 'Tampilkan lebih sedikit' : `Semua ikon (${ICONS.length})`}</button>
-        </fieldset>
-        <fieldset className="field">
-          <legend>Warna <span className="muted small">· {COLOR_NAME[color] ?? 'warna khusus'}</span></legend>
-          <div className="swatches">
-            {COLORS.map((c) => (
-              <button type="button" key={c} className={`swatch${c === color ? ' on' : ''}`} style={{ background: c }} onClick={() => setColor(c)} aria-pressed={c === color} aria-label={`Warna ${COLOR_NAME[c]}`} />
-            ))}
-          </div>
-        </fieldset>
         {!avoid && (
         <fieldset className="field">
           <legend>Frekuensi</legend>
@@ -350,6 +331,21 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
             ))}
           </div>
         </fieldset>
+        <fieldset className="field">
+          <legend>Pengingat (opsional)</legend>
+          <div className="reminder-list">
+            {reminders.map((r, i) => (
+              <span className="reminder-item" key={i}>
+                <input type="time" aria-label={`Jam pengingat ${i + 1}`} value={r} onChange={(e) => setReminders((cur) => cur.map((x, j) => (j === i ? e.target.value : x)))} />
+                <button type="button" className="icon-btn small" aria-label={`Hapus pengingat ${i + 1}`} onClick={() => setReminders((cur) => cur.filter((_, j) => j !== i))}><Icon name="close" size={14} /></button>
+              </span>
+            ))}
+            {reminders.length < MAX_REMINDERS && (
+              <button type="button" className="chip" onClick={addReminder}>+ Tambah jam</button>
+            )}
+          </div>
+          {reminders.length > 0 && <ReminderOff />}
+        </fieldset>
         <details className="more" open={more} onToggle={(e) => setMore((e.currentTarget as HTMLDetailsElement).open)}>
           <summary>
             <span>Opsi lain</span>
@@ -359,11 +355,29 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
               !avoid && cleanPlace(place) ? `di ${cleanPlace(place)}` : '',
               !avoid && cleanPair(pair) ? `sambil ${cleanPair(pair)}` : '',
               canMini && mini.trim() ? `versi kecil: ${mini.trim()}` : '',
-              cleanReminders.length ? `pengingat ${cleanReminders.join(', ')}` : '',
               category, health && !avoid ? `otomatis: ${HEALTH_INFO[health].label.toLowerCase()}` : '', goalOn && canGoal ? `tantangan ${goalDays} hari` : '',
               !avoid && aimOn && Number(aimTotal) > 0 ? `sasaran ${fmtNum(Number(aimTotal))} ${unit || 'kali'}` : '',
             ].filter(Boolean).join(' · ')}</span>
           </summary>
+          <fieldset className="field">
+            <legend>Ikon <span className="muted small">· {HABIT_GLYPHS[icon]?.label ?? 'Ikon khusus'}{!iconTouched && name && suggestIcon(name) ? ' (disarankan)' : ''}</span></legend>
+            <div className="icon-grid" style={{ ['--pick' as string]: color }}>
+              {shownIcons.map((i) => (
+                <button type="button" key={i} className={`icon-pick${i === icon ? ' on' : ''}`} onClick={() => pickIcon(i)} aria-pressed={i === icon} aria-label={`Ikon ${HABIT_GLYPHS[i]?.label ?? 'khusus'}`} title={HABIT_GLYPHS[i]?.label ?? 'Ikon khusus'}>
+                  <Glyph name={i} size={22} />
+                </button>
+              ))}
+            </div>
+            <button type="button" className="link small-link" onClick={() => setAllIcons((v) => !v)} aria-expanded={allIcons}>{allIcons ? 'Tampilkan lebih sedikit' : `Semua ikon (${ICONS.length})`}</button>
+          </fieldset>
+          <fieldset className="field">
+            <legend>Warna <span className="muted small">· {COLOR_NAME[color] ?? 'warna khusus'}</span></legend>
+            <div className="swatches">
+              {COLORS.map((c) => (
+                <button type="button" key={c} className={`swatch${c === color ? ' on' : ''}`} style={{ background: c }} onClick={() => setColor(c)} aria-pressed={c === color} aria-label={`Warna ${COLOR_NAME[c]}`} />
+              ))}
+            </div>
+          </fieldset>
           {!avoid && (
           <div className="row-2">
             <label className="field">
@@ -398,21 +412,6 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
               <span className="prefix-input"><b>Di</b><input value={place} onChange={(e) => setPlace(e.target.value)} maxLength={60} placeholder="mis. teras rumah" aria-label="Tempat, di" /></span>
             </label>
           )}
-          <fieldset className="field">
-            <legend>Pengingat (opsional)</legend>
-            <div className="reminder-list">
-              {reminders.map((r, i) => (
-                <span className="reminder-item" key={i}>
-                  <input type="time" aria-label={`Jam pengingat ${i + 1}`} value={r} onChange={(e) => setReminders((cur) => cur.map((x, j) => (j === i ? e.target.value : x)))} />
-                  <button type="button" className="icon-btn small" aria-label={`Hapus pengingat ${i + 1}`} onClick={() => setReminders((cur) => cur.filter((_, j) => j !== i))}><Icon name="close" size={14} /></button>
-                </span>
-              ))}
-              {reminders.length < MAX_REMINDERS && (
-                <button type="button" className="chip" onClick={addReminder}>+ Tambah jam</button>
-              )}
-            </div>
-            {reminders.length > 0 && <ReminderOff />}
-          </fieldset>
           {plan && <p className="plan-line"><span className="muted small">Rencanamu</span>{plan}</p>}
           {!avoid && (
             <label className="field">

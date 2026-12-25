@@ -11,7 +11,7 @@ export interface MenuItem {
 }
 
 /** Tombol ⋯ dengan menu tarik-turun kecil (klik di luar / Esc menutup, panah atas-bawah berpindah). */
-export function Menu({ label, items, className }: { label: string; items: (MenuItem | false | null | undefined)[]; className?: string }) {
+export function Menu({ label, items, className, button }: { label: string; items: (MenuItem | false | null | undefined)[]; className?: string; /** Pengganti tombol ⋯. */ button?: { className: string; icon: ReactNode } }) {
   const [open, setOpen] = useState(false);
   const [up, setUp] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -59,8 +59,8 @@ export function Menu({ label, items, className }: { label: string; items: (MenuI
 
   return (
     <div className={`menu-wrap ${className ?? ''}`} ref={wrap}>
-      <button ref={btn} className="icon-btn small" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen((o) => !o)}>
-        <Icon name="more" size={18} strokeWidth={3} />
+      <button ref={btn} className={button?.className ?? 'icon-btn small'} aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen((o) => !o)}>
+        {button?.icon ?? <Icon name="more" size={18} strokeWidth={3} />}
       </button>
       {open && (
         <ul ref={list} id={id} role="menu" aria-label={label} className={`menu${up ? ' up' : ''}`} onKeyDown={onListKey}>

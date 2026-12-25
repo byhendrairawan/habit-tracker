@@ -260,19 +260,13 @@ main { padding: max(20px, env(safe-area-inset-top)) 16px calc(var(--tabbar-h) + 
 [data-theme='dark'] [data-sky='night'] { --hill-1: #202c49; --hill-2: #1d3034; --sky: #172036; --ink-2: #aeb8cf; }
 
 .hero { position: relative; border-radius: var(--radius); border: 1px solid var(--hairline); background: var(--surface); }
-.hero-scene { position: relative; isolation: isolate; overflow: hidden; background: var(--sky); color: var(--ink); border-radius: 13px 13px 0 0; }
-.hero-head { display: flex; align-items: center; gap: 14px; padding: 14px 16px 10px; }
+.hero-scene { position: relative; isolation: isolate; overflow: hidden; background: var(--sky); color: var(--ink); border-radius: 13px; }
+.hero-head { display: flex; align-items: center; gap: 14px; padding: 12px 16px; }
 .hero-head > div:last-child { min-width: 0; }
 .hero .ring-center strong { font-size: var(--fs-4); font-weight: 600; }
 .hero-title { font-family: var(--display); font-weight: var(--display-w); font-size: var(--fs-6); line-height: 1.2; letter-spacing: var(--display-ls); }
 .hero-sub { color: var(--ink-2); margin-top: 4px; font-size: var(--fs-3); text-wrap: pretty; }
-.hero-stats { display: grid; grid-template-columns: repeat(2, 1fr); padding: 10px 0; }
-.hero-stats div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; padding: 0 16px; border-left: 1px solid var(--hairline); min-width: 0; }
-.hero-stats div:first-child { border-left: 0; }
-.hero-stats b { font-size: var(--fs-5); font-weight: 600; font-feature-settings: 'tnum'; }
-.hero-stats span { font-size: var(--fs-1); color: var(--muted); }
-.hero .garden-foot { padding: 12px 16px; border-bottom: 1px solid var(--hairline); }
-@media (min-width: 560px) { .hero-head { padding: 20px 20px 16px; } .hero-stats div { padding: 0 20px; } }
+@media (min-width: 560px) { .hero-head { padding: 16px 20px; } }
 
 /* ---------- Today: date strip ---------- */
 .date-nav { display: flex; flex-direction: column; gap: 6px; }
@@ -533,6 +527,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); outlin
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 210px; list-style: none; margin: 0; padding: 6px;
   background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius); box-shadow: var(--shadow-lg); animation: fade .16s;
 }
+.fab-menu { justify-self: center; }
+.fab-menu .menu { right: auto; left: 50%; transform: translateX(-50%); }
 .menu.up { top: auto; bottom: calc(100% + 6px); }
 .menu button {
   width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: 44px; border: 0; background: none; border-radius: var(--r-sm);
@@ -654,8 +650,6 @@ main:focus-visible { outline: none; }
 .garden { --leaf-1: #57a375; --leaf-2: #35805a; --leaf-3: #8fcba5; --stem: #3e8a5a; --trunk: #7d5c40; --soil: #6b5138; --soil-top: rgb(0 0 0 / 0.14); }
 [data-theme='dark'] .garden, .garden[data-sky='night'] { --leaf-1: #5cb383; --leaf-2: #3b8f62; --leaf-3: #a5dcb8; --stem: #4f9e6c; --trunk: #94714f; --soil-top: rgb(0 0 0 / 0.25); }
 .garden-scene { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--r-sm); padding-top: 72px; background: var(--sky); }
-.garden.bare { background: none; }
-.garden.bare .garden-scene { border-radius: 0; padding-top: 0; background: none; }
 .garden-bed { list-style: none; margin: 0; padding: 0 8px; display: flex; align-items: flex-end; overflow-x: auto; scrollbar-width: none; position: relative; z-index: 1; }
 .garden-bed::-webkit-scrollbar { display: none; }
 .garden-bed li { flex: 0 0 auto; }
@@ -666,7 +660,7 @@ main:focus-visible { outline: none; }
 .plant-btn.on .plant-name { background: #fff; color: #171a18; }
 .garden-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; z-index: 0; background: var(--ground); }
 .garden-foot { font-size: var(--fs-2); color: var(--muted); }
-.garden:not(.bare) .garden-foot { margin-top: 12px; }
+.garden .garden-foot { margin-top: 12px; }
 .plant { display: block; overflow: visible; }
 .plant-body { transform-box: view-box; transform-origin: 32px 73px; }
 .plant.wilted .plant-body { transform: rotate(-7deg) skewX(4deg); filter: saturate(.3) sepia(.3); }
@@ -1048,11 +1042,12 @@ main:focus-visible { outline: none; }
 .strip > svg { color: var(--accent); flex-shrink: 0; }
 .strip strong { font-weight: 600; }
 .strip.ended { margin-bottom: 16px; }
-.view-bar { align-self: flex-start; }
+.view-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.late { color: color-mix(in srgb, var(--accent) 75%, var(--text)); font-weight: 600; }
 
 /* Baris selesai: rona tipis warna kebiasaan, sehingga yang tersisa langsung terlihat. */
 .habit-row { transition: background .25s; }
-.habit-list > li:first-child { border-radius: 13px 13px 0 0; }
+.habit-list > li:first-child { border-radius: 13px; }
 .habit-list > li:last-child { border-radius: 0 0 13px 13px; }
 .habit-list > li:only-child { border-radius: 13px; }
 .habit-row.is-done:not(.is-avoid) { background: color-mix(in srgb, var(--habit) 7%, var(--surface)); }
@@ -1168,15 +1163,14 @@ main:focus-visible { outline: none; }
 }
 
 /* Hari Ini: ringkasan satu baris dan daftar lebih cepat terlihat. */
-.today .hero-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
-.hero-stats { padding: 8px 0; }
+.today .hero-sub { margin-top: 2px; }
 .group-title { min-height: 28px; }
 .link-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 6px; border: 0; border-radius: var(--r-xs); background: none; color: var(--primary); font-weight: 600; font-size: var(--fs-2); position: relative; }
 .link-btn::after { content: ''; position: absolute; inset: -8px -4px; } /* bidang sentuh 44px */
 .link-btn:hover { background: var(--primary-soft); }
 .habit-sub { flex-wrap: nowrap; }
 .habit-sub .lbl { flex: 0 1 auto; }
-@media (max-width: 759px) { .today-main { gap: 12px; } .hero-head { padding: 12px 16px 6px; } }
+@media (max-width: 759px) { .today-main { gap: 12px; } .hero-head { padding: 8px 16px; } }
 
 /* Tombol timer dan kurangi duduk di kiri lingkaran centang: lingkaran semua baris tetap satu kolom. */
 .habit-row.has-extra .habit-text { margin-right: 40px; }
@@ -1256,7 +1250,6 @@ main:focus-visible { outline: none; }
 @media (min-width: 760px) { .garden.big .garden-scene { padding-top: 140px; } .garden.big .sky-art { height: 100%; } }
 
 /* Baru terlewat sekali, versi kecil, dan kutipan */
-.back-note { margin: -2px 4px 8px; }
 .habit-list > .mini-line { padding: 0 12px 10px 64px; }
 .habit-list > .mini-line::before { content: none; }
 .quote-head { display: flex; align-items: center; margin-bottom: 4px; justify-content: space-between; gap: 12px; }
@@ -1429,8 +1422,6 @@ button:disabled > .pack-check { visibility: hidden; }
 .manage-row .habit-meta { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 @media (max-width: 759px) {
   .habits .head-actions { width: auto; margin-right: -8px; }
-  .filter-bar { flex-wrap: nowrap; }
-  .filter-bar .filter-row { flex: 1 1 0; margin: 0 0 0 -16px; padding: 0 0 0 16px; }
 }
 /* Pilihan bersegmen di Pengaturan memakai lebar penuh di HP. */
 @media (max-width: 559px) { .settings .field > .segmented { display: flex; width: 100%; } .settings .field > .segmented button { flex: 1 1 auto; } }
@@ -1483,3 +1474,11 @@ button:disabled > .pack-check { visibility: hidden; }
 .name-ideas button:hover { background: var(--surface-2); }
 .name-ideas .small { text-align: right; }
 @media (min-width: 760px) { .explore-tools .filter-row { flex-wrap: wrap; } }
+
+/* Bidang sentuh sekitar 44px untuk kontrol kecil, tanpa mengubah tampilannya. */
+:where(.icon-btn.small, .btn.small, .segmented button, .back-today, .chip, .link.small-link) { position: relative; }
+.icon-btn.small::after, .btn.small::after, .segmented button::after, .back-today::after, .chip::after, .link.small-link::after { content: ''; position: absolute; inset: -5px 0; }
+.icon-btn.small::after { inset: -4px; }
+.chip::after { inset: -2px 0; }
+@media (max-width: 400px) { .date-strip .icon-btn { position: relative; } .date-strip .icon-btn::after { content: ''; position: absolute; inset: 0 -4px 0 -12px; } .date-strip .days + .icon-btn::after { inset: 0 -12px 0 -4px; } }
+.own-server .field { margin-bottom: 14px; }

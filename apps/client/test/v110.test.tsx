@@ -64,20 +64,22 @@ describe('versi kecil', () => {
   });
 });
 
-describe('kembali hari ini', () => {
-  it('yang baru terlewat sekali naik ke atas dengan versi kecilnya, dan tetap di sana setelah selesai', () => {
+describe('terlewat sekali', () => {
+  it('yang baru terlewat sekali ditandai di barisnya sendiri, dengan versi kecil, sampai dikerjakan', () => {
     const a = actions.addHabit({ ...base, name: 'Lari' });
     const b = actions.addHabit({ ...base, name: 'Baca', mini: 'baca 1 halaman' });
     for (const h of [a, b]) actions.setValue(h.id, addDays(T, -2), 1);
     actions.setValue(a.id, addDays(T, -1), 1);
     render(<App />);
-    const group = () => screen.getByText('Kembali hari ini').closest<HTMLElement>('.group')!;
-    expect([...document.querySelectorAll('.habit-name')].map((x) => x.textContent)).toEqual(['Baca', 'Lari']);
-    fireEvent.click(within(group()).getByRole('button', { name: 'Versi kecil: baca 1 halaman' }));
+    expect([...document.querySelectorAll('.habit-name')].map((x) => x.textContent)).toEqual(['Lari', 'Baca']);
+    expect(screen.getAllByText('Terlewat kemarin')).toHaveLength(1);
+    expect(screen.getByText('Terlewat kemarin').closest('.habit-row')!.textContent).toContain('Baca');
+    fireEvent.click(screen.getByRole('button', { name: 'Versi kecil: baca 1 halaman' }));
     expect(ck(b.id)!.mini).toBe(true);
-    expect(within(group()).queryByRole('button', { name: 'Versi kecil: baca 1 halaman' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Versi kecil: baca 1 halaman' })).toBeNull();
+    expect(screen.queryByText('Terlewat kemarin')).toBeNull();
   });
-  it('rutinitas pagi tetap memuat yang naik ke atas', () => {
+  it('rutinitas pagi memuat yang terlewat kemarin', () => {
     const a = actions.addHabit({ ...base, name: 'Lari' });
     actions.addHabit({ ...base, name: 'Baca' });
     actions.setValue(a.id, addDays(T, -2), 1);
