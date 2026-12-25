@@ -7,7 +7,7 @@ import { defineConfig } from 'vitest/config';
 const VERSION = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
 const SEARCH_META =
-  '<meta name="claude:search" content="Prototipe interaktif aplikasi Habit Tracker berbahasa Indonesia. Pengguna mencentang kebiasaan harian, menambah kebiasaan, dan melihat streak, grafik mingguan, tren, serta kalender aktivitas. Tampilan hijau yang menyesuaikan layar HP dan komputer." />';
+  '<meta name="claude:search" content="Prototipe interaktif aplikasi Habitku berbahasa Indonesia. Pengguna mencentang kebiasaan harian, menambah kebiasaan, dan melihat streak, grafik mingguan, tren, serta kalender aktivitas. Tampilan hijau yang menyesuaikan layar HP dan komputer." />';
 
 // base './' agar build yang sama bisa dimuat dari file:// (Electron) dan https://localhost (Capacitor).
 export default defineConfig(({ mode }) => ({

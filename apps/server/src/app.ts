@@ -31,7 +31,7 @@ export interface ReleaseInfo {
 }
 
 /** Harus sama dengan versi di package.json (dicek oleh tes). */
-export const VERSION = '1.15.0';
+export const VERSION = '1.16.0';
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}$/;
 
 declare module 'fastify' {
@@ -58,12 +58,12 @@ const OWN_PROXIES = 'loopback, linklocal, uniquelocal';
 
 /** Halaman petunjuk untuk QR yang dibuka dengan kamera HP. */
 function landing(url?: string) {
-  const link = url && /^https:\/\/[^\s"'<>]+$/.test(url) ? `<p>Belum punya aplikasinya? <a href="${url}">Unduh Habit Tracker</a>.</p>` : '';
+  const link = url && /^https:\/\/[^\s"'<>]+$/.test(url) ? `<p>Belum punya aplikasinya? <a href="${url}">Unduh Habitku</a>.</p>` : '';
   return `<!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Habit Tracker</title>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Habitku</title>
 <style>:root{color-scheme:light dark}body{font:17px/1.6 system-ui,sans-serif;max-width:32rem;margin:0 auto;padding:3rem 1.5rem}h1{font-size:1.4rem;line-height:1.3}li{margin:.4rem 0}</style></head>
-<body><h1>Pindai kode ini dari aplikasi Habit Tracker</h1>
-<ol><li>Buka Habit Tracker di HP ini.</li><li>Buka Pengaturan, lalu Akun, lalu pilih Kode / QR.</li><li>Tekan Pindai QR dan arahkan ke kode yang sama.</li></ol>
+<body><h1>Pindai kode ini dari aplikasi Habitku</h1>
+<ol><li>Buka Habitku di HP ini.</li><li>Buka Pengaturan, lalu Akun, lalu pilih Kode / QR.</li><li>Tekan Pindai QR dan arahkan ke kode yang sama.</li></ol>
 ${link}</body></html>`;
 }
 

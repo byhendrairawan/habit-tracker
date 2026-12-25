@@ -218,7 +218,7 @@ export function App() {
       <aside className="sidebar" aria-label="Navigasi utama">
         <div className="brand">
           <Logo size={32} />
-          <strong>Habit Tracker</strong>
+          <strong>Habitku</strong>
         </div>
         <button className="btn primary block" onClick={openAdd}><Icon name="plus" size={18} /> Kebiasaan baru <kbd>N</kbd></button>
         <button className="side-search" onClick={openSearch}><Icon name="search" size={18} /> <span>Cari</span> <kbd>Ctrl K</kbd></button>

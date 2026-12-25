@@ -1,4 +1,4 @@
-# Habit Tracker
+# Habitku
 
 Aplikasi pelacak kebiasaan lintas platform: **Android**, **Windows**, **Linux (Mint/Ubuntu)**, dan **Web**, dengan satu basis kode dan sinkronisasi data antar perangkat.
 
@@ -47,6 +47,12 @@ npm run desktop:win     # di Windows: apps/desktop/release/HabitTracker-Setup-*.
 npm run android:apk     # butuh Android SDK + JDK 21
 docker compose up -d    # server + web (set JWT_SECRET)
 ```
+
+### Nama lama yang sengaja dipertahankan
+
+Aplikasi ini dulu bernama Habit Tracker. ID aplikasi (`id.habittracker.*`), kunci `habit-tracker:*`, folder data dan cadangan `Habit Tracker`, nama berkas pemasang, serta nama paket dan folder `.deb` tidak ikut berganti. Mengubahnya membuat data lama tidak terbaca atau pembaruan otomatis putus.
+
+Logo: ubah bentuknya di `apps/client/scripts/ikon.mjs` dan `apps/client/src/components/Art.tsx`, lalu jalankan skrip itu untuk membuat semua ukuran ikon.
 
 ### Rilis
 

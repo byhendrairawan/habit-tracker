@@ -93,7 +93,7 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
 
   const exportJson = async () => {
     try {
-      await saveFile(`habit-tracker-${today()}.json`, new Blob([backupJson()], { type: 'application/json' }), { title: 'Cadangan Habit Tracker' });
+      await saveFile(`habitku-${today()}.json`, new Blob([backupJson()], { type: 'application/json' }), { title: 'Cadangan Habitku' });
     } catch {
       toast({ title: 'Ekspor gagal', icon: 'alert', tone: 'red' });
     }
@@ -113,7 +113,7 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
       rows.push([c.date, h.name, h.category ?? '', avoid ? 'dihindari' : 'dibangun', c.value === SKIP_VALUE ? '' : c.value, avoid ? '' : targetOn(h, c.date), h.unit, status, c.mood ?? '', c.note ?? '']);
     }
     try {
-      await saveFile(`habit-tracker-${today()}.csv`, new Blob([toCsv(rows)], { type: 'text/csv' }), { title: 'Data Habit Tracker (CSV)' });
+      await saveFile(`habitku-${today()}.csv`, new Blob([toCsv(rows)], { type: 'text/csv' }), { title: 'Data Habitku (CSV)' });
     } catch {
       toast({ title: 'Ekspor gagal', icon: 'alert', tone: 'red' });
     }

@@ -1,4 +1,4 @@
-# Unduhan Habit Tracker
+# Unduhan Habitku
 
 Buka [rilis terbaru](https://github.com/byhendrairawan/habit-tracker-unduhan/releases/latest), lalu pilih:
 

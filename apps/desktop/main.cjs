@@ -6,6 +6,10 @@ const os = require('node:os');
 const path = require('node:path');
 const { createUpdater } = require('./updater.cjs');
 
+// Data tetap di folder lama dari sebelum aplikasi berganti nama menjadi Habitku. Harus sebelum kunci satu-instansi,
+// karena kunci itu (dan semua data pengguna) berada di folder ini.
+app.setPath('userData', path.join(app.getPath('appData'), 'Habit Tracker'));
+
 // `--quit` dipakai pemasang Windows: minta aplikasi yang sedang berjalan menyimpan data lalu keluar.
 const primary = app.requestSingleInstanceLock();
 if (!primary || process.argv.includes('--quit')) app.exit(0);
@@ -17,7 +21,7 @@ let win;
 let tray = null;
 let quitting = false;
 let trayHinted = false;
-let trayState = { title: 'Habit Tracker', items: [] };
+let trayState = { title: 'Habitku', items: [] };
 const notes = new Set(); // simpan referensi agar notifikasi tidak dibersihkan GC sebelum diklik
 
 /* ---------- Preferensi kecil di userData ---------- */
@@ -53,7 +57,7 @@ function setAutostart(on) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(
       file,
-      ['[Desktop Entry]', 'Type=Application', 'Name=Habit Tracker', `Exec="${exec}" --hidden`, 'X-GNOME-Autostart-enabled=true', 'Terminal=false', ''].join('\n'),
+      ['[Desktop Entry]', 'Type=Application', 'Name=Habitku', `Exec="${exec}" --hidden`, 'X-GNOME-Autostart-enabled=true', 'Terminal=false', ''].join('\n'),
     );
     return;
   }
@@ -74,7 +78,7 @@ function createWindow(forceShow = false) {
     minWidth: 380,
     minHeight: 560,
     show: forceShow || !startHidden,
-    title: 'Habit Tracker',
+    title: 'Habitku',
     backgroundColor: '#f5f6f4',
     icon: ICON,
     autoHideMenuBar: true,
@@ -97,7 +101,7 @@ function createWindow(forceShow = false) {
     win.hide();
     if (!trayHinted) {
       trayHinted = true;
-      notify({ title: 'Habit Tracker tetap berjalan', body: 'Pengingat tetap aktif. Buka atau keluar lewat ikon di system tray.' });
+      notify({ title: 'Habitku tetap berjalan', body: 'Pengingat tetap aktif. Buka atau keluar lewat ikon di system tray.' });
     }
   });
   win.on('closed', () => {
@@ -157,7 +161,7 @@ function buildTrayMenu() {
         }))
       : [{ label: 'Tidak ada kebiasaan tersisa hari ini', enabled: false }]),
     { type: 'separator' },
-    { label: 'Buka Habit Tracker', click: show },
+    { label: 'Buka Habitku', click: show },
     {
       label: 'Jalankan saat komputer menyala',
       type: 'checkbox',
@@ -202,7 +206,7 @@ function createTray() {
 ipcMain.on('notify', (_e, o) => o && typeof o.title === 'string' && notify(o));
 ipcMain.on('tray', (_e, o) => {
   if (!o || !Array.isArray(o.items)) return;
-  trayState = { title: String(o.title || 'Habit Tracker').slice(0, 80), items: o.items };
+  trayState = { title: String(o.title || 'Habitku').slice(0, 80), items: o.items };
   updateTray();
 });
 ipcMain.on('autostart', (_e, on) => {
@@ -211,7 +215,7 @@ ipcMain.on('autostart', (_e, on) => {
 });
 ipcMain.handle('autostart:get', () => getAutostart());
 
-/* ---------- Cadangan otomatis: Dokumen/Habit Tracker/Cadangan ---------- */
+/* ---------- Cadangan otomatis: Dokumen/Habit Tracker/Cadangan (nama lama dipertahankan agar cadangan lama tetap terbaca) ---------- */
 const backupDir = () => path.join(app.getPath('documents'), 'Habit Tracker', 'Cadangan');
 // Hanya nama file cadangan buatan aplikasi; mencegah path traversal dari renderer.
 const BACKUP_NAME = /^habit-tracker-[0-9A-Za-z_-]{1,60}\.json$/;
@@ -280,8 +284,8 @@ app.whenReady().then(() => {
   trayHinted = !!prefs.trayHinted;
   const reopen = takeReopen();
   if (reopen) startHidden = reopen !== 'focus';
-  // AppImage bisa berganti nama saat diperbarui: tulis ulang alamat "jalankan saat komputer menyala".
-  if (process.env.APPIMAGE && getAutostart()) setAutostart(true);
+  // AppImage bisa berganti nama saat diperbarui, dan nama aplikasinya pernah berubah: tulis ulang berkas "jalankan saat komputer menyala".
+  if (process.platform === 'linux' && app.isPackaged && getAutostart()) setAutostart(true);
   updater = createUpdater({
     getWindow: () => win,
     readPrefs,

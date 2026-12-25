@@ -113,7 +113,7 @@ export async function biometricAvailable() {
 export async function verifyBiometric() {
   try {
     const { NativeBiometric } = await import('@capgo/capacitor-native-biometric');
-    await NativeBiometric.verifyIdentity({ title: 'Buka Habit Tracker', subtitle: 'Gunakan sidik jari atau wajah', negativeButtonText: 'Pakai PIN', reason: 'Buka Habit Tracker' });
+    await NativeBiometric.verifyIdentity({ title: 'Buka Habitku', subtitle: 'Gunakan sidik jari atau wajah', negativeButtonText: 'Pakai PIN', reason: 'Buka Habitku' });
     return true;
   } catch {
     return false;
