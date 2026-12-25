@@ -15,7 +15,7 @@ import { type Accent, type FontStyle, type Settings as SettingsT, type TextSize,
 import { pendingCount, signOut, syncNow } from '../lib/sync';
 import { toast } from '../lib/toast';
 import { DEMO } from '../lib/demo';
-import { APP_VERSION, applyUpdate, checkForUpdate, setAutoUpdate, useUpdate } from '../lib/update';
+import { APP_VERSION, applyUpdate, checkForUpdate, openNotificationSettings, setAutoUpdate, useUpdate } from '../lib/update';
 
 export { APP_VERSION };
 
@@ -67,7 +67,14 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   const [showLogout, setShowLogout] = useState(false);
   const [showLock, setShowLock] = useState(false);
 
-  useEffect(() => { void notificationPermission().then(setPerm).catch(() => setPerm('unsupported')); }, []);
+  useEffect(() => {
+    // Izinnya diubah di luar aplikasi: periksa lagi begitu aplikasi terlihat.
+    const check = () => void notificationPermission().then(setPerm).catch(() => setPerm('unsupported'));
+    const onVis = () => document.visibilityState === 'visible' && check();
+    check();
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
   const [late, askExact] = useLateAlarms();
   const desk = desktopBridge();
   const [autostart, setAutostart] = useState<boolean | null>(null);
@@ -79,7 +86,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
       const ok = await requestNotificationPermission();
       setPerm(await notificationPermission().catch(() => 'unsupported'));
       if (!ok) {
-        setMsg('Izin notifikasi ditolak. Aktifkan lewat pengaturan sistem atau browser, lalu coba lagi.');
+        setMsg('Notifikasi belum diizinkan. Ikuti langkah di bagian Notifikasi, lalu coba lagi.');
         return;
       }
     }
@@ -197,7 +204,16 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
         )}
         {tab === 'notifikasi' && (
         <div className="card">
-          <CardHead title="Notifikasi" sub={perm === 'denied' ? 'Izin ditolak di sistem' : perm === 'unsupported' ? 'Tidak didukung di perangkat ini' : undefined} />
+          <CardHead title="Notifikasi" sub={perm === 'unsupported' ? 'Tidak didukung di perangkat ini' : undefined} />
+          {perm === 'denied' && (
+            <div className="perm-help">
+              <p><strong>Notifikasi belum diizinkan.</strong> {isNative()
+                ? 'Buka pengaturan Android, izinkan notifikasi untuk Habitku, lalu kembali ke sini.'
+                : desk ? 'Buka pengaturan notifikasi di komputer ini, izinkan Habitku, lalu buka lagi aplikasinya.'
+                : 'Buka info situs di samping alamat browser, izinkan notifikasi, lalu muat ulang halaman ini.'}</p>
+              {isNative() && <button className="btn small" onClick={() => void openNotificationSettings().catch((e: Error) => setMsg(e.message))}>Buka pengaturan</button>}
+            </div>
+          )}
           <Row title="Pengingat kebiasaan" sub="Pada jam yang diatur di setiap kebiasaan">
             <input type="checkbox" className="toggle" aria-label="Pengingat kebiasaan" checked={settings.reminders} onChange={(e) => void setNotif({ reminders: e.target.checked }, e.target.checked)} />
           </Row>

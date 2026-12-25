@@ -106,7 +106,10 @@ function useWidth<T extends HTMLElement>() {
   return [ref, w] as const;
 }
 
-const heatLevel = (d: DayScore) => (!d.due ? 0 : d.done === 0 ? 1 : d.done / d.due < 0.5 ? 2 : d.done < d.due ? 3 : 4);
+/** Keterangan warna kalender, sama di semua kalender. */
+export const HeatScale = () => <span aria-hidden="true" className="heat-scale">Sedikit <span className="heat l1" /><span className="heat l2" /><span className="heat l3" /><span className="heat l4" /> Penuh</span>;
+
+export const heatLevel = (d: DayScore) => (!d.due ? 0 : d.done === 0 ? 1 : d.done / d.due < 0.5 ? 2 : d.done < d.due ? 3 : 4);
 
 /**
  * Heatmap kalender: kolom = minggu (Senin di atas). Menampilkan sebanyak mungkin minggu
@@ -156,7 +159,7 @@ export function Heatmap({ data, onPick }: { data: DayScore[]; onPick?: (date: st
       <div className="heat-legend">
         <span className="heat-tip" aria-live="polite">{hover ? tip(hover) : `${weeks.length} minggu terakhir`}</span>
         <span className="spacer" />
-        <span aria-hidden="true" className="heat-scale">Sedikit <span className="heat l1" /><span className="heat l2" /><span className="heat l3" /><span className="heat l4" /> Penuh</span>
+        <HeatScale />
       </div>
     </div>
   );
@@ -232,7 +235,7 @@ export function MonthCalendar({ data, todayKey, onPick, hint = 'Ketuk tanggal un
       <div className="heat-legend">
         <span className="heat-tip" aria-live="polite">{picked ? tip(picked) : onPick ? hint : ''}</span>
         <span className="spacer" />
-        <span aria-hidden="true" className="heat-scale">Sedikit <span className="heat l1" /><span className="heat l2" /><span className="heat l3" /><span className="heat l4" /> Penuh</span>
+        <HeatScale />
       </div>
     </div>
     {sum && (

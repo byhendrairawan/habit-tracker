@@ -153,6 +153,7 @@ export function Progress() {
             <Stat value={sum.bestActiveDays} label="Rekor hari aktif" hint="Rekor hari aktif beruntun terpanjang" />
             <Stat value={sum.total} label="Total check-in" />
           </div>
+          <p className="muted small stats-note">Hari aktif: minimal 75% kebiasaan hari itu selesai.</p>
           {hasYear && (
             <div className="strip">
               <Icon name="today" size={18} />

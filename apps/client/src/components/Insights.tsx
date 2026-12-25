@@ -13,7 +13,7 @@ function insightText(i: Insight): { title: string; body: string } {
         : { title: `Turun ${-d} poin`, body: `7 hari terakhir ${pct(i.thisWeek)}, 7 hari sebelumnya ${pct(i.lastWeek)}.` };
     }
     case 'bestWeekday':
-      return { title: `Paling sering selesai hari ${DAY_LONG[i.weekday]}`, body: `Rata-rata ${pct(i.rate)} kebiasaan selesai.` };
+      return { title: `Paling sering selesai hari ${DAY_LONG[i.weekday]}`, body: `Rata-rata ${pct(i.rate)} selesai dalam 8 minggu terakhir.` };
     case 'topStreak':
       return { title: `${i.name}: ${i.streak.current} ${i.streak.unit === 'days' ? 'hari' : i.streak.unit === 'weeks' ? 'minggu' : 'bulan'} berturut-turut`, body: 'Streak terpanjang yang sedang berjalan.' };
     case 'needsAttention':

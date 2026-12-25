@@ -149,13 +149,11 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
   // Tombol tambahan duduk di kiri lingkaran, sehingga semua lingkaran sejajar dalam satu kolom.
   const extra = timed || (multi && value > 0 && !done && !locked);
   const slips = avoid ? value : 0;
-  // Garis progres di dasar baris: sebagian untuk target bertingkat, penuh (lalu hilang) saat selesai.
-  const fill = avoid || skipped ? 0 : done ? 100 : multi ? Math.round(Math.min(1, Math.max(0, shownValue / habit.target)) * 100) : 0;
   const skipsLeft = canSkip && !skipped ? MAX_SKIPS_PER_WEEK - skipsThisWeek(habit.id, date) : 0;
 
   return (
     <>
-    <li className={`habit-row${done && !avoid ? ' is-done' : ''}${avoid ? ' is-avoid' : ''}${slips ? ' slipped' : ''}${flash ? ' flash' : ''}${skipped ? ' is-skipped' : ''}${extra ? ' has-extra' : ''}`} style={{ ['--habit' as string]: habit.color, ['--fill' as string]: `${fill}%` }}>
+    <li className={`habit-row${done && !avoid ? ' is-done' : ''}${avoid ? ' is-avoid' : ''}${slips ? ' slipped' : ''}${flash ? ' flash' : ''}${skipped ? ' is-skipped' : ''}${extra ? ' has-extra' : ''}`} style={{ ['--habit' as string]: habit.color }}>
       <button
         className="habit-main"
         onClick={onMain}
@@ -184,7 +182,7 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
               </>
             )}
             {(note || mood) && <span className="note-tag" title={note ?? 'Suasana hati'}>{mood ? MOODS[mood - 1]!.face : <Icon name="note" size={12} />}</span>}
-            {habit.reminder && !skipped && <ReminderTime time={habit.reminder} />}
+            {habit.reminder && !skipped && !done && <ReminderTime time={habit.reminder} />}
           </span>
           {multi && late && <span className="habit-ctx late">{late}</span>}
           {ownLine && <span className="habit-ctx">{context}</span>}

@@ -98,6 +98,17 @@ public class AppUpdatePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void openNotifications(PluginCall call) {
+        Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+        try {
+            getActivity().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Buka Pengaturan Android, lalu izinkan notifikasi untuk Habitku");
+        }
+    }
+
+    @PluginMethod
     public void download(PluginCall call) {
         String version = versionOf(call);
         if (version == null) return;

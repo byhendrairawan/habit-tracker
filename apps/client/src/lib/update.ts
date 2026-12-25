@@ -107,6 +107,7 @@ interface AppUpdatePlugin {
   /** silent: Android 12+ bisa memasang tanpa dialog. allowed: izin "pasang aplikasi tidak dikenal" sudah diberikan. */
   status(): Promise<{ silent: boolean; allowed: boolean }>;
   openPermission(): Promise<void>;
+  openNotifications(): Promise<void>;
   download(o: { version: string }): Promise<void>;
   /** Pasang sendiri saat aplikasi masuk latar belakang. */
   arm(o: { version: string }): Promise<void>;
@@ -115,6 +116,9 @@ interface AppUpdatePlugin {
   addListener(event: 'progress', fn: (p: { percent: number }) => void): Promise<{ remove: () => Promise<void> }>;
 }
 const AppUpdate = registerPlugin<AppUpdatePlugin>('AppUpdate');
+
+/** Layar notifikasi Habitku di pengaturan Android. */
+export const openNotificationSettings = () => AppUpdate.openNotifications();
 
 // Repo publik khusus berkas pemasang; repo kode privat, jadi aplikasi tidak bisa mengunduh dari sana.
 const RELEASE_API = 'https://api.github.com/repos/byhendrairawan/habit-tracker-unduhan/releases/latest';

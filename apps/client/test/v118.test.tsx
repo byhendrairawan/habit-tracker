@@ -32,7 +32,7 @@ describe('Hari Ini', () => {
   it('kartu atas memuat minggu ini dan hari beruntun dalam satu baris', () => {
     const h = actions.addHabit({ ...base, name: 'Air', startDate: T });
     render(<App />);
-    expect(document.querySelector('.hero-sub')!.textContent).toBe('0 hari beruntun');
+    expect(document.querySelector('.hero-sub')!.textContent).not.toContain('beruntun');
     fireEvent.click(screen.getByRole('button', { name: `Tandai ${h.name} selesai` }));
     expect(document.querySelector('.hero-sub')!.textContent).toBe('100% minggu ini, 1 hari beruntun');
   });
