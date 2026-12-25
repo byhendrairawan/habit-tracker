@@ -8,13 +8,14 @@ import { DayNoteCard } from '../components/DayNote';
 import { TaskGroup } from '../components/Tasks';
 import { ExactStrip, useExactOffer } from '../components/ExactAlarm';
 import { HabitRow } from '../components/HabitRow';
+import { RemindersOffLine } from '../components/ReminderOff';
 import { ALL_IDEAS } from '../lib/ideas';
 import { TEMPLATES } from '../lib/templates';
 import { HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { ProgressRing } from '../components/ProgressRing';
 import { TIME_LABEL, dayTitle, nextLine } from '../lib/format';
-import { useData, useToday } from '../lib/hooks';
+import { useData, useMedia, useToday } from '../lib/hooks';
 import { actions, setState, useStore } from '../lib/store';
 import { QuoteCard } from '../components/QuoteCard';
 import { InsightList } from '../components/Insights';
@@ -84,6 +85,8 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   const missed = useMemo(() => unfilledOn(yesterday).length, [yesterday, habits, idx]); // eslint-disable-line react-hooks/exhaustive-deps
   const ratio = day.total ? day.done / day.total : 0;
   const isToday = selected === todayKey;
+  // Di layar lebar, kartu kemajuan dan rekap duduk di kolom kanan supaya daftar mulai lebih atas.
+  const wide = useMedia('(min-width: 1100px)');
   const future = selected > todayKey;
   const perfect = !future && day.total > 0 && day.done >= day.total;
   const collapse = perfect && !showDone;
@@ -98,6 +101,49 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   // Rutinitas tetap lengkap walau yang selesai sedang dilipat.
   const full = new Map(groups(groupBy, day.items, cats).map((g) => [g.key, todo(g.items)]));
   const select = (d: string) => setState({ selectedDate: d }, false);
+
+  const hero = view !== 'month' && (
+    <section className="hero" data-sky={isToday ? sky : undefined} aria-label={isToday ? 'Ringkasan hari ini' : 'Ringkasan hari'}>
+      <div className="hero-scene">
+        {perfect && <span className="confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ ['--i' as string]: i, ['--petal' as string]: day.items[i % day.items.length]!.habit.color }} />)}</span>}
+        <div className="hero-head">
+          <ProgressRing value={ratio} size={56} stroke={5} color="var(--ring)" track="var(--ring-bg)">
+            <strong className="num"><CountUp value={Math.round(ratio * 100)} suffix="%" /></strong>
+          </ProgressRing>
+          <div>
+            {perfect
+              ? <h2 className="hero-title">Hari sempurna</h2>
+              : <h2 className="hero-title"><span className="hero-num">{day.done}</span> dari <span className="hero-num">{day.total}</span> kebiasaan</h2>}
+            <p className="hero-sub">{future ? 'Tanggal mendatang, belum bisa diisi.' : isToday && day.total && (week !== null || streak > 0) ? <><span title="Persentase kebiasaan selesai sejak Senin. Hari ini dihitung setelah dicentang.">{week === null ? '' : `${Math.round(week * 100)}% minggu ini${streak > 0 ? ', ' : ''}`}</span>{streak > 0 && <span title="Hari berturut-turut dengan minimal 75% kebiasaan selesai">{streak} hari beruntun</span>}</> : nextLine(next, day.total)}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+  // Yang perlu ditindak tetap di atas daftar. Rekap hanya bacaan: di layar lebar ada di kolom kanan, di HP lewat menu dan Progres.
+  const action = holiday ? <HolidayStrip holiday={holiday} /> : isToday && exact.offer ? <ExactStrip {...exact} /> : isToday && monthly && review.offer ? (
+      <div className="strip">
+        <Icon name="note" size={18} />
+        <span className="grow"><strong>Tinjauan {monthLabel(monthly)}</strong> tiga pertanyaan singkat</span>
+        <button className="btn small" onClick={() => setReviewing(monthly)}>Tulis</button>
+        <button className="icon-btn small" onClick={review.hide} aria-label="Sembunyikan tinjauan bulanan"><Icon name="close" size={16} /></button>
+      </div>
+    ) : null;
+  const recap = wide && !action && (isToday && hasYear && !yearHidden && yearSeason(todayKey) ? (
+      <div className="strip">
+        <Icon name="today" size={18} />
+        <span className="grow"><strong>Rekap {year}</strong> sudah bisa dilihat</span>
+        <button className="btn small" onClick={() => setYearOpen(true)}>Lihat</button>
+        <button className="icon-btn small" onClick={() => { markYearSeen(year); setYearDone(year); }} aria-label="Sembunyikan rekap tahun"><Icon name="close" size={16} /></button>
+      </div>
+    ) : offerRecap && (
+      <div className="strip">
+        <Icon name="book" size={18} />
+        <span className="grow"><strong>Rekap minggu lalu</strong> {recapRange({ from: recapFrom, to: addDays(recapFrom, 6) })}</span>
+        <button className="btn small" onClick={() => setRecapOpen(true)}>Lihat</button>
+        <button className="icon-btn small" onClick={() => { markRecapSeen(recapFrom); setRecapDone(recapFrom); }} aria-label="Sembunyikan rekap"><Icon name="close" size={16} /></button>
+      </div>
+    ));
 
   if (habits.length === 0) {
     return (
@@ -127,7 +173,7 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   return (
     <section className="screen today">
       <header className="screen-head">
-        <h1 className="title">{dayTitle(selected)}</h1>
+        <h1 className="title">{view === 'month' ? monthLabel(selected.slice(0, 7)) : dayTitle(selected)}</h1>
         <div className="head-actions tight">
           <DatePick selected={selected} todayKey={todayKey} onSelect={select} />
           <Menu label="Pilihan layar Hari Ini" items={[
@@ -148,44 +194,8 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
               <Icon name="today" size={16} /> Kembali ke hari ini
             </button>
           )}
-          <section className="hero" data-sky={isToday ? sky : undefined} aria-label={isToday ? 'Ringkasan hari ini' : 'Ringkasan hari'}>
-            <div className="hero-scene">
-              {perfect && <span className="confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ ['--i' as string]: i, ['--petal' as string]: day.items[i % day.items.length]!.habit.color }} />)}</span>}
-              <div className="hero-head">
-                <ProgressRing value={ratio} size={56} stroke={5} color="var(--ring)" track="var(--ring-bg)">
-                  <strong className="num"><CountUp value={Math.round(ratio * 100)} suffix="%" /></strong>
-                </ProgressRing>
-                <div>
-                  {perfect
-                    ? <h2 className="hero-title">Hari sempurna</h2>
-                    : <h2 className="hero-title"><span className="hero-num">{day.done}</span> dari <span className="hero-num">{day.total}</span> kebiasaan</h2>}
-                  <p className="hero-sub">{future ? 'Tanggal mendatang, belum bisa diisi.' : isToday && day.total ? <><span title="Persentase kebiasaan selesai sejak Senin. Hari ini dihitung setelah dicentang.">{week === null ? '' : `${Math.round(week * 100)}% minggu ini, `}</span><span title="Hari berturut-turut dengan minimal 75% kebiasaan selesai">{streak} hari beruntun</span></> : nextLine(next, day.total)}</p>
-                </div>
-              </div>
-            </div>
-          </section>
-          {holiday ? <HolidayStrip holiday={holiday} /> : isToday && exact.offer ? <ExactStrip {...exact} /> : isToday && monthly && review.offer ? (
-            <div className="strip">
-              <Icon name="note" size={18} />
-              <span className="grow"><strong>Tinjauan {monthLabel(monthly)}</strong> tiga pertanyaan singkat</span>
-              <button className="btn small" onClick={() => setReviewing(monthly)}>Tulis</button>
-              <button className="icon-btn small" onClick={review.hide} aria-label="Sembunyikan tinjauan bulanan"><Icon name="close" size={16} /></button>
-            </div>
-          ) : isToday && hasYear && !yearHidden && yearSeason(todayKey) ? (
-            <div className="strip">
-              <Icon name="today" size={18} />
-              <span className="grow"><strong>Rekap {year}</strong> sudah bisa dilihat</span>
-              <button className="btn small" onClick={() => setYearOpen(true)}>Lihat</button>
-              <button className="icon-btn small" onClick={() => { markYearSeen(year); setYearDone(year); }} aria-label="Sembunyikan rekap tahun"><Icon name="close" size={16} /></button>
-            </div>
-          ) : offerRecap && (
-            <div className="strip">
-              <Icon name="book" size={18} />
-              <span className="grow"><strong>Rekap minggu lalu</strong> {recapRange({ from: recapFrom, to: addDays(recapFrom, 6) })}</span>
-              <button className="btn small" onClick={() => setRecapOpen(true)}>Lihat</button>
-              <button className="icon-btn small" onClick={() => { markRecapSeen(recapFrom); setRecapDone(recapFrom); }} aria-label="Sembunyikan rekap"><Icon name="close" size={16} /></button>
-            </div>
-          )}
+          {!wide && hero}
+          {action}
           <div className="view-row">
             <ViewBar view={view} />
             {isToday && !holiday && missed > 0 && <button className="btn small" onClick={() => { select(yesterday); actions.setSettings({ todayView: 'day' }); }}>Kemarin: {missed} belum diisi</button>}
@@ -193,6 +203,7 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
           {view === 'week' && <WeekView habits={habits} selected={selected} todayKey={todayKey} onSelect={(d) => { select(d); actions.setSettings({ todayView: 'day' }); }} />}
           {view === 'month' && <MonthView habits={live} idx={idx} selected={selected} todayKey={todayKey} onMove={select} onSelect={(d) => { select(d); actions.setSettings({ todayView: 'day' }); }} />}
           {view === 'day' && <>
+          {isToday && <RemindersOffLine />}
           {day.items.length === 0 && <p className="muted center pad">Tidak ada kebiasaan terjadwal pada tanggal ini.</p>}
           {collapse && (
             <button className="done-fold" onClick={() => setShowDone(true)}>
@@ -243,11 +254,14 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
           )}
         </div>
         <aside className="today-side">
-          {quotes && <QuoteCard />}
+          {wide && hero}
+          {recap}
+          {!wide && quotes && <QuoteCard />}
           <div className="card">
             <h2 className="card-title">Catatan minggu ini</h2>
             <InsightList />
           </div>
+          {wide && quotes && <QuoteCard />}
           <p className="muted small kbd-hint desktop-only"><kbd>←</kbd> <kbd>→</kbd> geser tanggal, <kbd>?</kbd> semua pintasan</p>
         </aside>
       </div>

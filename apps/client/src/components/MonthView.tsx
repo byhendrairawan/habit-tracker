@@ -2,6 +2,7 @@ import { type CheckInIndex, type Habit, addDays, dayScore, fromKey, monthEnd, mo
 import { useMemo } from 'react';
 import { DAY_LONG, DAY_SHORT, MONTHS, WEEK_ORDER, fmtNum, shiftMonth, shortDate } from '../lib/format';
 import { useStore } from '../lib/store';
+import { HeatScale, heatLevel } from './Charts';
 import { Icon } from './Icon';
 import { MOODS } from './NoteDialog';
 
@@ -42,8 +43,8 @@ export function MonthView({ habits, idx, selected, todayKey, onMove, onSelect }:
   return (
     <section className="card month-view" aria-label={`Kalender ${title}`}>
       <div className="mv-head">
-        <h2 className="card-title">{title}</h2>
         <button className="icon-btn" onClick={() => onMove(shiftMonth(selected, -1))} aria-label="Bulan sebelumnya"><Icon name="left" size={18} /></button>
+        <span className="muted small">Ketuk tanggal untuk detail</span>
         <button className="icon-btn" onClick={() => onMove(shiftMonth(selected, 1))} aria-label="Bulan berikutnya"><Icon name="right" size={18} /></button>
       </div>
       <div className="mv-grid">
@@ -54,22 +55,21 @@ export function MonthView({ habits, idx, selected, todayKey, onMove, onSelect }:
           const m = n && !n.deleted ? n.mood : undefined;
           const note = !!n && !n.deleted && !!n.note;
           const tk = tasks.get(d.date);
-          const r = d.due ? d.done / d.due : 0;
           const text = [
             `${DAY_LONG[weekday(d.date)]} ${shortDate(d.date)}`, d.due ? `${d.done} dari ${d.due} kebiasaan selesai` : '', m ? `suasana hati ${MOODS[m - 1]!.label.toLowerCase()}` : '',
             tk?.open ? `${tk.open} tugas` : '', tk?.done ? `${tk.done} tugas selesai` : '', note ? 'ada catatan' : '',
           ].filter(Boolean).join(', ');
           return (
-            <button key={d.date} className={`mv-day${d.date === todayKey ? ' today' : ''}${d.date === selected ? ' sel' : ''}${d.date > todayKey ? ' future' : ''}${d.due && r >= 1 ? ' full' : ''}`} onClick={() => onSelect(d.date)} aria-label={text} title={text}>
+            <button key={d.date} className={`mv-day${d.date === todayKey ? ' today' : ''}${d.date === selected ? ' sel' : ''}${d.date > todayKey ? ' future' : ''}${d.date <= todayKey ? ` l${heatLevel(d)}` : ''}`} onClick={() => onSelect(d.date)} aria-label={text} title={text}>
               <span className="mv-top"><span className="num">{Number(d.date.slice(8))}</span>{m && <span className="mood-face" aria-hidden="true">{MOODS[m - 1]!.face}</span>}</span>
               <span className="mv-marks" aria-hidden="true">{tk?.open ? <i className="t-open" /> : tk?.done ? <i className="t-done" /> : null}{note && <Icon name="note" size={12} />}</span>
-              <span className="mv-bar" aria-hidden="true">{d.due > 0 && <i style={{ width: `${r * 100}%` }} />}</span>
             </button>
           );
         })}
       </div>
+      <HeatScale />
       <dl className="mv-sum">
-        <div><dt>Kebiasaan selesai</dt><dd>{rate === null ? '–' : `${rate}%`}</dd></div>
+        <div><dt>Penyelesaian</dt><dd>{rate === null ? '–' : `${rate}%`}</dd></div>
         <div><dt>Hari sempurna</dt><dd>{past.filter((d) => d.done >= d.due).length} <small>dari {past.length}</small></dd></div>
         <div><dt>Tugas selesai</dt><dd>{doneTasks}</dd></div>
         <div><dt>Suasana hati</dt><dd>{mood === null ? '–' : <>{MOODS[Math.round(mood) - 1]!.label} <small>{fmtNum(Math.round(mood * 10) / 10)} dari 5</small></>}</dd></div>

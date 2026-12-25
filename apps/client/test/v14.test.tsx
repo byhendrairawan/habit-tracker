@@ -34,15 +34,13 @@ describe('langit & api', () => {
 });
 
 describe('Hari Ini', () => {
-  it('hero memakai suasana langit, kebun menampilkan tanaman, baris terisi sesuai progres', () => {
+  it('hero memakai suasana langit, kebun menampilkan tanaman', () => {
     const { w } = seed();
     act(() => actions.setValue(w.id, T, 10));
     const { container } = render(<App />);
     expect(container.querySelector('.hero')?.getAttribute('data-sky')).toBe(skyAt(new Date().getHours()));
     expect(container.querySelector('.sky-art')).not.toBeNull();
     expect(screen.getAllByRole('button', { name: /Baca: Semak/ }).length).toBeGreaterThan(0);
-    const row = [...container.querySelectorAll<HTMLElement>('.habit-row')].find((r) => r.textContent?.includes('Jalan'))!;
-    expect(row.style.getPropertyValue('--fill')).toBe('50%');
   });
 
   it('timer membuka mode fokus layar penuh', () => {

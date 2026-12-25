@@ -48,8 +48,8 @@ export function TaskGroup({ date, onEdit }: { date: string; onEdit: (t: Task | '
           {later.map((x) => (
             <li key={x.id} className="habit-row task-row task-later">
               <button className="habit-main" onClick={() => onEdit(x)} aria-label={`Ubah tugas berulang ${x.text}`}>
-                <span className="check-btn" aria-hidden="true"><Icon name="repeat" size={16} /></span>
                 <span className="habit-text"><span className="habit-name">{x.text}</span><span className="habit-sub"><span className="lbl">{repeatLabel(x.repeat!)}</span></span></span>
+                <span className="check-btn" aria-hidden="true"><Icon name="repeat" size={16} /></span>
               </button>
             </li>
           ))}
@@ -75,10 +75,9 @@ function TaskRow({ task: x, date, today: t, onEdit }: { task: Task; date: string
   const ticked = steps.filter((s) => s.done).length;
   const skipTo = x.repeat && !done ? nextRepeat(x.repeat, x.date < t ? addDays(t, -1) : x.date) : null;
   return (
-    <li className={`habit-row task-row${done ? ' is-done' : ''}${open ? ' is-open' : ''}`}>
+    <li className={`habit-row task-row${done ? ' is-done' : ''}${open ? ' is-open' : ''}${steps.length ? ' has-steps' : ''}`}>
       <div className="task-line">
         <button className="habit-main" onClick={() => toggleTask(x, date, t)} aria-pressed={done} aria-label={done ? `Batalkan tugas ${x.text}` : `Tandai tugas ${x.text} selesai`}>
-          <span className={`check-btn${done ? ' on' : ''}`} aria-hidden="true"><Icon name="check" size={18} strokeWidth={2.4} /></span>
           <span className="habit-text">
             <span className="habit-name">{x.text}</span>
             {(late || x.time || x.repeat) && (
@@ -89,6 +88,7 @@ function TaskRow({ task: x, date, today: t, onEdit }: { task: Task; date: string
               </span>
             )}
           </span>
+          <span className={`check-btn${done ? ' on' : ''}`} aria-hidden="true"><Icon name="check" size={18} strokeWidth={2.4} /></span>
         </button>
         <div className="habit-actions">
           {steps.length > 0 && (
