@@ -251,7 +251,7 @@ export function App() {
         <Suspense fallback={<ScreenSkeleton />}>
           {route === 'today' && <Today onAdd={openAdd} onExplore={openExplore} onEdit={openEdit} onSearch={openSearch} onTask={openTask} />}
           {route === 'habits' && <Habits onAdd={openAdd} onExplore={openExplore} onEdit={openEdit} openId={openId} onOpened={clearOpen} />}
-          {route === 'progress' && <Progress />}
+          {route === 'progress' && <Progress onAdd={openAdd} onToday={() => go('today')} />}
           {route === 'settings' && <Settings onShortcuts={openHelp} />}
         </Suspense>
         </ErrorBoundary>

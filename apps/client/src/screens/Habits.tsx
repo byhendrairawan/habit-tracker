@@ -5,6 +5,7 @@ import { ValueDialog } from '../components/ValueDialog';
 import { canFill, commit, isPaused, quickSet } from '../lib/checkin';
 import { AimBar } from '../components/AimCard';
 import { ActivityCalendar, VolumeBars } from '../components/Charts';
+import { EmptyState } from '../components/EmptyState';
 import { Flame } from '../components/Flame';
 import { Glyph, HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
@@ -137,17 +138,19 @@ export function Habits({ onAdd, onExplore, onEdit, openId, onOpened }: { onAdd: 
           ]} />
         </div>
       </header>
-      <div className="toolbar">
+      {habits.length > 0 && <div className="toolbar">
       <div className="segmented small" role="group" aria-label="Filter">
         <button className={!showArchived ? 'on' : ''} aria-pressed={!showArchived} onClick={() => setShowArchived(false)}>Aktif <span className="num">{habits.length - archivedCount}</span></button>
         <button className={showArchived ? 'on' : ''} aria-pressed={showArchived} onClick={() => setShowArchived(true)}>Arsip{archivedCount > 0 && <> <span className="num">{archivedCount}</span></>}</button>
       </div>
       {habits.length > 6 && <SearchField value={q} onChange={setQ} label="Cari kebiasaan" />}
-      </div>
+      </div>}
       <CatFilter cats={cats} value={activeCat} onChange={setCat} />
       {sort && <p className="muted small hint-line">Seret <Icon name="grip" size={14} strokeWidth={3} /> untuk mengubah urutan.</p>}
-      {list.length === 0 ? (
-        <p className="muted center pad">{needle ? 'Tidak ada kebiasaan dengan nama itu.' : showArchived ? 'Tidak ada kebiasaan diarsipkan.' : 'Belum ada kebiasaan.'}</p>
+      {!habits.length ? (
+        <EmptyState text="Kebiasaan yang kamu buat tersusun di sini." action={<button className="btn primary" onClick={() => onExplore()}>Jelajahi {ALL_IDEAS.length} kebiasaan</button>} />
+      ) : list.length === 0 ? (
+        <p className="muted center pad">{needle ? 'Tidak ada kebiasaan dengan nama itu.' : showArchived ? 'Tidak ada kebiasaan diarsipkan.' : 'Tidak ada kebiasaan aktif.'}</p>
       ) : (
         <ul className="manage-list" ref={listRef}>
           {list.map((h, i) => {
@@ -175,7 +178,6 @@ export function Habits({ onAdd, onExplore, onEdit, openId, onOpened }: { onAdd: 
           })}
         </ul>
       )}
-      {!habits.length && <button className="btn center-btn" onClick={() => onExplore()}>Jelajahi {ALL_IDEAS.length} kebiasaan</button>}
       {pausing && <PauseDialog habit={pausing} onClose={() => setPausing(null)} />}
       {packs && <PackDialog onClose={() => setPacks(false)} />}
       {scoring && <ScoreCard onClose={() => setScoring(false)} />}
@@ -204,9 +206,9 @@ const RowBody = memo(function RowBody({ habit: h, today: t, days, onOpen }: { ha
         </span>
         {!h.archived && <WeekDots habit={h} idx={idx} today={t} />}
       </span>
-      <span className="manage-stats" aria-label={`Streak ${st.current}, 30 hari ${pct(rate)}`}>
-        <span title="Streak saat ini"><Flame n={st.current * (st.unit === 'days' ? 1 : st.unit === 'weeks' ? 7 : 30)} size={17} /> {st.current}</span>
-        <span className="muted" title="30 hari terakhir">{pct(rate)}</span>
+      <span className="manage-stats" aria-label={`Streak ${st.current} ${UNIT[st.unit]}, ${pct(rate)} dalam 30 hari`}>
+        <span title="Streak saat ini"><Flame n={st.current} size={17} /> {st.current} {UNIT[st.unit]}</span>
+        <span className="muted rate"><b>{pct(rate)}</b> <small>dalam 30 hari</small></span>
       </span>
     </button>
   );

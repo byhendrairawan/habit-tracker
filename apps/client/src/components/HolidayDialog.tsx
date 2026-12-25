@@ -25,7 +25,7 @@ export function HolidayDialog({ onClose }: { onClose: () => void }) {
   const save = () => {
     if (error) return;
     startHoliday(from, to);
-    toast({ title: `Libur sampai ${shortDate(to)}`, body: 'Streak tidak terputus selama libur.', icon: 'skip', action: { label: 'Urungkan', run: () => endHoliday(true) } });
+    toast({ title: `Libur sampai ${shortDate(to)}`, body: 'Streak tidak terputus selama libur.', icon: 'holiday', action: { label: 'Urungkan', run: () => endHoliday(true) } });
     onClose();
   };
   return (
@@ -46,7 +46,7 @@ export function HolidayDialog({ onClose }: { onClose: () => void }) {
 export function HolidayStrip({ holiday }: { holiday: { from: string; to: string; active: boolean } }) {
   return (
     <div className="strip">
-      <Icon name="skip" size={18} />
+      <Icon name="holiday" size={18} />
       <span className="grow">{holiday.active ? <><strong>Sedang libur</strong> sampai {shortDate(holiday.to)}</> : <><strong>Libur</strong> {shortDate(holiday.from)} sampai {shortDate(holiday.to)}</>}</span>
       <button className="btn small" onClick={() => { endHoliday(); toast({ title: holiday.active ? 'Libur diakhiri' : 'Libur dibatalkan', icon: 'check' }); }}>{holiday.active ? 'Akhiri' : 'Batalkan'}</button>
     </div>

@@ -14,6 +14,9 @@ export const TIER_LABEL: Record<Tier, string> = { bronze: 'Perunggu', silver: 'P
 /** Medali bulat bertingkat. Yang terkunci tampil sebagai siluet dengan cincin progres. */
 export function Medal({ badge, fresh }: { badge: Badge; fresh?: boolean }) {
   const tier = tierOf(badge.id);
+  if (!badge.earned && badge.progress <= 0) {
+    return <span className="medal-wrap locked idle"><span className="medal locked" role="img" aria-label={`Belum dimulai: ${badge.title}`}><Glyph name={badge.icon} size={24} /></span></span>;
+  }
   if (!badge.earned) {
     return (
       <span className="medal-wrap locked">
