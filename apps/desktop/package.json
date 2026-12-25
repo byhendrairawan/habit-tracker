@@ -1,11 +1,11 @@
 {
   "name": "@habit/desktop",
-  "productName": "Habit Tracker",
+  "productName": "Habitku",
   "version": "1.15.0",
   "private": true,
-  "description": "Habit Tracker untuk Windows dan Linux",
+  "description": "Habitku untuk Windows dan Linux",
   "author": {
-    "name": "Habit Tracker",
+    "name": "Habitku",
     "email": "dev@habittracker.local"
   },
   "homepage": "https://github.com/",
@@ -13,7 +13,7 @@
   "scripts": {
     "prepare-web": "node scripts/copy-web.cjs",
     "start": "npm run prepare-web && electron .",
-    "dist:linux": "npm run prepare-web && electron-builder --linux AppImage deb --publish never",
+    "dist:linux": "npm run prepare-web && electron-builder --linux AppImage deb --publish never -c.productName=\"Habit Tracker\"",
     "dist:win": "npm run prepare-web && electron-builder --win nsis --publish never"
   },
   "devDependencies": {
@@ -22,7 +22,7 @@
   },
   "build": {
     "appId": "id.habittracker.desktop",
-    "productName": "Habit Tracker",
+    "productName": "Habitku",
     "directories": {
       "output": "release"
     },
@@ -51,7 +51,7 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Habit Tracker"
+      "shortcutName": "Habitku"
     },
     "linux": {
       "target": [
@@ -59,11 +59,16 @@
         "deb"
       ],
       "category": "Utility",
-      "maintainer": "Habit Tracker <dev@habittracker.local>",
+      "maintainer": "Habitku <dev@habittracker.local>",
       "synopsis": "Pelacak kebiasaan harian dengan sinkronisasi",
       "artifactName": "HabitTracker-${version}-${arch}.${ext}",
       "executableName": "habit-tracker",
-      "syncDesktopName": true
+      "syncDesktopName": true,
+      "desktop": {
+        "entry": {
+          "Name": "Habitku"
+        }
+      }
     },
     "executableName": "habit-tracker",
     "publish": {

@@ -149,7 +149,7 @@ export async function drawRecap(recap: Recap & { name: string }): Promise<HTMLCa
 
   ctx.fillStyle = INK_2;
   ctx.font = `400 26px ${SANS}`;
-  ctx.fillText('Habit Tracker', pad, H - 70);
+  ctx.fillText('Habitku', pad, H - 70);
   return c;
 }
 

@@ -1,5 +1,5 @@
-"""Menjalankan pemasang Windows seperti pengguna, saat Habit Tracker masih terbuka.
-Gagal bila pemasang menampilkan dialog "Habit Tracker is running"."""
+"""Menjalankan pemasang Windows seperti pengguna, saat Habitku masih terbuka.
+Gagal bila pemasang menampilkan dialog "Habitku is running"."""
 import subprocess
 import sys
 import time
@@ -12,7 +12,7 @@ end = time.time() + 240
 while time.time() < end and setup.poll() is None:
     for w in Desktop(backend="win32").windows(class_name="#32770"):
         try:
-            if "Habit Tracker" not in w.window_text():
+            if not any(n in w.window_text() for n in ("Habitku", "Habit Tracker")):  # nama lama: dialog dari versi sebelum ganti nama
                 continue
             children = w.children()
             text = " ".join(c.window_text() for c in children)

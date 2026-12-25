@@ -61,7 +61,7 @@ export function LockScreen() {
     <div className="lock-screen" role="dialog" aria-modal="true" aria-label="Aplikasi terkunci">
       <form className="lock-card" onSubmit={submit}>
         <Logo size={56} />
-        <h1 className="lock-title">{name ? `Hai, ${name}` : 'Habit Tracker'}</h1>
+        <h1 className="lock-title">{name ? `Hai, ${name}` : 'Habitku'}</h1>
         <p className="muted">Masukkan PIN untuk membuka</p>
         <input
           ref={input}
@@ -109,7 +109,7 @@ const pinError = (pin: string, again: string) => (!validPin(pin) ? 'PIN 4–8 an
 /** Kode pemulihan PIN, ditampilkan satu kali. */
 function CodeView({ code }: { code: string }) {
   const save = () => {
-    const text = `Kode pemulihan PIN Habit Tracker\nDibuat: ${new Date().toLocaleString('id-ID')}\n\n${code}\n\nDipakai di layar kunci lewat "Lupa PIN?", hanya untuk perangkat ini.\n`;
+    const text = `Kode pemulihan PIN Habitku\nDibuat: ${new Date().toLocaleString('id-ID')}\n\n${code}\n\nDipakai di layar kunci lewat "Lupa PIN?", hanya untuk perangkat ini.\n`;
     saveFile('kode-pemulihan-pin.txt', new Blob([text], { type: 'text/plain' }), { title: 'Kode pemulihan PIN' })
       .catch(() => toast({ title: 'Gagal menyimpan', icon: 'alert', tone: 'red' }));
   };

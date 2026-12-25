@@ -2,7 +2,7 @@
   "name": "habit-tracker",
   "private": true,
   "version": "1.15.0",
-  "description": "Habit Tracker lintas platform (Android, Windows, Linux, Web) dengan sinkronisasi data",
+  "description": "Habitku lintas platform (Android, Windows, Linux, Web) dengan sinkronisasi data",
   "workspaces": [
     "packages/*",
     "apps/*"

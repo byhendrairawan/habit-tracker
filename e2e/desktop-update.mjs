@@ -88,7 +88,7 @@ async function linux() {
 
 async function windows() {
   // Folder pemasangan dibaca dari daftar aplikasi Windows, sama seperti yang dilihat pengguna.
-  const find = () => ps(`Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' -ErrorAction SilentlyContinue | ? { $_.DisplayName -like 'Habit Tracker*' } | % { ($_.DisplayIcon -split ',')[0] } | Select-Object -First 1`);
+  const find = () => ps(`Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' -ErrorAction SilentlyContinue | ? { $_.DisplayName -match '^(Habitku|Habit Tracker)' } | % { ($_.DisplayIcon -split ',')[0] } | Select-Object -First 1`);
   let exe = '';
   const installed = () => {
     exe = find() || exe;
@@ -126,7 +126,7 @@ async function windows() {
 if (process.argv[2] === 'build') build();
 else {
   // Di Windows uji ini memasang dan menutup aplikasi sungguhan, jadi hanya untuk mesin CI. Linux memakai profil sementara.
-  if (win && !process.env.CI) throw new Error('Hanya untuk CI: uji ini mengganti Habit Tracker yang terpasang');
+  if (win && !process.env.CI) throw new Error('Hanya untuk CI: uji ini mengganti Habitku yang terpasang');
   const { server, hits } = serve();
   try {
     await (win ? windows() : linux());

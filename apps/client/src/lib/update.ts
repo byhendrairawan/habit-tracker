@@ -146,7 +146,7 @@ async function checkAndroid() {
 async function installAndroid(info: LatestInfo) {
   const { allowed } = await AppUpdate.status();
   if (!allowed) {
-    toast({ title: 'Izinkan Habit Tracker memasang pembaruan', body: 'Cukup sekali. Nyalakan izinnya, kembali ke sini, lalu ketuk Pasang.', icon: 'update', ttl: 0 });
+    toast({ title: 'Izinkan Habitku memasang pembaruan', body: 'Cukup sekali. Nyalakan izinnya, kembali ke sini, lalu ketuk Pasang.', icon: 'update', ttl: 0 });
     await AppUpdate.openPermission();
     return;
   }

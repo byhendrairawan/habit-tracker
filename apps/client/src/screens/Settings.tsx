@@ -240,7 +240,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           <div className="about">
             <Logo size={40} />
             <div className="grow">
-              <strong>Habit Tracker</strong>
+              <strong>Habitku</strong>
               <p className="muted small">Versi {APP_VERSION} untuk {platformName()}</p>
             </div>
           </div>

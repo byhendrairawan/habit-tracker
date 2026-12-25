@@ -93,7 +93,7 @@ public class AppUpdatePlugin extends Plugin {
             getActivity().startActivity(i);
             call.resolve();
         } catch (Exception e) {
-            call.reject("Buka Pengaturan Android, lalu izinkan Habit Tracker memasang aplikasi");
+            call.reject("Buka Pengaturan Android, lalu izinkan Habitku memasang aplikasi");
         }
     }
 
