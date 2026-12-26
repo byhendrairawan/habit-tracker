@@ -1,3 +1,4 @@
+import { lang } from '../lib/i18n';
 import { type RepeatUnit, STEPS_MAX, STEP_TEXT_MAX, TASK_MAX, type Task, type TaskStep, addDays, fromKey, isOverdue, nextRepeat, tasksOn, upcomingRepeats, weekday } from '@habit/core';
 import { type FormEvent, type KeyboardEvent, useMemo, useRef, useState } from 'react';
 import { DAY_LONG, MONTHS, dayTitle, shortDate } from '../lib/format';
@@ -121,7 +122,7 @@ function TaskRow({ task: x, date, today: t, onEdit }: { task: Task; date: string
   );
 }
 
-const REPEATS: [RepeatUnit | '', string][] = [['', 'Tidak'], ['day', 'Tiap hari'], ['weekday', 'Hari kerja'], ['week', 'Tiap minggu'], ['month', 'Tiap bulan'], ['year', 'Tiap tahun']];
+const REPEATS: [RepeatUnit | '', string][] = [['', 'Tidak berulang'], ['day', 'Tiap hari'], ['weekday', 'Hari kerja'], ['week', 'Tiap minggu'], ['month', 'Tiap bulan'], ['year', 'Tiap tahun']];
 
 export function TaskDialog({ task, date, text: initial = '', onClose }: { task?: Task; date: string; text?: string; onClose: () => void }) {
   const t = useToday();
@@ -163,7 +164,7 @@ export function TaskDialog({ task, date, text: initial = '', onClose }: { task?:
       footer={<><span className="spacer" /><button className="btn ghost" onClick={onClose}>Batal</button><button type="submit" form="task-form" className="btn primary" disabled={!text.trim() || !day}>{task ? 'Simpan' : 'Tambah'}</button></>}>
       <form id="task-form" className="form" onSubmit={save}>
         <label className="field">
-          <span>Tugas</span>
+          <span>{lang === 'en' ? 'Task' : 'Tugas'}</span>
           <input value={text} onChange={(e) => setText(e.target.value)} maxLength={TASK_MAX} placeholder="mis. bayar tagihan listrik" enterKeyHint="done" />
         </label>
         <fieldset className="field">

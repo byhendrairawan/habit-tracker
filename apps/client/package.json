@@ -1,6 +1,6 @@
 {
   "name": "@habit/client",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -26,7 +26,7 @@
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@fontsource/instrument-serif": "^5.3.1",
-    "@habit/core": "1.20.0",
+    "@habit/core": "1.21.0",
     "fflate": "^0.8.4",
     "qrcode-generator": "^2.0.4",
     "react": "^19.2.0",

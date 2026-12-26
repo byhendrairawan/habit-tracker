@@ -196,7 +196,7 @@ export function Progress({ onAdd, onToday }: { onAdd: () => void; onToday: () =>
       {charts && (
       <section className="p-section charts-grid" aria-label="Grafik">
         <div className="card span-2">
-          <h2 className="card-title">Tren {range} hari</h2>
+          <h2 className="card-title">{`Tren ${range} hari`}</h2>
           <TrendLine data={charts.trend} />
         </div>
         <div className="card span-2">

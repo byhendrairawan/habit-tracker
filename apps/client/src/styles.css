@@ -1578,7 +1578,7 @@ main { min-width: 0; } /* kebun yang panjang digeser di dalam kartunya, bukan me
 .salat-adj label { display: grid; gap: 4px; font-size: var(--fs-2); color: var(--muted); }
 .salat-adj input { width: 100%; }
 @media (max-width: 400px) { .stepped .task-steps { padding-left: 16px; } }
-.check-list { display: grid; gap: 4px; }
+.check-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .strip.ramadan .grow { font-feature-settings: 'tnum'; }
 
 /* ---------- v1.21: angka yang dipantau ---------- */
@@ -1632,3 +1632,8 @@ main { min-width: 0; } /* kebun yang panjang digeser di dalam kartunya, bukan me
 .buddy-cheer { margin: 8px 0 0; overflow-wrap: anywhere; }
 .strip.cheer .grow { min-width: 0; padding: 6px 0; }
 .cheer-line { display: block; overflow-wrap: anywhere; }
+
+/* HP sempit: baris berlangkah tanpa ikon supaya namanya tetap terbaca di samping jumlah langkah. */
+@media (max-width: 360px) {
+  .habit-row.stepped .habit-main > .tile { display: none; }
+}

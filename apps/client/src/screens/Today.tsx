@@ -25,6 +25,7 @@ import { actions, setState, useStore } from '../lib/store';
 import { QuoteCard } from '../components/QuoteCard';
 import { InsightList } from '../components/Insights';
 import { DEMO, loadDemo } from '../lib/demo';
+import { lang } from '../lib/i18n';
 import { CountUp } from '../components/Flame';
 import { Garden } from '../components/Garden';
 import { markRecapSeen, markYearSeen, monthLabel, recapRange, recapSeen, useReviewOffer, yearSeason, yearSeen } from '../lib/offers';
@@ -336,7 +337,7 @@ function groups(by: GroupBy, items: DayItem[], cats: Category[]): { key: string;
 function ViewBar({ view }: { view: TodayView }) {
   return (
     <div className="segmented small view-bar" role="group" aria-label="Tampilan">
-      {([['day', 'Hari'], ['week', 'Minggu'], ['month', 'Bulan']] as [TodayView, string][]).map(([v, l]) => (
+      {([['day', 'Hari'], ['week', lang === 'en' ? 'Week' : 'Minggu'], ['month', 'Bulan']] as [TodayView, string][]).map(([v, l]) => (
         <button key={v} className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => actions.setSettings({ todayView: v })}>{l}</button>
       ))}
     </div>

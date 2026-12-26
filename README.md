@@ -109,6 +109,17 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Sepuluh fitur baru (v1.21)
+
+- **Jam pergantian hari** di Pengaturan > Tampilan, untuk yang sering tidur lewat tengah malam.
+- **Langkah di dalam kebiasaan:** target = jumlah langkah, dan tiap langkah dicentang sendiri. **Salat per waktu** memakai langkah yang sama, dengan jadwal yang dihitung di perangkat (tanpa API).
+- **Mode Ramadan:** puasa, tarawih, khatam, pengingat sahur dan berbuka, dan utang puasa sesudahnya.
+- **Teman penyemangat** di Pengaturan > Akun. Teman hanya menerima ringkasan kebiasaan yang dipilih: nama, tujuh hari terakhir, dan streak.
+- **Foto di catatan**, diperkecil di perangkat lalu disimpan di IndexedDB dan di server akun. Foto tidak ikut dalam berkas cadangan.
+- **Pelacak angka** (berat badan, tabungan, dan lainnya) di Progres > Angka, dan **saran jam pengingat** dari jam centang yang sebenarnya.
+- **Android:** pintasan di ikon aplikasi dan widget satu kebiasaan.
+- **Bahasa Inggris** di Pengaturan > Tampilan. Kode tetap ditulis dalam bahasa Indonesia; saat membangun, teks yang ada di `apps/client/i18n/en.json` dibungkus otomatis (`i18n/transform.mjs`). Teks baru wajib ditambahkan ke kamus itu, dan `test/i18n.test.tsx` gagal bila ada yang lupa. Kunci berawalan `<>` hanya untuk teks di antara tag, `{0#day|days}` memilih bentuk tunggal atau jamak, dan bagian di antara `// i18n-off` dan `// i18n-on` tidak disentuh.
+
 ### Hari Ini lebih cepat dipakai (v1.15)
 
 - **Kartu atas** memuat kemajuan hari ini, persentase minggu ini, dan hari beruntun saja. **Kebun** pindah ke kartu sendiri di bawah daftar.

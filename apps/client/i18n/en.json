@@ -297,7 +297,7 @@
  "Bintang": "Star",
  "Streak": "Streak",
  "Piala": "Trophy",
- "Notifikasi": "Notification",
+ "Notifikasi": "Notifications",
  "Pembaruan": "Update",
  "Peringatan": "Warning",
  "Timer": "Timer",
@@ -1140,7 +1140,7 @@
  "belum diisi": "not filled in",
  "bersih sejauh ini": "clean so far",
  "Belum ada kebiasaan pada minggu ini.": "No habits this week yet.",
- "Minggu": "Week",
+ "Minggu": "Sunday",
  ". Ketuk kotak untuk mengisi atau mengosongkan.": ". Tap a square to fill or clear it.",
  "Buka {0}, {1}": "Open {0}, {1}",
  "Rekap {0}": "{0} recap",
@@ -1846,5 +1846,9 @@
  "0{0}.00": "0{0}:00",
  "Terlalu banyak percobaan. Coba lagi satu menit lagi.": "Too many attempts. Try again in a minute.",
  "Data yang dikirim terlalu besar": "The data sent is too large",
- "Server sedang bermasalah. Coba lagi nanti.": "The server is having problems. Try again later."
+ "Server sedang bermasalah. Coba lagi nanti.": "The server is having problems. Try again later.",
+ "<>Teman": "Friends",
+ "Tidak berulang": "Does not repeat",
+ "Keluar dari Habitku": "Quit Habitku",
+ "Tren {0} hari": "{0}-day trend"
 }

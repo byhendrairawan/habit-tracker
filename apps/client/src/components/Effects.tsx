@@ -30,7 +30,7 @@ export function Effects({ todayKey }: { todayKey: string }) {
         // Widget hanya memuat 4 baris dan menu tray 12: yang belum selesai didahulukan supaya tetap terjangkau.
         .sort((a, b) => Number(a.done) - Number(b.done));
       desktopBridge()?.setTray?.({ title: day.total ? `Hari ini: ${day.done} dari ${day.total} selesai` : 'Hari ini: tidak ada yang wajib',
-        labels: { open: 'Buka Habitku', autostart: 'Jalankan saat komputer menyala', quit: 'Keluar', none: 'Tidak ada kebiasaan tersisa hari ini', keep: 'Habitku tetap berjalan', keepBody: 'Pengingat tetap aktif. Buka atau keluar lewat ikon di system tray.', install: 'Pasang pembaruan', app: 'Aplikasi', reload: 'Muat ulang', full: 'Layar penuh', view: 'Tampilan', zoomIn: 'Perbesar', zoomOut: 'Perkecil', zoomReset: 'Ukuran normal' },
+        labels: { open: 'Buka Habitku', autostart: 'Jalankan saat komputer menyala', quit: 'Keluar dari Habitku', none: 'Tidak ada kebiasaan tersisa hari ini', keep: 'Habitku tetap berjalan', keepBody: 'Pengingat tetap aktif. Buka atau keluar lewat ikon di system tray.', install: 'Pasang pembaruan', app: 'Aplikasi', reload: 'Muat ulang', full: 'Layar penuh', view: 'Tampilan', zoomIn: 'Perbesar', zoomOut: 'Perkecil', zoomReset: 'Ukuran normal' },
         // Kebiasaan berlangkah: satu klik di tray mencentang langkah berikutnya, bukan semuanya.
         items: items.map(({ id, label, done, flexible, step, now, goal }) => {
           const next = step && !done ? nextStep(habits[id]!, ticksAt(habits[id]!, todayKey)) : null;
