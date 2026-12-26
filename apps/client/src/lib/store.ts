@@ -504,6 +504,19 @@ export const actions = {
     return affected.length;
   },
 
+  /** Batalkan penghapusan kategori: kembalikan record-nya dan pasang lagi di `habitIds` yang belum diberi kategori lain. */
+  undeleteCategory(c: Category, habitIds: string[]) {
+    const cur = state.categories[c.id];
+    const back = cur?.deleted && !liveCats().some((x) => catKey(x.name) === catKey(c.name)) ? { ...cur, deleted: false, updatedAt: stamp(cur) } : null;
+    const hs = Object.fromEntries(habitIds.map((id) => state.habits[id]).filter((h): h is Habit => !!h && !h.deleted && !h.category).map((h) => [h.id, { ...h, category: c.name, updatedAt: stamp(h) }]));
+    setState((s) => ({
+      ...(back && { categories: { ...s.categories, [c.id]: back }, dirtyCategories: addUnique(s.dirtyCategories, c.id) }),
+      habits: { ...s.habits, ...hs },
+      dirtyHabits: [...new Set([...s.dirtyHabits, ...Object.keys(hs)])],
+    }));
+    onChange?.();
+  },
+
   reorderCategories(ids: string[]) {
     const changed: Record<string, Category> = {};
     ids.forEach((id, i) => {

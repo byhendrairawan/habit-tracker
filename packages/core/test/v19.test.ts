@@ -50,7 +50,7 @@ describe('rekap tahun', () => {
     expect(r.completed).toBe(9); // 1–9 Januari
     expect(r.longest).toMatchObject({ best: 9, unit: 'days' });
     expect(r.activeDays).toBe(9);
-    expect(r.rate).toBeCloseTo(9 / 20, 5);
+    expect(r.rate).toBeCloseTo(9 / 19, 5); // tanggal 20 masih berjalan
     expect(r.months.slice(1).every((m) => m === null)).toBe(true);
     const y = yearRecap([a, old], idx, 2026, T);
     expect(y.top.map((t) => [t.habit.id, t.times])).toEqual([['a', 9], ['o', 3]]);

@@ -48,7 +48,11 @@ public class HabitWidget extends AppWidgetProvider {
         SharedPreferences p = HabitWidgetPlugin.prefs(c);
         try {
             JSONObject snap = new JSONObject(p.getString(HabitWidgetPlugin.KEY_SNAPSHOT, "{}"));
-            if (!today().equals(snap.optString("date"))) return;
+            if (!today().equals(snap.optString("date"))) {
+                // Hari sudah berganti tetapi widget masih menampilkan daftar kemarin: gambar ulang, jangan diam saja.
+                refreshAll(c);
+                return;
+            }
             JSONArray items = snap.optJSONArray("items");
             boolean changed = false;
             for (int i = 0; items != null && i < items.length(); i++) {

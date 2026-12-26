@@ -298,7 +298,8 @@ export function challengeOf(h: Habit, idx: CheckInIndex, todayKey: DateKey): Cha
   for (let k = h.startDate; k <= end; k = addDays(k, 1)) {
     if (!countsOn(h, idx, k)) continue;
     due++;
-    if (k <= last && isDoneOn(h, idx, k)) done++;
+    // Kebiasaan yang dihindari baru lulus setelah harinya lewat, jadi hari ini belum dihitung.
+    if (k <= last && !(isAvoid(h) && k >= todayKey) && isDoneOn(h, idx, k)) done++;
   }
   const goal = Math.max(1, due);
   const day = Math.min(h.goalDays, Math.max(1, diffDays(todayKey, h.startDate) + 1));

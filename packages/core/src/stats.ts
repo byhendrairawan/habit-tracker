@@ -1,5 +1,5 @@
 import { addDays, diffDays, rangeKeys, today, weekStart, weekday } from './dates';
-import { type CheckInIndex, countsOn, isAvoid, isDoneOn, isDueOn, isMiniOn, isSkippedOn, perHabit, periodOf, periodProgressUntil, periodQuota, valueOn } from './schedule';
+import { type CheckInIndex, challengeOf, countsOn, isAvoid, isDoneOn, isDueOn, isMiniOn, isSkippedOn, perHabit, periodOf, periodProgressUntil, periodQuota, valueOn } from './schedule';
 import { moodByDay } from './mood';
 import type { DateKey, DayNote, Habit } from './types';
 
@@ -381,21 +381,7 @@ export function badges(habits: Habit[], idx: CheckInIndex, todayKey: DateKey): B
     const s = dayScore(active, idx, k, todayKey);
     if (s.due > 0 && s.done >= s.due) perfect++;
   }
-  let challenges = 0;
-  for (const h of live) {
-    if (!h.goalDays) continue;
-    const end = addDays(h.startDate, h.goalDays - 1);
-    let due = 0;
-    let done = 0;
-    for (let k = h.startDate; k <= end && k <= todayKey; k = addDays(k, 1)) {
-      if (!countsOn(h, idx, k)) continue;
-      due++;
-      if (isDoneOn(h, idx, k)) done++;
-    }
-    let all = 0;
-    for (let k = h.startDate; k <= end; k = addDays(k, 1)) if (countsOn(h, idx, k)) all++;
-    if (all > 0 && done >= all && due === all) challenges++;
-  }
+  const challenges = live.filter((h) => challengeOf(h, idx, todayKey)?.status === 'won').length;
   const b = (id: string, title: string, desc: string, icon: string, have: number, need: number): Badge => ({
     id, title, desc, icon, earned: have >= need, progress: Math.min(1, have / need),
   });
