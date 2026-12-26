@@ -1,4 +1,4 @@
-import { type CheckIn, type CheckInIndex, type DotState, type Habit, addDays, aimOf, challengeOf, rateToDate, dayDots, habitStreak, identityOf, isAvoid, remindersOf, series, volumeStats, weekday } from '@habit/core';
+import { type CheckIn, type CheckInIndex, type DotState, type Habit, addDays, aimOf, challengeOf, rateToDate, dayDots, habitStreak, identityOf, isAvoid, remindersOf, series, volumeStats, weekday, catName } from '@habit/core';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { SearchField } from '../components/Journal';
 import { ValueDialog } from '../components/ValueDialog';
@@ -13,6 +13,7 @@ import { Modal } from '../components/Modal';
 import { soloIndex } from '../lib/data';
 import { DAY_SHORT, TIME_LABEL, clip, fmtNum, fullDate, habitScheduleLabel, identityLabel, longDate, pairLabel, pct, planSentence, shortDate, whereLabel } from '../lib/format';
 import { MOODS } from '../components/NoteDialog';
+import { PhotoThumb } from '../components/Photo';
 import { ALL_IDEAS } from '../lib/ideas';
 import { useData, useToday } from '../lib/hooks';
 import { lazyPart } from '../lib/parts';
@@ -22,6 +23,7 @@ import { toast } from '../lib/toast';
 import { Menu } from '../components/Menu';
 import { PauseDialog, pauseItem } from '../components/PauseDialog';
 import { LevelCard } from '../components/LevelCard';
+import { TimeCard } from '../components/TimeCard';
 import { StrengthCard } from '../components/Strength';
 import { CatFilter, CategoryManager, useUsedCategories } from '../components/Categories';
 import { catKey } from '@habit/core';
@@ -208,7 +210,7 @@ const RowBody = memo(function RowBody({ habit: h, today: t, days, onOpen }: { ha
           <span>{habitScheduleLabel(h)}</span>
           {isAvoid(h) || h.frequency.kind === 'weeklyTotal' || h.target <= 1 ? null : <span>{fmtNum(h.target)} {h.unit}</span>}
           <span className="extra">{TIME_LABEL[h.timeOfDay].toLowerCase()}</span>
-          {h.category && <span className="extra">{h.category}</span>}
+          {h.category && <span className="extra">{catName(h.category)}</span>}
         </span>
         {!h.archived && <WeekDots habit={h} idx={idx} today={t} />}
       </span>
@@ -255,7 +257,7 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
     aim: aimOf(habit, idx, t),
   }), [habit, idx, t]);
   const notes = useMemo(
-    () => Object.values(checkins).filter((c) => c.habitId === habit.id && !c.deleted && (c.note || c.mood)).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 20),
+    () => Object.values(checkins).filter((c) => c.habitId === habit.id && !c.deleted && (c.note || c.mood || c.photo)).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 20),
     [checkins, habit.id],
   );
   // Isi hari yang terlupa langsung dari kalender.
@@ -276,13 +278,14 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
         <HabitTile icon={habit.icon} color={habit.color} size="lg" />
         <div>
           <p className="muted small">{habitScheduleLabel(habit)}{avoid || habit.frequency.kind === 'weeklyTotal' ? '' : `, ${fmtNum(habit.target)} ${habit.unit}`}</p>
-          <p className="muted small">{habit.category ? `${habit.category}, dimulai` : 'Dimulai'} {fullDate(habit.startDate)}</p>
+          <p className="muted small">{habit.category ? `${catName(habit.category)}, dimulai` : 'Dimulai'} {fullDate(habit.startDate)}</p>
           {(plan || whereLabel(habit) || habit.pair) && <p className="muted small">{plan || whereLabel(habit) || pairLabel(habit)}</p>}
           {habit.mini && <p className="muted small">Versi kecil: {habit.mini}</p>}
           {who && <p className="muted small">{identityLabel(habit)}: {fmtNum(who.total)} suara, {fmtNum(who.week)} sejak Senin</p>}
         </div>
       </div>
       {!habit.archived && <LevelCard habit={habit} />}
+      {!habit.archived && <TimeCard habit={habit} />}
       {d.ch && (
         <div className="challenge" role="group" aria-label="Tantangan">
           <strong>{d.ch.status === 'won' ? 'Tantangan selesai' : d.ch.status === 'over' ? 'Tantangan berakhir' : `Tantangan hari ke-${d.ch.day} dari ${habit.goalDays}`}</strong>
@@ -317,7 +320,7 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
           {notes.map((c) => (
             <li key={c.id}>
               {c.mood ? <span className="mood-face" title={MOODS[c.mood - 1]!.label}>{MOODS[c.mood - 1]!.face}</span> : <Glyph name="note" size={20} />}
-              <div><strong className="small">{longDate(c.date)}</strong>{c.note && <p className="small">{c.note}</p>}</div>
+              <div><strong className="small">{longDate(c.date)}</strong>{c.note && <p className="small">{c.note}</p>}{c.photo && <PhotoThumb id={c.photo} label={`Foto ${longDate(c.date)}`} />}</div>
             </li>
           ))}
         </ul>

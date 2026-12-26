@@ -1,4 +1,4 @@
-import { type Habit, habitOn } from '@habit/core';
+import { type Habit, habitOn, hasSteps } from '@habit/core';
 import { useRef, useState } from 'react';
 import { fromMinutes, hasMini, isTimed, progressOn, stepFor, valueAfter } from '../lib/checkin';
 import { fmtNum, habitScheduleLabel, pairLabel, progressLabel, whereLabel } from '../lib/format';
@@ -6,6 +6,7 @@ import { useToday } from '../lib/hooks';
 import { celebrate, haptic } from '../lib/platform';
 import { actions, useStore } from '../lib/store';
 import { HabitTile } from './Glyph';
+import { StepList } from './HabitSteps';
 import { Icon } from './Icon';
 import { useFocusTrap } from './Modal';
 import { ProgressRing } from './ProgressRing';
@@ -50,7 +51,7 @@ export function Routine({ title, habits, onClose }: { title: string; habits: Hab
       </header>
       <div className="routine-bars" aria-hidden="true">{queue.map((q, j) => <i key={q.id} className={isDone(q) ? 'done' : j === i ? 'now' : ''} />)}</div>
       {h ? (
-        <Step key={h.id} habit={h} date={date} done={isDone(h)} put={put} onTimer={() => setTimer(true)} onAsk={() => setAsk(true)} />
+        <Step key={h.id} habit={h} date={date} done={isDone(h)} put={put} onStep={() => setI((n) => (queue[n]?.id === h.id && isDone(h) ? n + 1 : n))} onTimer={() => setTimer(true)} onAsk={() => setAsk(true)} />
       ) : (
         <div className="routine-step" aria-live="polite">
           <h2>{done === queue.length ? `${title} selesai` : `${done} dari ${queue.length} selesai`}</h2>
@@ -83,7 +84,7 @@ export function Routine({ title, habits, onClose }: { title: string; habits: Hab
   );
 }
 
-function Step({ habit: h, date, done, put, onTimer, onAsk }: { habit: Habit; date: string; done: boolean; put: (h: Habit, v: number, mini?: boolean) => void; onTimer: () => void; onAsk: () => void }) {
+function Step({ habit: h, date, done, put, onStep, onTimer, onAsk }: { onStep: () => void; habit: Habit; date: string; done: boolean; put: (h: Habit, v: number, mini?: boolean) => void; onTimer: () => void; onAsk: () => void }) {
   const have = progressOn(h, date);
   const multi = h.target > 1;
   const step = stepFor(h);
@@ -110,7 +111,8 @@ function Step({ habit: h, date, done, put, onTimer, onAsk }: { habit: Habit; dat
       {hasMini(h) && !done && (
         <button className="chip" onClick={() => put(h, Math.max(0, actions.valueOf(h.id, date)), true)}><span className="muted">Versi kecil:</span> {h.mini}</button>
       )}
-      {multi && !done && (
+      {hasSteps(h) && !done && <StepList habit={h} date={date} onTick={onStep} />}
+      {multi && !hasSteps(h) && !done && (
         <div className="chips-row">
           {!isTimed(h) && have + step < h.target && <button className="chip" onClick={() => put(h, valueAfter(h, date, step))}>+{fmtNum(step)} {h.unit}</button>}
           <button className="chip" onClick={onAsk}>Atur jumlah…</button>

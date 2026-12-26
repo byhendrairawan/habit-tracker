@@ -71,8 +71,25 @@ export function rangeKeys(from: DateKey, to: DateKey): DateKey[] {
   return out;
 }
 
+/** Jam pergantian hari terbesar: sampai jam ini pengguna boleh menganggap malam belum berakhir. */
+export const DAY_START_MAX = 6;
+let dayStart = 0;
+
+/** Atur jam pergantian hari (0..6). Pada jam 3, centang pukul 00.30 masuk ke hari sebelumnya. */
+export function setDayStart(hour: number) {
+  dayStart = Number.isInteger(hour) && hour >= 0 && hour <= DAY_START_MAX ? hour : 0;
+}
+
+export const getDayStart = () => dayStart;
+
+/** Tanggal yang sedang berjalan pada saat `d`, menurut jam pergantian hari. */
+export function dayOf(d: Date): DateKey {
+  const k = toKey(d);
+  return d.getHours() < dayStart ? addDays(k, -1) : k;
+}
+
 export function today(): DateKey {
-  return toKey(new Date());
+  return dayOf(new Date());
 }
 
 /** Tanggal 1 dari bulan yang memuat tanggal ini. */

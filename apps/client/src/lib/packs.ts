@@ -1,3 +1,4 @@
+import { SALAT_STEPS } from '@habit/core';
 import type { HabitInput } from './store';
 
 export interface Pack {
@@ -41,7 +42,7 @@ export const PACKS: Pack[] = [
   {
     id: 'ibadah', name: 'Ibadah harian', icon: 'mosque', color: '#1e6b47', category: 'cat-rohani', about: 'Salat lima waktu, mengaji, dan sedekah.',
     habits: [
-      h('Salat lima waktu', 'mosque', '#1e6b47', 'anytime', { target: 5 }),
+      h('Salat lima waktu', 'mosque', '#1e6b47', 'anytime', { target: 5, unit: 'waktu', salat: true, steps: SALAT_STEPS }),
       h('Membaca Al-Quran', 'read', '#14857a', 'evening', { target: 1, unit: 'halaman', cue: 'salat Magrib', mini: 'baca 3 ayat' }),
       h('Zikir pagi', 'sun', '#b7802f', 'morning', { cue: 'salat Subuh' }),
       h('Sedekah', 'gift', '#c2415d', 'anytime', { frequency: { kind: 'perWeek', times: 1 } }),

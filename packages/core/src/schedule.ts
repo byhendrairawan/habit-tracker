@@ -241,7 +241,7 @@ export function periodMet(h: Habit, idx: CheckInIndex, date: DateKey): boolean {
 
 /** Apakah habit dijadwalkan pada tanggal ini (tanpa melihat progres). */
 export function isScheduled(h: Habit, date: DateKey): boolean {
-  if (h.deleted || date < h.startDate) return false;
+  if (h.deleted || date < h.startDate || (h.endDate && date > h.endDate)) return false;
   const f = h.frequency;
   switch (f.kind) {
     case 'daily':

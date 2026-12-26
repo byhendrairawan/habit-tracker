@@ -106,7 +106,7 @@ try {
 
   // 4. Catatan & suasana hati
   await p.click('button[aria-label="Pilihan untuk Siram tanaman"]');
-  await clickText(p, 'button', 'Catatan & suasana hati');
+  await clickText(p, 'button', 'Catatan, foto, suasana hati');
   await p.click('button[role="radio"][aria-checked="false"]:nth-child(4)');
   await p.type('textarea', 'Daun mulai segar');
   await clickText(p, 'button', 'Simpan');

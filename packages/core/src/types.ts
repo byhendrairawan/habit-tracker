@@ -43,6 +43,14 @@ export interface Aim {
   by?: DateKey;
 }
 
+/** Satu langkah. `k` (0..29) tetap walau urutannya diganti, dan menjadi nomor bit di CheckIn.ticks. */
+export interface HabitStep {
+  k: number;
+  text: string;
+}
+
+export type HabitRole = 'puasa' | 'tarawih' | 'khatam' | 'qadha';
+
 export interface Habit extends SyncFields {
   name: string;
   icon: string;
@@ -84,6 +92,16 @@ export interface Habit extends SyncFields {
   step?: number;
   /** Sasaran total jangka panjang, mis. 1.000 km sampai akhir tahun. */
   aim?: Aim;
+  /** Langkah di dalam kebiasaan. `target` selalu sama dengan jumlahnya, dan nilai hari itu = langkah yang dicentang. */
+  steps?: HabitStep[];
+  /** Salat lima waktu: langkahnya tetap (Subuh sampai Isya) dan pengingatnya mengikuti jadwal salat kota pengguna. */
+  salat?: boolean;
+  /** Hari terakhir kebiasaan ini berlaku (mis. akhir Ramadan). Sesudahnya tidak terjadwal lagi. */
+  endDate?: DateKey;
+  /** Peran di mode Ramadan. */
+  role?: HabitRole;
+  /** Terakhir kali saran jam pengingat dijawab. */
+  timeAskedAt?: DateKey;
   archived: boolean;
   sortOrder: number;
   startDate: DateKey;
@@ -101,6 +119,12 @@ export interface CheckIn extends SyncFields {
   mood?: number;
   /** Versi kecil dilakukan hari itu: dihitung selesai walau `value` di bawah target. */
   mini?: boolean;
+  /** Langkah yang dicentang, sebagai bit menurut HabitStep.k. Tanpa ini, `value` langkah pertama dianggap dicentang. */
+  ticks?: number;
+  /** Foto pada catatan hari itu: id gambar di penyimpanan foto. */
+  photo?: string;
+  /** Hanya di permintaan sinkron: `ticks` terakhir yang diketahui server, supaya centang dari dua perangkat digabung. */
+  baseTicks?: number;
   /**
    * Hanya di permintaan sinkron: nilai terakhir yang diketahui server sebelum perubahan lokal.
    * Server memakainya untuk menggabungkan hitungan dari dua perangkat (bukan saling menimpa).
@@ -172,6 +196,25 @@ export interface DayNote extends SyncFields {
   note: string;
   /** Suasana hati 1–5. */
   mood?: number;
+  photo?: string;
+}
+
+/** Angka yang dipantau naik turunnya (berat badan, tabungan, jam tidur). Bukan kebiasaan: tidak ada selesai atau belum. */
+export interface Metric extends SyncFields {
+  name: string;
+  unit: string;
+  icon: string;
+  color: string;
+  /** Angka yang dituju. */
+  goal?: number;
+  sortOrder: number;
+}
+
+/** Satu catatan angka per hari; id = metricId:tanggal. */
+export interface Point extends SyncFields {
+  metricId: string;
+  date: DateKey;
+  value: number;
 }
 
 /** Preferensi yang ikut tersinkron antar perangkat (satu record, id 'prefs'). */
@@ -189,6 +232,8 @@ export interface SyncRequest {
   scores?: ScoreItem[];
   tasks?: Task[];
   days?: DayNote[];
+  metrics?: Metric[];
+  points?: Point[];
 }
 
 export interface SyncResponse {
@@ -199,11 +244,13 @@ export interface SyncResponse {
   checkins: CheckIn[];
   categories: Category[];
   prefs: PrefsDoc[];
-  /** Tidak ada di server lama (reviews/scores sebelum v1.11, tasks/days sebelum v1.12): klien menahan record jenis ini sampai server diperbarui. */
+  /** Tidak ada di server lama (reviews/scores sebelum v1.11, tasks/days sebelum v1.12, metrics/points sebelum v1.21): klien menahan record jenis ini sampai server diperbarui. */
   reviews?: Review[];
   scores?: ScoreItem[];
   tasks?: Task[];
   days?: DayNote[];
+  metrics?: Metric[];
+  points?: Point[];
 }
 
 /** Isi file cadangan / titik pemulihan. */
@@ -216,6 +263,8 @@ export interface BackupData {
   scores?: ScoreItem[];
   tasks?: Task[];
   days?: DayNote[];
+  metrics?: Metric[];
+  points?: Point[];
 }
 
 export const TIME_OF_DAY_ORDER: TimeOfDay[] = ['morning', 'afternoon', 'evening', 'anytime'];

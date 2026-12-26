@@ -7,6 +7,7 @@ import { CatTile } from './Categories';
 import { EmptyGarden } from './EmptyGarden';
 import { HabitTile } from './Glyph';
 import { Icon } from './Icon';
+import { lang, setLang } from '../lib/i18n';
 
 /** Kebiasaan awal per kategori: beberapa yang pertama dari pustaka kegiatan. */
 const STARTERS: Record<string, HabitInput[]> = Object.fromEntries(Object.entries(IDEAS).map(([id, list]) => [id, list.slice(0, STARTER_COUNT)]));
@@ -60,6 +61,7 @@ export function Onboarding({ onSignIn }: { onSignIn: () => void }) {
               <button className="btn primary block" onClick={() => setStep(1)}>Lanjut <Icon name="right" size={16} /></button>
             </div>
             <button className="link" onClick={() => { actions.setSettings({ onboarded: true }); onSignIn(); }}>Sudah punya akun? Masuk atau pindai QR</button>
+            <button className="link" lang={lang === 'en' ? 'id' : 'en'} onClick={() => { actions.setSettings({ name: name.trim() }); setLang(lang === 'en' ? 'id' : 'en'); }}>{lang === 'en' ? 'Ganti ke bahasa Indonesia' : 'Switch to English'}</button>
           </section>
         )}
         {step === 1 && (

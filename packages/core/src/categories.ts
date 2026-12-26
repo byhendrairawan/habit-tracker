@@ -17,7 +17,16 @@ export const DEFAULT_CATEGORIES: Category[] = [
   ['rohani', 'Rohani', 'pray', '#1e6b47'],
 ].map(([id, name, icon, color], i) => ({ id: `cat-${id}`, name: name!, icon: icon!, color: color!, sortOrder: i, updatedAt: 1, deleted: false }));
 
-export const catKey = (name: string) => name.trim().toLocaleLowerCase('id');
+// i18n-off
+/** Nama bawaan dalam bahasa Inggris dianggap sama dengan yang Indonesia, supaya kategori tetap cocok setelah ganti bahasa. */
+const SAME: Record<string, string> = { health: 'kesehatan', fitness: 'kebugaran', mind: 'pikiran', study: 'belajar', productivity: 'produktivitas', finance: 'keuangan', home: 'rumah', social: 'sosial', spiritual: 'rohani' };
+// i18n-on
+export const catKey = (name: string) => {
+  const k = name.trim().toLocaleLowerCase('id');
+  return Object.hasOwn(SAME, k) ? SAME[k]! : k;
+};
+/** Nama kategori untuk ditampilkan: yang bawaan mengikuti bahasa tampilan. */
+export const catName = (name: string) => DEFAULT_CATEGORIES.find((c) => catKey(c.name) === catKey(name))?.name ?? name;
 
 /** Kategori aktif, urut. */
 export function liveCategories(cats: Record<string, Category> | Category[]): Category[] {

@@ -119,6 +119,7 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
     const s = getState();
     const habits = Object.values(s.habits).filter((h) => !h.deleted);
     const byId = new Map(habits.map((h) => [h.id, h]));
+    // i18n-off
     const rows: unknown[][] = [['tanggal', 'kebiasaan', 'kategori', 'jenis', 'nilai', 'target', 'satuan', 'status', 'suasana_hati', 'catatan']];
     const list = Object.values(s.checkins).filter((c) => !c.deleted && byId.has(c.habitId)).sort((a, b) => (a.date === b.date ? a.habitId.localeCompare(b.habitId) : a.date < b.date ? -1 : 1));
     for (const c of list) {
@@ -127,6 +128,7 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
       const status = c.value === SKIP_VALUE ? 'dilewati' : avoid ? (c.value > 0 ? 'terjadi' : 'bersih') : c.value >= targetOn(h, c.date) ? 'selesai' : c.mini && h.frequency.kind !== 'weeklyTotal' ? 'versi kecil' : c.value > 0 ? 'sebagian' : '';
       rows.push([c.date, h.name, h.category ?? '', avoid ? 'dihindari' : 'dibangun', c.value === SKIP_VALUE ? '' : c.value, avoid ? '' : targetOn(h, c.date), h.unit, status, c.mood ?? '', c.note ?? '']);
     }
+    // i18n-on
     try {
       await saveFile(`habitku-${today()}.csv`, new Blob([toCsv(rows)], { type: 'text/csv' }), { title: 'Data Habitku (CSV)' });
     } catch {
@@ -177,7 +179,7 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
               ))}
             </div>
           </fieldset>
-          <p className="muted small">Disimpan di {locationLabel()}, {KEEP} cadangan terakhir. {last ? `Terakhir ${fmtTime(last)}.` : 'Belum ada cadangan.'}</p>
+          <p className="muted small">Disimpan di {locationLabel()}, {KEEP} cadangan terakhir. {last ? `Terakhir ${fmtTime(last)}.` : 'Belum ada cadangan.'} Foto tidak ikut dalam berkas cadangan. Masuk ke akun agar foto tersimpan juga di server.</p>
           {files === null ? (
             <ul className="file-list" aria-busy="true">{[0, 1].map((i) => <li key={i} className="skeleton-row"><i className="skel" /><i className="skel short" /></li>)}</ul>
           ) : files.length ? (

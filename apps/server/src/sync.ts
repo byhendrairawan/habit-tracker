@@ -1,7 +1,7 @@
 import { gunzipSync, gzipSync } from 'node:zlib';
 import {
-  type BackupData, type Category, type CheckIn, type DayNote, type Habit, type PrefsDoc, type Review, type ScoreItem, type SyncRequest, type SyncResponse, type Task,
-  validateCategory, validateCheckIn, validateDayNote, validateHabit, validatePrefs, validateReview, validateScore, validateTask,
+  type BackupData, type Category, type CheckIn, type DayNote, type Habit, type Metric, type Point, type PrefsDoc, type Review, type ScoreItem, type SyncRequest, type SyncResponse, type Task,
+  countTicks, mergeTicks, validateCategory, validateCheckIn, validateDayNote, validateHabit, validateMetric, validatePoint, validatePrefs, validateReview, validateScore, validateTask,
 } from '@habit/core';
 import { type DB, jsonList } from './db';
 
@@ -30,8 +30,10 @@ export function parseSyncRequest(body: unknown): SyncRequest {
   const scores = b.scores ?? [];
   const tasks = b.tasks ?? [];
   const days = b.days ?? [];
-  const all = [habits, checkins, categories, prefs, reviews, scores, tasks, days] as unknown[][];
-  if (!all.every(Array.isArray)) throw new SyncError('habits/checkins/categories/prefs/reviews/scores/tasks/days harus array');
+  const metrics = b.metrics ?? [];
+  const points = b.points ?? [];
+  const all = [habits, checkins, categories, prefs, reviews, scores, tasks, days, metrics, points] as unknown[][];
+  if (!all.every(Array.isArray)) throw new SyncError('habits/checkins/categories/prefs/reviews/scores/tasks/days/metrics/points harus array');
   if (all.reduce((n, a) => n + a.length, 0) > MAX_BATCH) throw new SyncError(`Maksimal ${MAX_BATCH} record per sinkronisasi`);
   const errors: { type: string; index: number; field: string }[] = [];
   const check = (type: string, list: unknown[], fn: (x: unknown) => string | null) =>
@@ -47,10 +49,13 @@ export function parseSyncRequest(body: unknown): SyncRequest {
   check('score', scores as unknown[], validateScore);
   check('task', tasks as unknown[], validateTask);
   check('day', days as unknown[], validateDayNote);
+  check('metric', metrics as unknown[], validateMetric);
+  check('point', points as unknown[], validatePoint);
   if (errors.length) throw new SyncError('Record tidak valid', errors.slice(0, 20));
   return {
     cursor, habits: habits as Habit[], checkins: checkins as CheckIn[], categories: categories as Category[], prefs: prefs as PrefsDoc[],
     reviews: reviews as Review[], scores: scores as ScoreItem[], tasks: tasks as Task[], days: days as DayNote[],
+    metrics: metrics as Metric[], points: points as Point[],
   };
 }
 
@@ -73,6 +78,11 @@ const pickHabit = (h: Habit): Habit => ({
   ...(h.pausedUntil !== undefined && { pausedUntil: h.pausedUntil }),
   ...(h.step !== undefined && { step: h.step }),
   ...(h.aim !== undefined && { aim: { total: h.aim.total, from: h.aim.from, ...(h.aim.by !== undefined && { by: h.aim.by }) } }),
+  ...(h.steps !== undefined && { steps: h.steps.map((x) => ({ k: x.k, text: x.text.trim() })) }),
+  ...(h.salat !== undefined && { salat: h.salat }),
+  ...(h.endDate !== undefined && { endDate: h.endDate }),
+  ...(h.role !== undefined && { role: h.role }),
+  ...(h.timeAskedAt !== undefined && { timeAskedAt: h.timeAskedAt }),
 });
 const pickCategory = (c: Category): Category => ({
   id: c.id, name: c.name.trim(), icon: c.icon, color: c.color, sortOrder: c.sortOrder, updatedAt: c.updatedAt, deleted: c.deleted,
@@ -86,7 +96,11 @@ const pickTask = (r: Task): Task => ({
   ...(r.steps !== undefined && { steps: r.steps.map((s) => ({ text: s.text.trim(), done: s.done })) }),
   createdAt: r.createdAt, updatedAt: r.updatedAt, deleted: r.deleted,
 });
-const pickDay = (r: DayNote): DayNote => ({ id: r.id, note: r.note, ...(r.mood !== undefined && { mood: r.mood }), updatedAt: r.updatedAt, deleted: r.deleted });
+const pickDay = (r: DayNote): DayNote => ({ id: r.id, note: r.note, ...(r.mood !== undefined && { mood: r.mood }), ...(r.photo !== undefined && { photo: r.photo }), updatedAt: r.updatedAt, deleted: r.deleted });
+const pickMetric = (r: Metric): Metric => ({
+  id: r.id, name: r.name.trim(), unit: r.unit, icon: r.icon, color: r.color, ...(r.goal !== undefined && { goal: r.goal }), sortOrder: r.sortOrder, updatedAt: r.updatedAt, deleted: r.deleted,
+});
+const pickPoint = (r: Point): Point => ({ id: r.id, metricId: r.metricId, date: r.date, value: r.value, updatedAt: r.updatedAt, deleted: r.deleted });
 
 /** Hitungan terakhir yang diterima dari satu perangkat: [waktu di perangkat, base, nilai, seq]. */
 type Op = [at: number, base: number, value: number, seq: number];
@@ -95,12 +109,14 @@ type Ops = Record<string, Op>;
 const MAX_OPS = 6;
 const parseOps = (s: string | null | undefined): Ops => (s ? (JSON.parse(s) as Ops) : {});
 
-type CRow = { id: string; habit_id: string; date: string; value: number; updated_at: number; deleted: number; note: string | null; mood: number | null; mini: number | null };
+type CRow = { id: string; habit_id: string; date: string; value: number; updated_at: number; deleted: number; note: string | null; mood: number | null; mini: number | null; ticks: number | null; photo: string | null };
 const rowToCheckIn = (r: CRow): CheckIn => ({
   id: r.id, habitId: r.habit_id, date: r.date, value: r.value, updatedAt: r.updated_at, deleted: r.deleted === 1,
   ...(r.note != null && { note: r.note }),
   ...(r.mood != null && { mood: r.mood }),
   ...(r.mini === 1 && { mini: true }),
+  ...(r.ticks != null && { ticks: Number(r.ticks) }),
+  ...(r.photo != null && { photo: r.photo }),
 });
 
 /** Semua record dengan seq > cursor ditambah id yang ditolak (agar klien menerima versi server). */
@@ -111,7 +127,7 @@ async function readSince(db: DB, userId: string, cursor: number, rejected: { hab
     userId, cursor, JSON.stringify(rejected.habits),
   );
   const cRows = await db.all<CRow>(
-    `SELECT id, habit_id, date, value, updated_at, deleted, note, mood, mini FROM checkins
+    `SELECT id, habit_id, date, value, updated_at, deleted, note, mood, mini, ticks, photo FROM checkins
      WHERE user_id = ? AND (seq > ? OR id IN (${list})) ORDER BY seq`,
     userId, cursor, JSON.stringify(rejected.checkins),
   );
@@ -129,6 +145,8 @@ async function readSince(db: DB, userId: string, cursor: number, rejected: { hab
     scores: items<ScoreItem>('score'),
     tasks: items<Task>('task'),
     days: items<DayNote>('day'),
+    metrics: items<Metric>('metric'),
+    points: items<Point>('point'),
   };
 }
 
@@ -137,7 +155,7 @@ export function exportAll(db: DB, userId: string): Promise<BackupData> {
   return readSince(db, userId, 0, { habits: [], checkins: [], items: [] });
 }
 
-type Item = Category | PrefsDoc | Review | ScoreItem | Task | DayNote;
+type Item = Category | PrefsDoc | Review | ScoreItem | Task | DayNote | Metric | Point;
 
 const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
 
@@ -151,7 +169,8 @@ export async function ensureSnapshot(db: DB, userId: string, now = Date.now()) {
   const data = await exportAll(db, userId);
   const habits = data.habits.filter((h) => !h.deleted).length;
   const checkins = data.checkins.filter((c) => !c.deleted).length;
-  if (habits === 0 && checkins === 0) return false;
+  const others = [data.tasks, data.days, data.reviews, data.scores, data.metrics, data.points].some((l) => l?.some((r) => !r.deleted));
+  if (habits === 0 && checkins === 0 && !others) return false;
   await db.run(
     'INSERT INTO snapshots (user_id, day, created_at, habits, checkins, data) VALUES (?, ?, ?, ?, ?, ?)',
     userId, day, now, habits, checkins, gzipSync(JSON.stringify(data)),
@@ -209,7 +228,7 @@ export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date
     // tidak berubah sebelum ditulis (SQLite sudah bergiliran).
     if (db.dialect === 'pg') await db.get('SELECT 1 FROM users WHERE id = ? FOR NO KEY UPDATE', userId);
     const incoming = req.habits.length + req.checkins.length + (req.categories?.length ?? 0) + (req.prefs?.length ?? 0) + (req.reviews?.length ?? 0) + (req.scores?.length ?? 0) +
-      (req.tasks?.length ?? 0) + (req.days?.length ?? 0);
+      (req.tasks?.length ?? 0) + (req.days?.length ?? 0) + (req.metrics?.length ?? 0) + (req.points?.length ?? 0);
     if (incoming > 0) await ensureSnapshot(db, userId, now);
     const clamp = (t: number) => (t > now + MAX_FUTURE_MS ? now : Math.max(0, Math.trunc(t)));
     const rejected = { habits: [] as string[], checkins: [] as string[], items: [] as string[] };
@@ -234,11 +253,11 @@ export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date
 
     // Check-in: LWW, kecuali hitungan dengan `base` yang digabung (selisih lokal ditambahkan ke nilai server).
     const curC = new Map(
-      (await fetchByIds<CRow & { op: string | null }>(db, 'SELECT id, habit_id, date, value, updated_at, deleted, note, mood, mini, op FROM checkins', 'id', userId, req.checkins.map((c) => c.id)))
+      (await fetchByIds<CRow & { op: string | null }>(db, 'SELECT id, habit_id, date, value, updated_at, deleted, note, mood, mini, ticks, photo, op FROM checkins', 'id', userId, req.checkins.map((c) => c.id)))
         // Baris terhapus tidak lagi punya progres, walau nilai lamanya masih tercatat.
         .map((r) => [r.id, {
           ...r, updated_at: Number(r.updated_at), deleted: Number(r.deleted),
-          ...(Number(r.deleted) ? { value: 0, note: null, mood: null, mini: null } : { value: Number(r.value) }),
+          ...(Number(r.deleted) ? { value: 0, note: null, mood: null, mini: null, ticks: null, photo: null } : { value: Number(r.value) }),
         }]),
     );
     const outC = new Map<string, CheckIn>();
@@ -246,7 +265,7 @@ export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date
     /** Hitungan yang diterima di permintaan ini; seq-nya baru diketahui saat ditulis. */
     const counted = new Set<string>();
     for (const raw of req.checkins) {
-      const { base, ...rest } = raw;
+      const { base, baseTicks, ...rest } = raw;
       let c: CheckIn = { ...rest, updatedAt: clamp(raw.updatedAt) };
       const cur = curC.get(c.id);
       const count = base !== undefined && c.value >= 0;
@@ -264,13 +283,28 @@ export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date
       }
       if (cur && count && cur.value >= 0 && (cur.value !== from || c.updatedAt <= cur.updated_at)) {
         const value = Math.min(1_000_000, Math.max(0, Math.round((cur.value + (c.value - from)) * 1e6) / 1e6));
+        const ticks = c.ticks ?? cur.ticks ?? undefined;
         const mine = c.updatedAt > cur.updated_at;
         const note = mine ? c.note : cur.note ?? undefined;
         const mood = mine ? c.mood : cur.mood ?? undefined;
+        const photo = mine ? c.photo : cur.photo ?? undefined;
         const mini = !!c.mini || cur.mini === 1; // dua perangkat bersamaan: versi kecil di salah satunya tetap dihitung
         c = {
           id: c.id, habitId: c.habitId, date: c.date, value, updatedAt: Math.max(cur.updated_at, c.updatedAt) + 1,
-          deleted: value === 0 && !note && !mood && !mini, ...(note && { note }), ...(mood && { mood }), ...(mini && { mini }),
+          deleted: value === 0 && !note && !mood && !mini && !photo, ...(note && { note }), ...(mood && { mood }), ...(mini && { mini }), ...(photo && { photo }), ...(ticks !== undefined && { ticks: Number(ticks) }),
+        };
+      } else if (cur && baseTicks !== undefined && c.ticks !== undefined && c.value >= 0 && cur.value >= 0 && (cur.ticks !== null || cur.value === 0) && (Number(cur.ticks ?? 0) !== baseTicks || c.updatedAt <= cur.updated_at)) {
+        // Langkah yang dicentang di dua perangkat digabung per langkah; kiriman ulang tidak mengubah apa pun lagi.
+        const ticks = mergeTicks(Number(cur.ticks ?? 0), c.ticks, baseTicks);
+        const mine = c.updatedAt > cur.updated_at;
+        const note = mine ? c.note : cur.note ?? undefined;
+        const mood = mine ? c.mood : cur.mood ?? undefined;
+        const photo = mine ? c.photo : cur.photo ?? undefined;
+        const mini = !!c.mini || cur.mini === 1;
+        const value = countTicks(ticks);
+        c = {
+          id: c.id, habitId: c.habitId, date: c.date, value, ticks, updatedAt: Math.max(cur.updated_at, c.updatedAt) + 1,
+          deleted: value === 0 && !note && !mood && !mini && !photo, ...(note && { note }), ...(mood && { mood }), ...(mini && { mini }), ...(photo && { photo }),
         };
       } else if (cur && c.updatedAt <= cur.updated_at) {
         rejected.checkins.push(c.id);
@@ -278,7 +312,7 @@ export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date
       }
       curC.set(c.id, {
         id: c.id, habit_id: c.habitId, date: c.date, value: c.deleted ? 0 : c.value, updated_at: c.updatedAt, deleted: c.deleted ? 1 : 0,
-        note: c.note ?? null, mood: c.mood ?? null, mini: c.mini ? 1 : null, op: null,
+        note: c.note ?? null, mood: c.mood ?? null, mini: c.mini ? 1 : null, ticks: c.deleted ? null : c.ticks ?? null, photo: c.photo ?? null, op: null,
       });
       outC.delete(c.id);
       outC.set(c.id, c);
@@ -290,7 +324,7 @@ export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date
       return list.length ? JSON.stringify(Object.fromEntries(list)) : null;
     };
 
-    // Kategori, preferensi, tinjauan, kartu skor, tugas, dan catatan hari: LWW per (jenis, id).
+    // Kategori, preferensi, tinjauan, kartu skor, tugas, catatan hari, dan angka: LWW per (jenis, id).
     const items: [string, Item][] = [
       ...(req.categories ?? []).map((c) => ['category', pickCategory(c)] as [string, Category]),
       ...(req.prefs ?? []).map((p) => ['prefs', pickPrefs(p)] as [string, PrefsDoc]),
@@ -298,6 +332,8 @@ export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date
       ...(req.scores ?? []).map((r) => ['score', pickScore(r)] as [string, ScoreItem]),
       ...(req.tasks ?? []).map((r) => ['task', pickTask(r)] as [string, Task]),
       ...(req.days ?? []).map((r) => ['day', pickDay(r)] as [string, DayNote]),
+      ...(req.metrics ?? []).map((r) => ['metric', pickMetric(r)] as [string, Metric]),
+      ...(req.points ?? []).map((r) => ['point', pickPoint(r)] as [string, Point]),
     ];
     const key = (kind: string, id: string) => `${kind}:${id}`;
     const curI = new Map(
@@ -323,8 +359,8 @@ export function applySync(pool: DB, userId: string, req: SyncRequest, now = Date
     let seq = await reserveSeq(db, outH.size + outC.size + outI.size);
     await upsertMany(db, 'habits', ['user_id', 'id', 'data', 'updated_at', 'deleted', 'seq'], ['user_id', 'id'],
       [...outH.values()].map((h) => [userId, h.id, JSON.stringify(h), h.updatedAt, h.deleted ? 1 : 0, seq++]));
-    await upsertMany(db, 'checkins', ['user_id', 'id', 'habit_id', 'date', 'value', 'updated_at', 'deleted', 'seq', 'note', 'mood', 'mini', 'op'], ['user_id', 'id'],
-      [...outC.values()].map((c) => [userId, c.id, c.habitId, c.date, c.value, c.updatedAt, c.deleted ? 1 : 0, seq, c.note ?? null, c.mood ?? null, c.mini ? 1 : null, opsJson(c.id, seq++)]));
+    await upsertMany(db, 'checkins', ['user_id', 'id', 'habit_id', 'date', 'value', 'updated_at', 'deleted', 'seq', 'note', 'mood', 'mini', 'ticks', 'photo', 'op'], ['user_id', 'id'],
+      [...outC.values()].map((c) => [userId, c.id, c.habitId, c.date, c.value, c.updatedAt, c.deleted ? 1 : 0, seq, c.note ?? null, c.mood ?? null, c.mini ? 1 : null, c.ticks ?? null, c.photo ?? null, opsJson(c.id, seq++)]));
     await upsertMany(db, 'items', ['user_id', 'kind', 'id', 'data', 'updated_at', 'deleted', 'seq'], ['user_id', 'kind', 'id'],
       [...outI.values()].map(([kind, r]) => [userId, kind, r.id, JSON.stringify(r), r.updatedAt, r.deleted ? 1 : 0, seq++]));
 

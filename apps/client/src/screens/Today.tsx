@@ -1,13 +1,18 @@
-import { type Habit, type Task, TIME_OF_DAY_ORDER, activeDayStreak, addDays, completionRate, countsOn, dayItems, dayScore, lastWeekStart, missedOnce, rateToDate, recapYear, reviewMonth, weekStart, weekday } from '@habit/core';
+import { type Habit, type Task, TIME_OF_DAY_ORDER, activeDayStreak, addDays, completionRate, countsOn, dayItems, dayScore, lastWeekStart, missedOnce, rateToDate, recapYear, reviewMonth, suggestTime, weekStart, weekday } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { HolidayDialog, HolidayStrip, useHoliday } from '../components/HolidayDialog';
 import { endHoliday, unfilledOn } from '../lib/checkin';
 import { Menu } from '../components/Menu';
+import { CheerStrip } from '../components/Buddies';
 import { DatePick, DateStrip } from '../components/DateStrip';
 import { DayNoteCard } from '../components/DayNote';
+import { MetricRow } from '../components/Metrics';
 import { TaskGroup } from '../components/Tasks';
 import { ExactStrip, useExactOffer } from '../components/ExactAlarm';
 import { HabitRow } from '../components/HabitRow';
+import { RamadanStrip, useRamadan } from '../components/Ramadan';
+import { TimeStrip } from '../components/TimeCard';
+import { SalatStrip, useSalatOffer } from '../components/Salat';
 import { RemindersOffLine } from '../components/ReminderOff';
 import { ALL_IDEAS } from '../lib/ideas';
 import { TEMPLATES } from '../lib/templates';
@@ -20,6 +25,7 @@ import { actions, setState, useStore } from '../lib/store';
 import { QuoteCard } from '../components/QuoteCard';
 import { InsightList } from '../components/Insights';
 import { DEMO, loadDemo } from '../lib/demo';
+import { lang } from '../lib/i18n';
 import { CountUp } from '../components/Flame';
 import { Garden } from '../components/Garden';
 import { markRecapSeen, markYearSeen, monthLabel, recapRange, recapSeen, useReviewOffer, yearSeason, yearSeen } from '../lib/offers';
@@ -34,6 +40,8 @@ const MonthView = lazyPart(() => import('../components/MonthView').then((m) => m
 const RecapStory = lazyPart(() => import('../components/Recap').then((m) => m.RecapStory));
 const ReviewDialog = lazyPart(() => import('../components/Review').then((m) => m.ReviewDialog));
 const Routine = lazyPart(() => import('../components/Routine').then((m) => m.Routine));
+const RamadanDialog = lazyPart(() => import('../components/Ramadan').then((m) => m.RamadanDialog));
+const SalatDialog = lazyPart(() => import('../components/Salat').then((m) => m.SalatDialog));
 const ShareDialog = lazyPart(() => import('../components/ShareDialog').then((m) => m.ShareDialog));
 const WeekView = lazyPart(() => import('../components/WeekView').then((m) => m.WeekView));
 const YearStory = lazyPart(() => import('../components/YearRecap').then((m) => m.YearStory));
@@ -51,6 +59,10 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   const cats = useCategories();
   const holiday = useHoliday();
   const exact = useExactOffer();
+  const [salatOf, hideSalat] = useSalatOffer();
+  const [perPrayer, setPerPrayer] = useState<Habit | null>(null);
+  const ramadan = useRamadan(habits.some((h) => !h.archived && (h.salat || h.role === 'qadha' || /salat|sholat|shalat|puasa|mengaji|quran|zikir|prayer|dhikr/i.test(h.name))));
+  const [ramadanOpen, setRamadanOpen] = useState(false);
   const [askHoliday, setAskHoliday] = useState(false);
   const live = useMemo(() => habits.filter((h) => !h.archived), [habits]);
   const day = useMemo(() => dayItems(habits, idx, selected), [habits, idx, selected]);
@@ -83,6 +95,8 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   // Yang belum terisi kemarin: lupa mencentang lebih sering terjadi daripada benar-benar terlewat.
   const yesterday = addDays(todayKey, -1);
   const missed = useMemo(() => unfilledOn(yesterday).length, [yesterday, habits, idx]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Satu saran jam pengingat sekaligus, supaya tidak menjadi daftar tugas.
+  const retime = useMemo(() => { for (const h of live) { const s = suggestTime(h, idx, todayKey); if (s) return { h, s }; } return null; }, [live, idx, todayKey]);
   const ratio = day.total ? day.done / day.total : 0;
   const isToday = selected === todayKey;
   // Di layar lebar, kartu kemajuan dan rekap duduk di kolom kanan supaya daftar mulai lebih atas.
@@ -144,7 +158,8 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
         <button className="btn small" onClick={() => setReviewing(monthly)}>Tulis</button>
         <button className="icon-btn small" onClick={review.hide} aria-label="Sembunyikan tinjauan bulanan"><Icon name="close" size={16} /></button>
       </div>
-    ) : null;
+    ) : isToday && salatOf ? <SalatStrip onOpen={() => setPerPrayer(salatOf)} onHide={hideSalat} /> : isToday && retime ? <TimeStrip habit={retime.h} s={retime.s} today={todayKey} /> : null;
+  const fasting = isToday && ramadan && <RamadanStrip {...ramadan} onOpen={() => setRamadanOpen(true)} />;
   const recap = wide && !action && (isToday && hasYear && !yearHidden && yearSeason(todayKey) ? (
       <div className="strip">
         <Icon name="recap" size={18} />
@@ -211,6 +226,8 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
             </button>
           )}
           {!wide && hero}
+          {isToday && <CheerStrip />}
+          {fasting}
           {action}
           {!short && viewRow}
           {view === 'week' && <WeekView habits={habits} selected={selected} todayKey={todayKey} onSelect={(d) => { select(d); actions.setSettings({ todayView: 'day' }); }} />}
@@ -258,6 +275,7 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
           })}
           </>}
           {view !== 'month' && <TaskGroup date={selected} onEdit={onTask} />}
+          {view !== 'month' && !future && <MetricRow date={selected} />}
           {view !== 'month' && !future && <DayNoteCard date={selected} />}
           {isToday && view === 'day' && (
             <div className="card garden-card">
@@ -283,6 +301,8 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
           <p className="muted small kbd-hint desktop-only"><kbd>←</kbd> <kbd>→</kbd> geser tanggal, <kbd>?</kbd> semua pintasan</p>
         </aside>
       </div>
+      {ramadanOpen && <RamadanDialog onClose={() => setRamadanOpen(false)} />}
+      {perPrayer && <SalatDialog habit={perPrayer} onClose={() => { setPerPrayer(null); hideSalat(); }} />}
       {askHoliday && <HolidayDialog onClose={() => setAskHoliday(false)} />}
       {reviewing && <ReviewDialog month={reviewing} onClose={() => setReviewing(null)} />}
       {recapOpen && <RecapStory from={recapFrom} onClose={() => { setRecapOpen(false); setRecapDone(recapFrom); }} onShare={() => setSharing(true)} />}
@@ -317,7 +337,7 @@ function groups(by: GroupBy, items: DayItem[], cats: Category[]): { key: string;
 function ViewBar({ view }: { view: TodayView }) {
   return (
     <div className="segmented small view-bar" role="group" aria-label="Tampilan">
-      {([['day', 'Hari'], ['week', 'Minggu'], ['month', 'Bulan']] as [TodayView, string][]).map(([v, l]) => (
+      {([['day', 'Hari'], ['week', lang === 'en' ? 'Week' : 'Minggu'], ['month', 'Bulan']] as [TodayView, string][]).map(([v, l]) => (
         <button key={v} className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => actions.setSettings({ todayView: v })}>{l}</button>
       ))}
     </div>

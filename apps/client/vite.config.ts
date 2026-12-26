@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
+// @ts-expect-error plugin ditulis dalam JavaScript biasa
+import i18n from './i18n/plugin.mjs';
 
 const VERSION = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
@@ -14,6 +16,7 @@ export default defineConfig(({ mode }) => ({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(VERSION) },
   plugins: [
+    i18n(),
     react(),
     // Build prototipe (standalone) mendapat meta pencarian untuk halaman Artifact.
     { name: 'standalone-meta', transformIndexHtml: (html: string) => (mode === 'standalone' ? html.replace('</title>', `</title>\n    ${SEARCH_META}`) : html) },

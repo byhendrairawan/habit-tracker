@@ -1,21 +1,28 @@
+import { parseRamadan, today } from '@habit/core';
+import { fullDate, shortDate } from '../lib/format';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { LockSettingsDialog } from '../components/Lock';
 import { AccountTools, AuthForm } from '../components/SettingsAccount';
+import { BuddyCard } from '../components/Buddies';
 import { DataCard } from '../components/SettingsData';
 import { healthAvailable, healthStatus, openHealthSettings, pullHealth, requestHealth } from '../lib/health';
 import { Logo } from '../components/Art';
+import { RamadanDialog } from '../components/Ramadan';
+import { SalatSettings } from '../components/Salat';
 import { Glyph } from '../components/Glyph';
 import { useLateAlarms } from '../components/ExactAlarm';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { SubTabs, useSubTab } from '../components/SubTabs';
 import { ApiError, api } from '../lib/api';
+import { timesFor } from '../lib/salat';
 import { desktopBridge, isNative, notificationPermission, notifyNow, platformName, requestNotificationPermission } from '../lib/platform';
 import { type Accent, type FontStyle, type Settings as SettingsT, type TextSize, type Theme, actions, getState, useStore } from '../lib/store';
 import { pendingCount, signOut, syncNow } from '../lib/sync';
 import { toast } from '../lib/toast';
 import { DEMO } from '../lib/demo';
 import { APP_VERSION, applyUpdate, checkForUpdate, openNotificationSettings, setAutoUpdate, useUpdate } from '../lib/update';
+import { type Lang, lang, setLang } from '../lib/i18n';
 
 export { APP_VERSION };
 
@@ -53,10 +60,13 @@ const TAB_IDS = TABS.map((x) => x.id);
 export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   const settings = useStore((s) => s.settings);
   const auth = useStore((s) => s.auth);
+  const salat = useStore((s) => Object.values(s.habits).some((h) => !h.deleted && !h.archived && (h.salat || h.role === 'puasa')));
   const ended = useStore((s) => s.ended);
   const sync = useStore((s) => s.sync);
   const pending = useStore(pendingCount);
   const update = useUpdate();
+  const times = salat && settings.dayStart ? timesFor(settings, today()) : null;
+  const earlySubuh = !!times && new Date(times.subuh).getHours() < settings.dayStart;
   const [tab, setTab] = useSubTab('pengaturan', TAB_IDS);
   const hasUpdate = update.status === 'available' || update.status === 'ready';
   // 'klasik' = nilai bawaan versi lama; sekarang tampil sama dengan Modern.
@@ -66,6 +76,8 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   const [showDelete, setShowDelete] = useState(false);
   const [showLogout, setShowLogout] = useState(false);
   const [showLock, setShowLock] = useState(false);
+  const [showRamadan, setShowRamadan] = useState(false);
+  const ramadan = parseRamadan(settings.ramadan);
 
   useEffect(() => {
     // Izinnya diubah di luar aplikasi: periksa lagi begitu aplikasi terlihat.
@@ -161,8 +173,19 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
             </div>
             {isNative() && <small className="muted">Juga mengikuti ukuran huruf di pengaturan Android.</small>}
           </fieldset>
+          <Row title="Bahasa" sub={lang === 'en' ? 'Bahasa untuk perangkat ini' : 'Language for this device'}>
+            <select aria-label="Bahasa" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+              <option value="id" lang="id">Indonesia</option>
+              <option value="en" lang="en">English</option>
+            </select>
+          </Row>
           <Row title="Hitam pekat (AMOLED)" sub="Latar hitam murni saat tema gelap, lebih hemat baterai di layar OLED">
             <input type="checkbox" className="toggle" aria-label="Hitam pekat (AMOLED)" checked={settings.amoled} onChange={(e) => actions.setSettings({ amoled: e.target.checked })} />
+          </Row>
+          <Row title="Hari berganti jam" sub={earlySubuh ? `Di kotamu Subuh sudah masuk sebelum jam ${settings.dayStart}. Pilih jam yang lebih awal supaya tidak masuk hari sebelumnya.` : settings.dayStart ? `Centang sebelum jam ${settings.dayStart} pagi masih masuk hari sebelumnya` : 'Untuk yang sering tidur lewat tengah malam'}>
+            <select aria-label="Hari berganti jam" value={settings.dayStart} onChange={(e) => actions.setSettings({ dayStart: Number(e.target.value) })}>
+              {[0, 1, 2, 3, 4].map((h) => <option key={h} value={h}>{`0${h}.00`}</option>)}
+            </select>
           </Row>
           <Row title="Kutipan Atomic Habits" sub="Satu kutipan atau gagasan per hari di layar Hari Ini">
             <input type="checkbox" className="toggle" aria-label="Kutipan Atomic Habits" checked={settings.quotes} onChange={(e) => actions.setSettings({ quotes: e.target.checked })} />
@@ -202,6 +225,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           )}
         </div>
         )}
+        {tab === 'akun' && auth && !DEMO && <BuddyCard />}
         {tab === 'notifikasi' && (
         <div className="card">
           <CardHead title="Notifikasi" sub={perm === 'unsupported' ? 'Tidak didukung di perangkat ini' : undefined} />
@@ -241,6 +265,12 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           <button className="btn ghost" onClick={() => void testNotif()} disabled={perm === 'unsupported'}>Kirim notifikasi uji</button>
         </div>
         )}
+        {tab === 'notifikasi' && (salat || !!settings.ramadan) && (
+        <div className="card">
+          <CardHead title="Jadwal salat" sub="Dipakai kebiasaan salat dan mode Ramadan" />
+          <SalatSettings />
+        </div>
+        )}
         {tab === 'cadangan' && <DataCard CardHead={CardHead} />}
         {tab === 'lainnya' && (
           <>
@@ -251,6 +281,11 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           </Row>
           {healthAvailable() && <HealthRow />}
           {!healthAvailable() && <p className="muted small">Check-in otomatis dari langkah, tidur, dan olahraga tersedia di aplikasi Android lewat Health Connect.</p>}
+        </div>
+        <div className="card">
+          <Row title="Mode Ramadan" sub={ramadan ? `${shortDate(ramadan.start)} sampai ${fullDate(ramadan.end)}` : 'Puasa, tarawih, khatam, serta pengingat sahur dan berbuka'}>
+            <button className="btn ghost small" onClick={() => setShowRamadan(true)}>{ramadan ? 'Atur' : 'Siapkan'}</button>
+          </Row>
         </div>
         <div className="card">
           <div className="about">
@@ -287,6 +322,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           </div>
         </Modal>
       )}
+      {showRamadan && <RamadanDialog onClose={() => setShowRamadan(false)} />}
       {showLock && <LockSettingsDialog onClose={() => setShowLock(false)} />}
       {showDelete && auth && <DeleteAccount onClose={() => setShowDelete(false)} onDone={() => { setShowDelete(false); signOut(false); setMsg('Akun dan data di server telah dihapus. Data lokal tetap ada di perangkat ini.'); }} />}
     </section>

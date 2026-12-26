@@ -1,5 +1,5 @@
 import { isValidKey } from './dates';
-import type { Category, CheckIn, DayNote, Habit, PrefsDoc, Review, ScoreItem, Task } from './types';
+import type { Category, CheckIn, DayNote, Habit, Metric, Point, PrefsDoc, Review, ScoreItem, Task } from './types';
 
 export const HEALTH_SOURCES = ['steps', 'distance', 'calories', 'sleep', 'mindfulness', 'exercise'] as const;
 
@@ -12,6 +12,12 @@ export const TASK_MAX = 120;
 /** Banyak langkah dalam satu tugas, dan panjang tiap langkah. */
 export const STEPS_MAX = 20;
 export const STEP_TEXT_MAX = 80;
+/** Banyak langkah dalam satu kebiasaan, dan nomor langkah terbesar (bit di CheckIn.ticks). */
+export const HABIT_STEPS_MAX = 12;
+export const STEP_K_MAX = 29;
+const TICKS_MAX = 2 ** (STEP_K_MAX + 1) - 1;
+/** Batas angka yang dipantau. */
+export const POINT_MAX = 1_000_000_000_000;
 /** Sasaran total terbesar. */
 export const AIM_MAX = 10_000_000;
 /** Panjang catatan satu hari. */
@@ -41,6 +47,12 @@ const isStep = (v: unknown) => {
   const s = v as Record<string, unknown> | null;
   return !!s && typeof s === 'object' && isStr(s.text, STEP_TEXT_MAX) && s.text.trim().length > 0 && typeof s.done === 'boolean';
 };
+
+const isHabitSteps = (v: unknown) =>
+  Array.isArray(v) && v.length >= 1 && v.length <= HABIT_STEPS_MAX && new Set(v.map((s) => s?.k)).size === v.length &&
+  v.every((s) => !!s && typeof s === 'object' && Number.isInteger(s.k) && s.k >= 0 && s.k <= STEP_K_MAX && isStr(s.text, STEP_TEXT_MAX) && s.text.trim().length > 0);
+const isTicks = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= TICKS_MAX;
+export const isPhotoId = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(v);
 
 /** Validasi struktural record habit dari jaringan / impor. Mengembalikan pesan error atau null. */
 export function validateHabit(h: unknown): string | null {
@@ -72,6 +84,11 @@ export function validateHabit(h: unknown): string | null {
   if (o.goalDays !== undefined && !(Number.isInteger(o.goalDays) && (o.goalDays as number) >= 1 && (o.goalDays as number) <= 366)) return 'goalDays';
   if (o.step !== undefined && !(isNum(o.step) && o.step > 0 && o.step <= 100000)) return 'step';
   if (o.aim !== undefined && !isAim(o.aim)) return 'aim';
+  if (o.steps !== undefined && !isHabitSteps(o.steps)) return 'steps';
+  if (o.salat !== undefined && typeof o.salat !== 'boolean') return 'salat';
+  if (o.endDate !== undefined && !isKey(o.endDate)) return 'endDate';
+  if (o.role !== undefined && !['puasa', 'tarawih', 'khatam', 'qadha'].includes(o.role as string)) return 'role';
+  if (o.timeAskedAt !== undefined && !isKey(o.timeAskedAt)) return 'timeAskedAt';
   if (o.health !== undefined && !(HEALTH_SOURCES as readonly string[]).includes(o.health as string)) return 'health';
   const f = o.frequency as Record<string, unknown> | undefined;
   if (!f || typeof f !== 'object') return 'frequency';
@@ -108,6 +125,9 @@ export function validateCheckIn(c: unknown): string | null {
   if (o.note !== undefined && !isStr(o.note, 280)) return 'note';
   if (o.mood !== undefined && !(Number.isInteger(o.mood) && (o.mood as number) >= 1 && (o.mood as number) <= 5)) return 'mood';
   if (o.mini !== undefined && typeof o.mini !== 'boolean') return 'mini';
+  if (o.ticks !== undefined && !isTicks(o.ticks)) return 'ticks';
+  if (o.baseTicks !== undefined && !isTicks(o.baseTicks)) return 'baseTicks';
+  if (o.photo !== undefined && !isPhotoId(o.photo)) return 'photo';
   if (o.base !== undefined && !(isNum(o.base) && o.base >= 0 && o.base <= 1_000_000)) return 'base';
   return null;
 }
@@ -175,8 +195,33 @@ export function validateDayNote(r: unknown): string | null {
   if (!isStr(o.id, 10) || !isValidKey(o.id)) return 'id';
   if (!isStr(o.note, DAY_NOTE_MAX)) return 'note';
   if (o.mood !== undefined && !(Number.isInteger(o.mood) && (o.mood as number) >= 1 && (o.mood as number) <= 5)) return 'mood';
+  if (o.photo !== undefined && !isPhotoId(o.photo)) return 'photo';
   if (!isNum(o.updatedAt) || typeof o.deleted !== 'boolean') return 'meta';
   return null;
 }
 
-export type { Category, CheckIn, DayNote, Habit, PrefsDoc, Review, ScoreItem, Task };
+export function validateMetric(r: unknown): string | null {
+  if (!r || typeof r !== 'object') return 'bukan objek';
+  const o = r as Record<string, unknown>;
+  if (!isStr(o.id, 53) || o.id.length < 1) return 'id';
+  if (!isStr(o.name, 40) || o.name.trim().length < 1) return 'name';
+  if (!isStr(o.unit, 24)) return 'unit';
+  if (!isStr(o.icon, 16)) return 'icon';
+  if (!isStr(o.color, 16)) return 'color';
+  if (o.goal !== undefined && !(isNum(o.goal) && Math.abs(o.goal) <= POINT_MAX)) return 'goal';
+  if (!isNum(o.sortOrder) || !isNum(o.updatedAt) || typeof o.deleted !== 'boolean') return 'meta';
+  return null;
+}
+
+export function validatePoint(r: unknown): string | null {
+  if (!r || typeof r !== 'object') return 'bukan objek';
+  const o = r as Record<string, unknown>;
+  if (!isStr(o.metricId, 53) || o.metricId.length < 1) return 'metricId';
+  if (!isKey(o.date)) return 'date';
+  if (o.id !== `${o.metricId}:${o.date}`) return 'id';
+  if (!isNum(o.value) || Math.abs(o.value) > POINT_MAX) return 'value';
+  if (!isNum(o.updatedAt) || typeof o.deleted !== 'boolean') return 'meta';
+  return null;
+}
+
+export type { Category, CheckIn, DayNote, Habit, Metric, Point, PrefsDoc, Review, ScoreItem, Task };

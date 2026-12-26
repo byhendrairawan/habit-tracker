@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { registerPlugin } from '@capacitor/core';
 import { useSyncExternalStore } from 'react';
 import { DEMO } from './demo';
@@ -87,7 +88,7 @@ export function applyDesktopState(d: DesktopUpdateState) {
   else if (d.status === 'current') set({ status: 'current', checkedAt: Date.now() });
   else if (d.status === 'downloading') set({ status: 'downloading', info, progress: d.progress ?? 0 });
   else if (d.status === 'installing') set({ status: 'installing', info });
-  else if (d.status === 'error') set({ status: 'error', message: d.message ?? 'Pembaruan gagal' });
+  else if (d.status === 'error') set({ status: 'error', message: d.message ? tr(d.message) : 'Pembaruan gagal' });
   else if (d.status === 'ready') ready(info, d.mode === 'auto' && getState().settings.updateCheck);
 }
 

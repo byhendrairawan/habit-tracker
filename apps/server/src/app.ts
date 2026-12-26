@@ -5,7 +5,9 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { Tokens, hashPassword, verifyPassword } from './auth';
+import { buddyRoutes } from './buddies';
 import { type DB, openDb } from './db';
+import { photoRoutes } from './photos';
 import { SyncError, applySync, exportAll, listSnapshots, parseSyncRequest, readSnapshot } from './sync';
 
 export interface AppOptions {
@@ -31,7 +33,7 @@ export interface ReleaseInfo {
 }
 
 /** Harus sama dengan versi di package.json (dicek oleh tes). */
-export const VERSION = '1.20.0';
+export const VERSION = '1.21.0';
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}$/;
 
 declare module 'fastify' {
@@ -303,6 +305,9 @@ export async function buildApp(opts: AppOptions) {
       throw e;
     }
   });
+
+  photoRoutes(app, db, { preHandler: requireAuth });
+  buddyRoutes(app, db, { preHandler: requireAuth }, authLimit, makeCode, normCode);
 
   app.get('/api/export', { preHandler: requireAuth }, async (req) => {
     return { exportedAt: Date.now(), ...(await exportAll(db, req.userId!)) };
