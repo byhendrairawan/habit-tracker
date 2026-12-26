@@ -17,7 +17,7 @@ export function Effects({ todayKey }: { todayKey: string }) {
   useEffect(() => {
     const t = setTimeout(() => void scheduleNotifications({ habits, checkins, settings, tasks }).catch(() => undefined), 800);
     return () => clearTimeout(t);
-  }, [habits, checkins, tasks, todayKey, settings.reminders, settings.dailySummary, settings.summaryTime]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [habits, checkins, tasks, todayKey, settings.reminders, settings.dailySummary, settings.summaryTime, settings.dayStart, settings.city, settings.salatMethod, settings.salatAdjust, settings.salatLead, settings.ramadan, settings.sahurLead, settings.buka]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const t = setTimeout(() => {
       const list = Object.values(habits).filter((h) => !h.deleted && !h.archived);
@@ -29,6 +29,6 @@ export function Effects({ todayKey }: { todayKey: string }) {
       void syncWidget({ done: day.done, total: day.total, items }).catch(() => undefined);
     }, 400);
     return () => clearTimeout(t);
-  }, [habits, checkins, todayKey]);
+  }, [habits, checkins, todayKey, settings.dayStart]);
   return null;
 }

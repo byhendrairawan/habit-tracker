@@ -1559,3 +1559,24 @@ main { min-width: 0; } /* kebun yang panjang digeser di dalam kartunya, bukan me
   .today-side .rem-off { margin: 0 0 0 4px; }
   .today-side .kbd-hint { display: none; }
 }
+
+/* ---------- v1.21: langkah di dalam kebiasaan dan salat per waktu ---------- */
+.habit-line { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
+.habit-row.stepped { display: block; }
+.stepped .habit-line { position: relative; }
+.stepped .habit-text { margin-right: 64px; }
+.stepped .task-steps { padding-left: 68px; }
+.step-time { color: var(--muted); font-size: var(--fs-2); text-decoration: none; }
+.task-steps .on .step-time { text-decoration: none; }
+.task-steps .grow { flex: 1; }
+.routine-step .task-steps { width: min(100%, 320px); text-align: left; padding: 0; }
+.salat-set { margin-top: 12px; }
+.salat-times { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 10px 8px; border-radius: var(--r-sm); background: var(--surface-2); text-align: center; }
+.salat-times dt { font-size: var(--fs-1); color: var(--muted); }
+.salat-times dd { margin: 0; font-size: var(--fs-4); font-weight: 600; font-feature-settings: 'tnum'; }
+.salat-adj { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.salat-adj label { display: grid; gap: 4px; font-size: var(--fs-2); color: var(--muted); }
+.salat-adj input { width: 100%; }
+@media (max-width: 400px) { .stepped .task-steps { padding-left: 16px; } }
+.check-list { display: grid; gap: 4px; }
+.strip.ramadan .grow { font-feature-settings: 'tnum'; }

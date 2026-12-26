@@ -22,6 +22,7 @@ import { toast } from '../lib/toast';
 import { Menu } from '../components/Menu';
 import { PauseDialog, pauseItem } from '../components/PauseDialog';
 import { LevelCard } from '../components/LevelCard';
+import { TimeCard } from '../components/TimeCard';
 import { StrengthCard } from '../components/Strength';
 import { CatFilter, CategoryManager, useUsedCategories } from '../components/Categories';
 import { catKey } from '@habit/core';
@@ -283,6 +284,7 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
         </div>
       </div>
       {!habit.archived && <LevelCard habit={habit} />}
+      {!habit.archived && <TimeCard habit={habit} />}
       {d.ch && (
         <div className="challenge" role="group" aria-label="Tantangan">
           <strong>{d.ch.status === 'won' ? 'Tantangan selesai' : d.ch.status === 'over' ? 'Tantangan berakhir' : `Tantangan hari ke-${d.ch.day} dari ${habit.goalDays}`}</strong>

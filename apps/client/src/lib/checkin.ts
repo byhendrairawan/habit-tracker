@@ -1,4 +1,4 @@
-import { type Habit, dayItems, identityOf, isAvoid, isScheduled, periodProgressUntil, SKIP_VALUE, addDays, targetOn, today } from '@habit/core';
+import { type Habit, checkInId, dayItems, hasSteps, hasTick, nextStep, ticksOf, identityOf, isAvoid, isScheduled, periodProgressUntil, SKIP_VALUE, addDays, targetOn, today } from '@habit/core';
 import { indexOf } from './data';
 import { fmtNum, identityLabel, shortDate } from './format';
 import { celebrate, haptic } from './platform';
@@ -8,6 +8,7 @@ import { toast } from './toast';
 /** Ubah nilai lalu tampilkan toast dengan tombol Urungkan. */
 export function commit(habit: Habit, date: string, next: number, title: string, icon = 'check', mini?: boolean) {
   const prev = actions.valueOf(habit.id, date);
+  const ticks = getState().checkins[checkInId(habit.id, date)]?.ticks;
   const prevMini = actions.isMini(habit.id, date);
   const before = habit.identity ? votesFor(habit) : 0;
   actions.setValue(habit.id, date, next, mini);
@@ -15,8 +16,21 @@ export function commit(habit: Habit, date: string, next: number, title: string, 
   toast({
     title, icon, ttl: 5000,
     ...(after > before && { body: `Suara ke-${fmtNum(after)} untuk "${identityLabel(habit)}"` }),
-    action: { label: 'Urungkan', run: () => actions.setValue(habit.id, date, prev, prevMini) },
+    action: { label: 'Urungkan', run: () => actions.setValue(habit.id, date, prev, prevMini, prev > 0 ? ticks : undefined) },
   });
+}
+
+/** Langkah yang dicentang pada `date`. */
+export const ticksAt = (h: Habit, date: string) => ticksOf(h, getState().checkins[checkInId(h.id, date)]);
+
+/** Centang atau lepas satu langkah; langkah terakhir menyelesaikan kebiasaannya. */
+export function tickStep(h: Habit, date: string, k: number) {
+  const on = !hasTick(ticksAt(h, date), k);
+  actions.tickStep(h.id, date, k, on);
+  if (on && nextStep(h, ticksAt(h, date)) === null) {
+    haptic('success');
+    celebrate(h.id, date);
+  } else haptic();
 }
 
 /** Jumlah suara untuk identitas kebiasaan ini, dari semua kebiasaan yang beridentitas sama. */
@@ -38,7 +52,7 @@ function round125(x: number): number {
 }
 
 /** Jumlah yang ditambahkan sekali ketuk: pilihan pengguna, atau sekitar seperdelapan untuk target besar (2.000 ml menjadi 250). */
-export const stepFor = (h: Pick<Habit, 'target' | 'step'>) => h.step ?? (h.target > 200 ? round125(h.target / 8) : h.target >= 20 ? 5 : 1);
+export const stepFor = (h: Pick<Habit, 'target' | 'step' | 'steps'>) => hasSteps(h) ? 1 : h.step ?? (h.target > 200 ? round125(h.target / 8) : h.target >= 20 ? 5 : 1);
 
 /** Punya versi kecil yang bisa dipakai: bukan kebiasaan yang dihindari dan bukan total mingguan. */
 export const hasMini = (h: Habit) => !!h.mini && !isAvoid(h) && h.frequency.kind !== 'weeklyTotal';

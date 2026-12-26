@@ -1,4 +1,4 @@
-import { type Frequency, HEALTH_INFO, type Habit, type HabitKind, type HealthSource, type TimeOfDay, remindersOf, supportsChallenge, today, validateHabit } from '@habit/core';
+import { type Frequency, HEALTH_INFO, type Habit, type HabitKind, type HealthSource, SALAT_STEPS, type TimeOfDay, buildSteps, remindersOf, supportsChallenge, today, validateHabit } from '@habit/core';
 import { type FormEvent, useRef, useState } from 'react';
 import { CategoryManager, CategoryPicker } from './Categories';
 import { lazyPart } from '../lib/parts';
@@ -10,10 +10,12 @@ import { type HabitInput, actions, getState, useStore } from '../lib/store';
 import { ALL_IDEAS, type Idea, suggestIdeas } from '../lib/ideas';
 import { COLORS, TEMPLATES } from '../lib/templates';
 import { Glyph, HABIT_GLYPHS, HABIT_GLYPH_KEYS, HabitTile, habitGlyphKey } from './Glyph';
+import { StepEditor, type StepRow } from './HabitSteps';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { NumberInput } from './NumberInput';
 import { ReminderOff, enableReminders } from './ReminderOff';
+import { SalatSettings, isSalatName } from './Salat';
 
 const ExploreDialog = lazyPart(() => import('./ExploreDialog').then((m) => m.ExploreDialog));
 
@@ -121,6 +123,9 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
   const [mini, setMini] = useState(from?.mini ?? '');
   const [identity, setIdentity] = useState(from?.identity ?? '');
   const [step, setStep] = useState(from?.step ? String(from.step) : '');
+  const [steps, setSteps] = useState<StepRow[]>(from?.salat ? [] : from?.steps ?? []);
+  const [draft, setDraft] = useState('');
+  const [salat, setSalat] = useState(!!from?.salat);
   const [aimOn, setAimOn] = useState(!!from?.aim);
   const [aimTotal, setAimTotal] = useState(from?.aim ? String(from.aim.total) : '');
   const [aimBy, setAimBy] = useState(from?.aim?.by ?? '');
@@ -147,7 +152,12 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
     : kind === 'perMonth' ? { kind, times: monthTimes }
     : kind === 'everyN' ? { kind, every }
     : { kind: 'weeklyTotal' };
-  const multi = !avoid && Number(target) > 1;
+  const canStep = !avoid && kind !== 'weeklyTotal' && !health;
+  const perPrayer = salat && canStep && kind === 'daily';
+  const offerSalat = canStep && kind === 'daily' && (salat || isSalatName(name));
+  const stepList = perPrayer ? SALAT_STEPS : canStep ? buildSteps(draft.trim() ? [...steps, { text: draft }] : steps) : [];
+  const stepped = stepList.length > 0;
+  const multi = !avoid && !stepped && Number(target) > 1;
   const canMini = !avoid && kind !== 'weeklyTotal';
   const plan = avoid ? '' : planSentence({ name, cue: cleanCue(cue), place: cleanPlace(place), pair: cleanPair(pair) }, [...new Set(reminders.filter(Boolean))].sort());
   const group = GROUP_OF[kind];
@@ -156,6 +166,8 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
   const pickHealth = (src: HealthSource | '') => {
     setHealth(src);
     if (!src) return;
+    setSteps([]);
+    setSalat(false);
     const info = HEALTH_INFO[src];
     setUnit(info.unit);
     setTarget(String(info.target));
@@ -182,6 +194,8 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
     setTarget(String(t.target)); setUnit(t.unit); setTimeOfDay(t.timeOfDay); setReminders(t.reminder ? [t.reminder] : []);
     if (t.category) setCategory(t.category);
     setMini(t.mini ?? '');
+    setSalat(!!t.salat);
+    setSteps(t.salat ? [] : t.steps ?? []);
   };
 
   const hasHistory = useStore((st) => !!habit && Object.values(st.checkins).some((c) => c.habitId === habit.id && !c.deleted && c.value > 0));
@@ -197,8 +211,12 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
     e.preventDefault();
     if (saving.current) return; // menunggu izin Health Connect: Simpan kedua akan membuat dua kebiasaan
     const input: HabitInput = {
-      name: name.trim(), icon, color, frequency, target: avoid ? 1 : Number(target), unit: avoid ? 'kali' : unit.trim() || 'kali', timeOfDay,
-      reminder: cleanReminders[0] ?? null, reminders: cleanReminders, startDate,
+      name: name.trim(), icon, color, frequency, timeOfDay, startDate,
+      ...(stepped ? { target: stepList.length, unit: perPrayer ? 'waktu' : 'langkah' } : { target: avoid ? 1 : Number(target), unit: avoid ? 'kali' : unit.trim() || 'kali' }),
+      ...(perPrayer ? { reminder: null, reminders: [] } : { reminder: cleanReminders[0] ?? null, reminders: cleanReminders }),
+      steps: stepped ? stepList : undefined, salat: perPrayer || undefined,
+      // Tanggal akhir hanya dikenal jadwal per hari.
+      endDate: ['daily', 'weekdays', 'everyN'].includes(frequency.kind) ? habit?.endDate : undefined,
       kind: habitKind, category: category.trim() || undefined, goalDays: goalOn && canGoal ? Math.round(goalDays) : undefined,
       health: health && !avoid ? health : undefined, cue: avoid ? undefined : cleanCue(cue) || undefined,
       place: avoid ? undefined : cleanPlace(place) || undefined, pair: avoid ? undefined : cleanPair(pair) || undefined,
@@ -278,7 +296,15 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
             <button type="button" className="link small-link" onClick={() => setExplore(true)}>Jelajahi {ALL_IDEAS.length} kebiasaan</button>
           </div>
         )}
-        {!avoid && (
+        {offerSalat && (
+          <div className="goal-row">
+            <label className="goal-check">
+              <input type="checkbox" checked={salat} onChange={(e) => setSalat(e.target.checked)} />
+              <span>Centang tiap waktu, Subuh sampai Isya</span>
+            </label>
+          </div>
+        )}
+        {!avoid && !perPrayer && (
         <fieldset className="field">
           <legend>Frekuensi</legend>
           <div className="segmented fill">
@@ -331,6 +357,12 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
             ))}
           </div>
         </fieldset>
+        {perPrayer ? (
+          <fieldset className="field">
+            <legend>Jadwal salat</legend>
+            <SalatSettings />
+          </fieldset>
+        ) : (
         <fieldset className="field">
           <legend>Pengingat (opsional)</legend>
           <div className="reminder-list">
@@ -346,11 +378,13 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
           </div>
           {reminders.length > 0 && <ReminderOff />}
         </fieldset>
+        )}
         <details className="more" open={more} onToggle={(e) => setMore((e.currentTarget as HTMLDetailsElement).open)}>
           <summary>
             <span>Opsi lain</span>
             <span className="muted small">{[
-              !avoid && `Target ${target ? fmtNum(Number(target)) : '–'} ${unit || 'kali'}${kind === 'weeklyTotal' ? '/minggu' : ''}`,
+              stepped && !perPrayer && `${stepList.length} langkah`,
+              !avoid && !stepped && `Target ${target ? fmtNum(Number(target)) : '–'} ${unit || 'kali'}${kind === 'weeklyTotal' ? '/minggu' : ''}`,
               !avoid && cleanCue(cue) ? `setelah ${cleanCue(cue)}` : '',
               !avoid && cleanPlace(place) ? `di ${cleanPlace(place)}` : '',
               !avoid && cleanPair(pair) ? `sambil ${cleanPair(pair)}` : '',
@@ -378,7 +412,13 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
               ))}
             </div>
           </fieldset>
-          {!avoid && (
+          {canStep && !perPrayer && (
+            <fieldset className="field">
+              <legend>Langkah (opsional)</legend>
+              <StepEditor rows={steps} onChange={setSteps} draft={draft} onDraft={setDraft} />
+            </fieldset>
+          )}
+          {!avoid && !stepped && (
           <div className="row-2">
             <label className="field">
               <span>{kind === 'weeklyTotal' ? 'Target per minggu' : 'Target per hari'}</span>
@@ -436,7 +476,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
             <legend>Kategori</legend>
             <CategoryPicker value={category} onChange={setCategory} onManage={() => setManaging(true)} />
           </fieldset>
-          {!avoid && healthAvailable() && (
+          {!avoid && !stepped && healthAvailable() && (
             <label className="field">
               <span>Isi otomatis dari Health Connect</span>
               <select value={health} onChange={(e) => pickHealth(e.target.value as HealthSource | '')}>

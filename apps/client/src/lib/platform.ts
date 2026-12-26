@@ -1,10 +1,11 @@
-import { type Habit, type Task, addDays, aimOf, checkInId, dayScore, habitStreak, type CheckInIndex, countsOn, isAvoid, isDoneOn, isDueOn, isScheduled, openTasks, periodMet, periodOf, plantOf, stageOf, periodProgressUntil, remindersOf, targetOn, toKey, today, valueOn, weekday } from '@habit/core';
+import { type Habit, type Task, addDays, aimOf, checkInId, dayScore, habitStreak, type CheckInIndex, countsOn, dayOf, getDayStart, hasSteps, hasTick, isAvoid, isDoneOn, isDueOn, isScheduled, openTasks, parseRamadan, periodMet, periodOf, plantOf, stageOf, periodProgressUntil, ramadanDay, remindersOf, targetOn, ticksOf, today, valueOn, weekday } from '@habit/core';
 import { Capacitor } from '@capacitor/core';
 import type { LocalNotificationSchema } from '@capacitor/local-notifications';
 import { HABIT_GLYPHS, habitGlyphKey } from '../components/Glyph';
 import { indexOf } from './data';
 import { fmtNum, pairLabel, whereLabel } from './format';
-import { type State, getState } from './store';
+import { type PlaceSettings, clock, prayerAt, prayerName, timesFor } from './salat';
+import { type Settings, type State, getState } from './store';
 import { toast } from './toast';
 
 export const isNative = () => Capacitor.isNativePlatform();
@@ -36,10 +37,18 @@ const TEST_ID = 99_100_000;
 const SNOOZE_ID = 99_200_000;
 /** Pengingat tugas: 99.300.000 + 0..99.999. */
 const TASK_ID = 99_300_000;
+/** Pengingat sahur (99.400.000 + hari) dan berbuka (+10). */
+const FAST_ID = 99_400_000;
 const ACTION_TYPE = 'HABIT_REMINDER';
 /** Awalan id di tombol notifikasi desktop yang menandakan tugas, bukan kebiasaan. */
 const TASK_PREFIX = 'task:';
 const SNOOZE_MIN = 15;
+/** Pengingat satu langkah (waktu salat) menyebut kebiasaan dan langkahnya: 'id#k'. */
+const stepRef = (habitId: string, k: number) => `${habitId}#${k}`;
+function splitRef(ref: string): { id: string; k?: number } {
+  const i = ref.indexOf('#');
+  return i < 0 ? { id: ref } : { id: ref.slice(0, i), k: Number(ref.slice(i + 1)) };
+}
 /** Jadwal yang bisa diulang oleh sistem tanpa membuka aplikasi. */
 const repeatable = (h: Habit) => h.frequency.kind === 'daily' || h.frequency.kind === 'weekdays';
 
@@ -93,16 +102,19 @@ export const reminderBody = (h: Habit) => [whereLabel(h), pairLabel(h), reminder
 const reminderDetail = (h: Habit) =>
   isAvoid(h) ? 'Hari ini tetap dihindari.'
   : h.frequency.kind === 'weeklyTotal' ? `Target minggu ini: ${fmtNum(h.target)} ${h.unit}.`
+  : hasSteps(h) ? h.steps!.map((x) => x.text).join(', ')
   : h.target > 1 ? `Target hari ini: ${fmtNum(h.target)} ${h.unit}.` : 'Belum dicentang hari ini.';
 
 /** Perlu diingatkan sekarang? Belum selesai, tidak dilewati, dan masih terjadwal hari ini. */
-function needsReminder(s: Pick<State, 'habits' | 'checkins'>, habitId: string, k: string) {
+function needsReminder(s: Pick<State, 'habits' | 'checkins'>, ref: string, k: string) {
+  const { id: habitId, k: step } = splitRef(ref);
   const cur = s.habits[habitId];
   if (!cur || cur.deleted || cur.archived) return false;
   const idx = indexOf(s.checkins);
   if (!isDueOn(cur, idx, k)) return false;
   const c = s.checkins[checkInId(cur.id, k)];
   if (c && !c.deleted && c.value < 0) return false; // dilewati
+  if (step !== undefined) return hasSteps(cur) && !hasTick(ticksOf(cur, c), step);
   if (isAvoid(cur)) return true;
   if (cur.frequency.kind === 'weeklyTotal') return !periodMet(cur, idx, k);
   return !isDoneOn(cur, idx, k);
@@ -185,8 +197,19 @@ export function handleReminderAction(action: string, habitId: string | undefined
     toast({ title: `${x.text} selesai`, icon: 'check' });
     return;
   }
-  const h = s.habits[habitId];
+  const { id, k: step } = splitRef(habitId);
+  const h = s.habits[id];
   if (!h || h.deleted || h.archived) return;
+  if (step !== undefined) {
+    const text = h.steps?.find((x) => x.k === step)?.text;
+    if (!text) return;
+    if (action === 'snooze') return void snooze(habitId, text, h.name, k);
+    if (action !== 'done') return;
+    actionsRef?.tickStep(h.id, k, step, true);
+    toast({ title: `${text} selesai`, body: h.name, icon: 'check' });
+    celebrate(h.id, k);
+    return;
+  }
   if (action === 'done') {
     if (isAvoid(h)) return;
     const idx = indexOf(s.checkins);
@@ -244,6 +267,7 @@ async function dropStaleSnoozes(state: Pick<State, 'habits' | 'checkins' | 'task
 
 interface ReminderActions {
   setValue: (habitId: string, date: string, value: number) => void;
+  tickStep: (habitId: string, date: string, k: number, on?: boolean) => void;
   updateTask: (id: string, patch: { doneOn: string }) => unknown;
 }
 let actionsRef: ReminderActions | null = null;
@@ -273,13 +297,15 @@ export function initReminderActions(actions: ReminderActions) {
 }
 
 
-/** Hari yang dimaksud sebuah pengingat Android. Pengingat berulang hanya membawa jam: jam yang belum tiba berarti kemarin. */
+/** Hari yang dimaksud sebuah pengingat Android. Pengingat berulang hanya membawa jam: yang dimaksud kemunculan terakhirnya. */
 export function reminderDay(extra: { date?: string; time?: string } | undefined, nowD = new Date()) {
-  const T = toKey(nowD);
+  const T = dayOf(nowD);
   if (extra?.date) return extra.date < T ? extra.date : T;
   if (!extra?.time) return T;
-  const [h, m] = hm(extra.time);
-  return h * 60 + m > nowD.getHours() * 60 + nowD.getMinutes() ? addDays(T, -1) : T;
+  const last = new Date(nowD);
+  last.setHours(...hm(extra.time), 0, 0);
+  if (last > nowD) last.setDate(last.getDate() - 1);
+  return dayOf(last);
 }
 
 /** Pengingat jatuh tempo diperiksa sesering ini: penghitung waktu berhenti saat komputer tidur, jam sistem tidak. */
@@ -304,10 +330,11 @@ export function isBusy(now = Date.now()) {
 /** Jadwal terakhir yang dipasang di Android; jadwal yang sama tidak dipasang ulang. */
 let lastPlan = '';
 /** Android membatasi alarm per aplikasi (500); sisakan ruang untuk ringkasan dan tunda. */
-const MAX_ALARMS = 450;
+const MAX_ALARMS = 370;
 
+/** Saat jam itu tiba pada hari `d`. Jam sebelum pergantian hari jatuh pada tanggal berikutnya. */
 const at = (d: string, hour: number, minute: number) => {
-  const x = new Date(`${d}T00:00:00`);
+  const x = new Date(`${hour < getDayStart() ? addDays(d, 1) : d}T00:00:00`);
   x.setHours(hour, minute, 0, 0);
   return x;
 };
@@ -332,8 +359,9 @@ export function planReminders(habits: Habit[], idx: CheckInIndex, T: string, now
           })
           .map((i) => once(addDays(T, i), 10 + i));
       }
-      // Capacitor: weekday 1 = Minggu
-      const weekly = (wd: number) => ({ ...base, id: notifId(h.id, r, wd + 1), schedule: { on: { weekday: wd + 1, hour, minute }, allowWhileIdle: true } });
+      // Capacitor: weekday 1 = Minggu. Jam sebelum pergantian hari berbunyi pada hari kalender berikutnya.
+      const shift = hour < getDayStart() ? 1 : 0;
+      const weekly = (wd: number) => ({ ...base, id: notifId(h.id, r, wd + 1), schedule: { on: { weekday: ((wd + shift) % 7) + 1, hour, minute }, allowWhileIdle: true } });
       const daily = { ...base, id: notifId(h.id, r, 0), schedule: { on: { hour, minute }, allowWhileIdle: true } };
       const usual = h.frequency.kind === 'weekdays' ? h.frequency.days.map(weekly) : [daily];
       if (simple) return usual;
@@ -352,6 +380,49 @@ export function planReminders(habits: Habit[], idx: CheckInIndex, T: string, now
   );
   return !simple && out.length > MAX_ALARMS ? planReminders(habits, idx, T, nowMs, true) : out;
 }
+
+type FastSettings = PlaceSettings & Pick<Settings, 'salatLead' | 'ramadan' | 'sahurLead' | 'buka'>;
+interface TimedReminder { id: number; ref: string; /** Penanda jadwal: jamnya bergeser tiap hari. */ tag: string; date: string; when: number; title: string; body: string; open: (s: Pick<State, 'habits' | 'checkins'>) => boolean }
+
+/** Pengingat waktu salat, sahur, dan berbuka untuk `days` hari mulai `T`, dari jadwal kota yang dipilih. */
+export function prayerReminders(habits: Habit[], idx: CheckInIndex, T: string, s: FastSettings, days = 7): TimedReminder[] {
+  const salat = s.salatLead >= 0 ? habits.filter((h) => h.salat && hasSteps(h)) : [];
+  const fast = parseRamadan(s.ramadan);
+  const puasa = fast && habits.find((h) => h.role === 'puasa' && h.startDate === fast.start);
+  if (!salat.length && !puasa) return [];
+  const out: TimedReminder[] = [];
+  for (let i = 0; i < days; i++) {
+    const d = addDays(T, i);
+    const t = timesFor(s, d);
+    if (!t) continue;
+    for (const h of salat) {
+      if (!countsOn(h, idx, d)) continue;
+      const ticks = ticksOf(h, idx.get(h.id)?.get(d));
+      for (const { k, text } of h.steps!) {
+        if (!prayerName(k) || hasTick(ticks, k)) continue;
+        const ref = stepRef(h.id, k);
+        out.push({
+          id: notifId(h.id, k, 10 + i), ref, tag: ref, date: d, when: prayerAt(t, k) - s.salatLead * 60_000,
+          title: `${text}, ${clock(prayerAt(t, k))}`, body: s.salatLead > 0 ? `${s.salatLead} menit lagi di ${t.place.name}.` : `Sudah masuk waktunya di ${t.place.name}.`,
+          open: (st) => needsReminder(st, ref, d),
+        });
+      }
+    }
+    const n = fast && puasa ? ramadanDay(fast, d) : null;
+    if (!n || !puasa || !countsOn(puasa, idx, d)) continue;
+    // Yang dilewati (haid, sakit, bepergian) tidak perlu dibangunkan sahur.
+    const open = (st: Pick<State, 'habits' | 'checkins'>) => { const c = st.checkins[checkInId(puasa.id, d)]; return !c || c.deleted || c.value >= 0; };
+    if (s.sahurLead >= 0) out.push({ id: FAST_ID + i, ref: '', tag: 'sahur', date: d, when: t.subuh - s.sahurLead * 60_000, title: `Sahur, imsak ${clock(t.imsak)}`, body: `Hari ke-${n} Ramadan. Subuh ${clock(t.subuh)} di ${t.place.name}.`, open });
+    if (s.buka) out.push({ id: FAST_ID + 10 + i, ref: puasa.id, tag: 'buka', date: d, when: t.magrib, title: `Berbuka, ${clock(t.magrib)}`, body: `Sudah masuk waktu Magrib di ${t.place.name}.`, open });
+  }
+  return out;
+}
+
+const planPrayers = (list: TimedReminder[], nowMs: number): LocalNotificationSchema[] =>
+  list.filter((x) => x.when > nowMs).map((x) => ({
+    id: x.id, title: x.title, body: x.body, schedule: { at: new Date(x.when), allowWhileIdle: true },
+    ...(x.ref && { actionTypeId: ACTION_TYPE, extra: { habitId: x.ref, date: x.date } }),
+  }));
 
 /** Tugas belum selesai yang jamnya belum lewat, paling banyak 30 yang terdekat (batas alarm Android). */
 const timedTasks = (tasks: Task[], nowMs: number) =>
@@ -377,7 +448,7 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
 
   if (isNative()) {
     await dropStaleSnoozes(state).catch(() => undefined);
-    const notifications = [...planReminders(withReminder, indexOf(state.checkins), T, Date.now()), ...(reminders ? planTasks(Object.values(state.tasks), Date.now()) : [])];
+    const notifications = [...planReminders(withReminder, indexOf(state.checkins), T, Date.now()), ...(reminders ? [...planPrayers(prayerReminders(active, indexOf(state.checkins), T, state.settings), Date.now()), ...planTasks(Object.values(state.tasks), Date.now())] : [])];
     if (dailySummary) {
       // Satu notifikasi per hari untuk 7 hari ke depan, dengan jumlah yang dihitung dari jadwal.
       const [hour, minute] = hm(summaryTime);
@@ -420,14 +491,15 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
   firedUntil = nowD.getTime();
   planned = new Set();
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  const mins = nowD.getHours() * 60 + nowD.getMinutes();
-  type Ev = { key: string; at: number; fire: () => void };
+  /** `key`: satu pemberitahuan per kebiasaan bila beberapa terlewat; `tag`: penanda jadwalnya. */
+  type Ev = { key: string; tag: string; at: number; fire: () => void };
   const events: Ev[] = withReminder.flatMap((h) =>
     remindersOf(h).map((time) => {
       const [hh, mm] = hm(time);
       return {
         key: h.id,
-        at: hh * 60 + mm,
+        tag: `${h.id}@${time}`,
+        at: at(T, hh, mm).getTime(),
         fire: () => {
           const s = getState();
           if (needsReminder(s, h.id, today())) void notifyNow(s.habits[h.id]!.name, reminderBody(s.habits[h.id]!), h.id);
@@ -440,7 +512,8 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
     if (task.date !== T) continue;
     events.push({
       key: task.id,
-      at: when.getHours() * 60 + when.getMinutes(),
+      tag: `${task.id}@${task.time}`,
+      at: when.getTime(),
       fire: () => {
         const cur = getState().tasks[task.id];
         if (cur && !cur.deleted && !cur.doneOn) void notifyNow(cur.text, TASK_BODY, TASK_PREFIX + cur.id);
@@ -451,23 +524,27 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
     const [hh, mm] = hm(summaryTime);
     events.push({
       key: '',
-      at: hh * 60 + mm,
+      tag: `@${summaryTime}`,
+      at: at(T, hh, mm).getTime(),
       fire: () => {
         const s = summaryText(getState(), today());
         if (s.left > 0) void notifyNow('Ringkasan hari ini', s.body);
       },
     });
   }
+  for (const x of reminders ? prayerReminders(active, indexOf(state.checkins), T, state.settings, 1) : [])
+    events.push({ key: x.ref ? splitRef(x.ref).id : x.tag, tag: x.tag, at: x.when, fire: () => { if (x.open(getState())) void notifyNow(x.title, x.body, x.ref || undefined); } });
+  events.sort((a, b) => a.at - b.at);
   // Yang jatuh tempo sejak pemeriksaan terakhir, satu kali per kebiasaan.
-  const midnight = at(T, 0, 0).getTime();
-  const due = events.filter((e) => { const t = at(T, 0, e.at).getTime(); return before.has(`${e.key}@${e.at}`) && t > Math.max(since, midnight - 1) && t <= nowD.getTime(); });
-  planned = new Set(events.map((e) => `${e.key}@${e.at}`));
+  const dawn = at(T, getDayStart(), 0).getTime();
+  const due = events.filter((e) => before.has(e.tag) && e.at > Math.max(since, dawn - 1) && e.at <= nowD.getTime());
+  planned = new Set(events.map((e) => e.tag));
   new Map(due.map((e) => [e.key, e])).forEach((e) => e.fire());
   if (!events.length && !timed.length) return;
-  const next = events.filter((e) => e.at > mins).sort((a, b) => a.at - b.at)[0];
-  // Tidak ada lagi hari ini: bangun lagi lewat tengah malam agar jadwal besok terpasang
+  const next = events.find((e) => e.at > nowD.getTime());
+  // Tidak ada lagi hari ini: bangun lagi setelah harinya berganti agar jadwal besok terpasang
   // (penting untuk aplikasi desktop yang tetap berjalan di system tray).
-  const wakeAt = next ? at(T, 0, next.at).getTime() : at(addDays(T, 1), 0, 0).getTime() + 30_000;
+  const wakeAt = next ? next.at : at(addDays(T, 1), getDayStart(), 0).getTime() + 30_000;
   if (next) nextFireAt = wakeAt;
   const wait = () => {
     const left = wakeAt - Date.now();

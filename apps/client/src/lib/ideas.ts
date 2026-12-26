@@ -1,4 +1,4 @@
-import type { Frequency } from '@habit/core';
+import { type Frequency, SALAT_STEPS } from '@habit/core';
 import type { HabitInput } from './store';
 
 /** Warna mengikuti ikonnya, jadi kegiatan sejenis berwarna sama di mana pun ditambahkan. */
@@ -13,11 +13,11 @@ const TINT: Record<string, string> = {
 };
 
 type Time = HabitInput['timeOfDay'];
-interface Opts { n?: number; unit?: string; freq?: Frequency; mini?: string; avoid?: true }
+interface Opts { n?: number; unit?: string; freq?: Frequency; mini?: string; avoid?: true; salat?: true }
 
 const idea = (name: string, icon: string, timeOfDay: Time = 'anytime', o: Opts = {}): HabitInput => ({
   name, icon, color: TINT[icon]!, frequency: o.freq ?? { kind: 'daily' }, target: o.n ?? 1, unit: o.unit ?? 'kali', timeOfDay, reminder: null, startDate: '',
-  ...(o.mini && { mini: o.mini }), ...(o.avoid && { kind: 'avoid' as const }),
+  ...(o.mini && { mini: o.mini }), ...(o.salat && { salat: true, steps: SALAT_STEPS, target: SALAT_STEPS.length, unit: 'waktu' }), ...(o.avoid && { kind: 'avoid' as const }),
 });
 const week = (times: number): Frequency => ({ kind: 'perWeek', times });
 const month = (times: number): Frequency => ({ kind: 'perMonth', times });
@@ -141,7 +141,7 @@ export const IDEAS: Record<string, HabitInput[]> = {
     idea('Main HP saat makan bersama', 'detox', 'anytime', { avoid: true }),
   ],
   'cat-rohani': [
-    idea('Salat lima waktu', 'mosque', 'anytime', { n: 5 }),
+    idea('Salat lima waktu', 'mosque', 'anytime', { salat: true }),
     idea('Mengaji', 'read', 'evening', { n: 1, unit: 'halaman', mini: 'baca 3 ayat' }),
     idea('Zikir pagi', 'pray', 'morning'),
     idea('Zikir petang', 'pray', 'afternoon'),
