@@ -1,7 +1,9 @@
-import { dayItems } from '@habit/core';
+import { dayItems, hasSteps, nextStep, targetOn } from '@habit/core';
 import { useEffect } from 'react';
 import { indexOf } from '../lib/data';
-import { desktopBridge, scheduleNotifications } from '../lib/platform';
+import { progressOn, stepFor, ticksAt } from '../lib/checkin';
+import { fmtNum } from '../lib/format';
+import { desktopBridge, scheduleNotifications, stepRef } from '../lib/platform';
 import { useStore } from '../lib/store';
 import { syncWidget } from '../lib/widget';
 
@@ -22,11 +24,22 @@ export function Effects({ todayKey }: { todayKey: string }) {
     const t = setTimeout(() => {
       const list = Object.values(habits).filter((h) => !h.deleted && !h.archived);
       const day = dayItems(list, indexOf(checkins), todayKey);
-      const items = day.items.filter((i) => !i.skipped && i.habit.kind !== 'avoid').map((i) => ({ id: i.habit.id, label: i.habit.name, done: i.done, flexible: i.flexible }))
+      const plain = day.items.filter((i) => !i.skipped && i.habit.kind !== 'avoid');
+      const items = plain.map(({ habit: h, done, flexible }) => ({ id: h.id, label: h.name, done, flexible, step: hasSteps(h), now: progressOn(h, todayKey), goal: targetOn(h, todayKey), inc: stepFor(h), unit: h.unit }))
         // Widget hanya memuat 4 baris dan menu tray 12: yang belum selesai didahulukan supaya tetap terjangkau.
         .sort((a, b) => Number(a.done) - Number(b.done));
-      desktopBridge()?.setTray?.({ title: day.total ? `Hari ini: ${day.done} dari ${day.total} selesai` : 'Hari ini: tidak ada yang wajib', items });
-      void syncWidget({ done: day.done, total: day.total, items }).catch(() => undefined);
+      desktopBridge()?.setTray?.({ title: day.total ? `Hari ini: ${day.done} dari ${day.total} selesai` : 'Hari ini: tidak ada yang wajib',
+        // Kebiasaan berlangkah: satu klik di tray mencentang langkah berikutnya, bukan semuanya.
+        items: items.map(({ id, label, done, flexible, step, now, goal }) => {
+          const next = step && !done ? nextStep(habits[id]!, ticksAt(habits[id]!, todayKey)) : null;
+          return { id: next ? stepRef(id, next.k) : id, label: next ? `${label}: ${next.text} (${fmtNum(now)} dari ${fmtNum(goal)})` : label, done, flexible };
+        }),
+      });
+      void syncWidget({
+        done: day.done, total: day.total, items, dayStart: settings.dayStart,
+        habits: list.filter((h) => h.kind !== 'avoid').map((h) => ({ id: h.id, label: h.name })),
+        quick: plain.slice(0, 4).map((i) => ({ id: i.habit.id, label: i.habit.name })),
+      }).catch(() => undefined);
     }, 400);
     return () => clearTimeout(t);
   }, [habits, checkins, todayKey, settings.dayStart]);

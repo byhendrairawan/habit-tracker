@@ -1,4 +1,4 @@
-import { type Habit, checkInId, dayItems, hasSteps, hasTick, nextStep, ticksOf, identityOf, isAvoid, isScheduled, periodProgressUntil, SKIP_VALUE, addDays, targetOn, today } from '@habit/core';
+import { type Habit, checkInId, dayItems, hasSteps, hasTick, nextStep, ticksOf, identityOf, isAvoid, isDoneOn, isScheduled, periodProgressUntil, SKIP_VALUE, addDays, targetOn, today } from '@habit/core';
 import { indexOf } from './data';
 import { fmtNum, identityLabel, shortDate } from './format';
 import { celebrate, haptic } from './platform';
@@ -72,6 +72,24 @@ export const progressOn = (h: Habit, date: string) =>
 export function valueAfter(h: Habit, date: string, add?: number) {
   const value = Math.max(0, actions.valueOf(h.id, date)); // dibaca ulang: bisa berubah sejak dialog dibuka
   return value + (add ?? Math.max(0, targetOn(h, date) - progressOn(h, date)));
+}
+
+/** Catat satu kali dari luar aplikasi (pintasan ikon atau widget): langkah berikutnya, atau satu tambahan. */
+export function logOnce(h: Habit, date: string, quiet = false) {
+  if (isAvoid(h) || !canFill(h, date)) return;
+  if (hasSteps(h)) {
+    const s = nextStep(h, ticksAt(h, date));
+    if (!s) return void (quiet || toast({ title: `${h.name} sudah selesai`, icon: 'check' }));
+    actions.tickStep(h.id, date, s.k, true);
+    if (!quiet) toast({ title: `${s.text} selesai`, body: h.name, icon: 'check', action: { label: 'Urungkan', run: () => actions.tickStep(h.id, date, s.k, false) } });
+  } else {
+    const target = targetOn(h, date);
+    if (progressOn(h, date) >= target || actions.isMini(h.id, date)) return void (quiet || toast({ title: `${h.name} sudah selesai`, icon: 'check' }));
+    const next = valueAfter(h, date, stepFor(h));
+    if (quiet) actions.setValue(h.id, date, next);
+    else commit(h, date, next, target > 1 ? `${h.name}: ${fmtNum(progressOn(h, date) + stepFor(h))} dari ${fmtNum(target)} ${h.unit}` : `${h.name} selesai`);
+  }
+  if (isDoneOn(h, indexOf(getState().checkins), date)) celebrate(h.id, date);
 }
 
 /** Bisa diisi dari kalender atau tampilan minggu: sudah mulai dan bukan tanggal mendatang. */

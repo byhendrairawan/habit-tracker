@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Today\'s habits</string>
+    <string name="widget_desc">Today\'s progress and quick check-off</string>
+    <string name="widget_one_name">One habit</string>
+    <string name="widget_one_desc">Log one habit with a single tap</string>
+    <string name="w_today">Today</string>
+    <string name="w_done">%1$d of %2$d done</string>
+    <string name="w_none">Nothing required today</string>
+    <string name="w_open">Open the app to start</string>
+    <string name="w_all">All done for today.</string>
+    <string name="w_count">%1$s of %2$s %3$s</string>
+    <string name="w_yes">Done</string>
+    <string name="w_no">Not yet</string>
+    <string name="w_off">Not scheduled today</string>
+    <string name="w_pick">Tap to choose a habit</string>
+    <string name="w_choose">Choose a habit</string>
+    <string name="w_nohabit">No habits yet. Create one in Habitku, then add this widget again.</string>
+</resources>

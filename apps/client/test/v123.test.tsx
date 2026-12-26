@@ -2,7 +2,7 @@ import { type Habit, SALAT_STEPS, addDays, checkInId, dayItems, indexCheckIns, s
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
-import { commit } from '../src/lib/checkin';
+import { commit, logOnce } from '../src/lib/checkin';
 import { handleReminderAction, initReminderActions, planReminders, prayerReminders, reminderDay } from '../src/lib/platform';
 import { ramadanStage, saveQadha, saveRamadan } from '../src/lib/ramadan';
 import { cityValue } from '../src/lib/salat';
@@ -304,5 +304,15 @@ describe('Teman penyemangat', () => {
     fakeServer({});
     await act(async () => { await loadBuddies(true); });
     expect(await screen.findByText('Server sinkron perlu diperbarui untuk fitur ini.')).toBeTruthy();
+  });
+});
+
+describe('Catat dari widget dan pintasan ikon', () => {
+  it('menambah satu langkah atau satu ketukan, lalu berhenti setelah selesai', () => {
+    const a = actions.addHabit(pagi);
+    const b = actions.addHabit({ ...base, name: 'Minum air', target: 2, unit: 'gelas' });
+    for (let i = 0; i < 4; i++) { logOnce(a, T); logOnce(b, T); }
+    expect(ck(a)).toMatchObject({ value: 3, ticks: 7 });
+    expect(ck(b)!.value).toBe(2);
   });
 });

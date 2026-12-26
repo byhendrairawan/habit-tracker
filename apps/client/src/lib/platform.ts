@@ -44,7 +44,7 @@ const ACTION_TYPE = 'HABIT_REMINDER';
 const TASK_PREFIX = 'task:';
 const SNOOZE_MIN = 15;
 /** Pengingat satu langkah (waktu salat) menyebut kebiasaan dan langkahnya: 'id#k'. */
-const stepRef = (habitId: string, k: number) => `${habitId}#${k}`;
+export const stepRef = (habitId: string, k: number) => `${habitId}#${k}`;
 function splitRef(ref: string): { id: string; k?: number } {
   const i = ref.indexOf('#');
   return i < 0 ? { id: ref } : { id: ref.slice(0, i), k: Number(ref.slice(i + 1)) };

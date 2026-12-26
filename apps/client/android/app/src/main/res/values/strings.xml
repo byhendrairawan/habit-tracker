@@ -6,4 +6,18 @@
     <string name="custom_url_scheme">id.habittracker.app</string>
     <string name="widget_name">Kebiasaan hari ini</string>
     <string name="widget_desc">Progres hari ini dan centang cepat</string>
+    <string name="widget_one_name">Satu kebiasaan</string>
+    <string name="widget_one_desc">Catat satu kebiasaan dengan sekali ketuk</string>
+    <string name="w_today">Hari ini</string>
+    <string name="w_done">%1$d dari %2$d selesai</string>
+    <string name="w_none">Tidak ada yang wajib hari ini</string>
+    <string name="w_open">Buka aplikasi untuk memulai</string>
+    <string name="w_all">Semua selesai hari ini.</string>
+    <string name="w_count">%1$s dari %2$s %3$s</string>
+    <string name="w_yes">Selesai</string>
+    <string name="w_no">Belum</string>
+    <string name="w_off">Tidak dijadwalkan hari ini</string>
+    <string name="w_pick">Ketuk untuk memilih kebiasaan</string>
+    <string name="w_choose">Pilih kebiasaan</string>
+    <string name="w_nohabit">Belum ada kebiasaan. Buat satu di Habitku, lalu pasang widget ini lagi.</string>
 </resources>
