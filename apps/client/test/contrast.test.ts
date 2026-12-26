@@ -59,8 +59,10 @@ describe('kontras warna', () => {
           ['aksen di kartu', p.accent!, p.surface!, 3],
           ['lingkaran centang kosong di kartu', p.control!, p.surface!, 3],
           ['bahaya di kartu', p.danger!, p.surface!, 4.5],
-          ['tanggal di kalender, tingkat 3', p['on-heat-3']!, p['heat-3']!, 4.5],
-          ['tanggal di kalender, tingkat 4', m === 'light' ? '#fff' : p['on-primary']!, p['heat-4']!, 4.5],
+          ['tanggal di kalender, tingkat 2', p.text!, p['heat-2']!, 4.5],
+          ['tanggal di kalender, tingkat 3', p.text!, p['heat-3']!, 4.5],
+          ['tanggal di kalender, tingkat 4', p['on-heat-4']!, p['heat-4']!, 4.5],
+          ['tanggal di kalender, tingkat 5', m === 'light' ? '#fff' : p['on-primary']!, p['heat-5']!, 4.5],
         ];
         for (const [n, f, b] of checks) expect(/^#[0-9a-f]{3,6}$/i.test(f) && /^#[0-9a-f]{3,6}$/i.test(b), n).toBe(true);
         const bad = checks.filter(([, f, b, min]) => ratio(f, b) < min).map(([n, f, b, min]) => `${n}: ${ratio(f, b).toFixed(2)} < ${min} (${f} / ${b})`);

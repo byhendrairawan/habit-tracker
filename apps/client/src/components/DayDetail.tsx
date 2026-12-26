@@ -26,15 +26,15 @@ export function DayDetail({ date, onClose }: { date: DateKey; onClose: () => voi
     <Modal
       title={longDate(date)}
       onClose={onClose}
-      footer={<><span className="muted small">{day.total ? `${day.done} dari ${day.total} selesai` : 'Tidak ada jadwal'}</span><span className="spacer" /><button className="btn primary" onClick={open}><Icon name="today" size={16} /> Buka di Hari Ini</button></>}
+      footer={<><span className="muted small">{day.total ? `${day.done} dari ${day.total} selesai` : day.items.length ? 'Tidak ada yang wajib' : 'Tidak ada jadwal'}</span><span className="spacer" /><button className="btn primary" onClick={open}><Icon name="today" size={16} /> Buka di Hari Ini</button></>}
     >
       {day.items.length === 0 ? <p className="muted">Tidak ada kebiasaan terjadwal pada tanggal ini.</p> : (
         <ul className="day-detail">
-          {day.items.map(({ habit: h, value, done, mini, skipped }) => {
+          {day.items.map(({ habit: h, value, done, mini, skipped, flexible }) => {
             const c = checkins[`${h.id}:${date}`];
             const own = c && !c.deleted ? c : undefined;
             const avoid = isAvoid(h);
-            const state = skipped ? 'Dilewati' : avoid ? (value > 0 ? `Terjadi ${value}×` : 'Bersih') : mini ? 'Versi kecil' : done ? 'Selesai' : value > 0 ? progressLabel(habitOn(h, date), value) : 'Belum';
+            const state = skipped ? 'Dilewati' : avoid ? (value > 0 ? `Terjadi ${value}×` : 'Bersih') : mini ? 'Versi kecil' : done ? 'Selesai' : value > 0 ? progressLabel(habitOn(h, date), value) : flexible ? 'Fleksibel' : 'Belum';
             return (
               <li key={h.id} className={done && !avoid ? 'ok' : skipped ? 'skip' : avoid && value > 0 ? 'bad' : ''}>
                 <HabitTile icon={h.icon} color={h.color} size="sm" done={done && !avoid} />

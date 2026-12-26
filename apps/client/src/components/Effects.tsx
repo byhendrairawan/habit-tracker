@@ -22,10 +22,10 @@ export function Effects({ todayKey }: { todayKey: string }) {
     const t = setTimeout(() => {
       const list = Object.values(habits).filter((h) => !h.deleted && !h.archived);
       const day = dayItems(list, indexOf(checkins), todayKey);
-      const items = day.items.filter((i) => !i.skipped && i.habit.kind !== 'avoid').map((i) => ({ id: i.habit.id, label: i.habit.name, done: i.done }))
+      const items = day.items.filter((i) => !i.skipped && i.habit.kind !== 'avoid').map((i) => ({ id: i.habit.id, label: i.habit.name, done: i.done, flexible: i.flexible }))
         // Widget hanya memuat 4 baris dan menu tray 12: yang belum selesai didahulukan supaya tetap terjangkau.
         .sort((a, b) => Number(a.done) - Number(b.done));
-      desktopBridge()?.setTray?.({ title: `Hari ini: ${day.done} dari ${day.total} selesai`, items });
+      desktopBridge()?.setTray?.({ title: day.total ? `Hari ini: ${day.done} dari ${day.total} selesai` : 'Hari ini: tidak ada yang wajib', items });
       void syncWidget({ done: day.done, total: day.total, items }).catch(() => undefined);
     }, 400);
     return () => clearTimeout(t);

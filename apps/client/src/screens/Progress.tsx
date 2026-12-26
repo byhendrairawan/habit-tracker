@@ -100,8 +100,11 @@ export function Progress({ onAdd, onToday }: { onAdd: () => void; onToday: () =>
   const catInsight = useMemo(() => {
     const withDelta = byCat.filter((r) => r.delta !== null && r.delta !== 0);
     if (!withDelta.length) return null;
-    const best = [...withDelta].sort((a, b) => b.delta! - a.delta!)[0]!;
-    return best.delta! > 0 ? `${best.cat.name} naik ${best.delta} poin dibanding 7 hari sebelumnya.` : `${best.cat.name} turun ${-best.delta!} poin dibanding 7 hari sebelumnya.`;
+    const sorted = [...withDelta].sort((a, b) => b.delta! - a.delta!);
+    const [best, worst] = [sorted[0]!, sorted.at(-1)!];
+    // Yang naik dan yang turun paling banyak, supaya penurunan tidak luput.
+    const parts = [best.delta! > 0 && `${best.cat.name} naik ${best.delta} poin`, worst.delta! < 0 && `${worst.cat.name} turun ${-worst.delta!} poin`].filter(Boolean);
+    return `${parts.join(', ')} dibanding 7 hari sebelumnya.`;
   }, [byCat]);
   const earned = useMemo(() => badges(habits, idx, t), [habits, idx, t]);
   const fresh = useFreshBadges(earned.filter((b) => b.earned).map((b) => b.id), Object.fromEntries(earned.map((b) => [b.id, b.title])));
@@ -175,7 +178,7 @@ export function Progress({ onAdd, onToday }: { onAdd: () => void; onToday: () =>
           )}
           <AimCard habits={active} />
           <div className="charts-grid">
-            <div className="card">
+            <div className="card bars-card">
               <h2 className="card-title">7 hari terakhir</h2>
               <WeekBars data={sum.week} />
             </div>
@@ -213,7 +216,7 @@ export function Progress({ onAdd, onToday }: { onAdd: () => void; onToday: () =>
                       <strong>{r.cat.name}</strong>
                       <span className="muted small">{r.n} kebiasaan</span>
                       <span className="cat-card-num"><b className="num">{pct(r.r)}</b>
-                        {r.delta !== null && r.delta !== 0 && <span className={`delta ${r.delta > 0 ? 'up' : 'down'}`}>{r.delta > 0 ? '+' : '−'}{Math.abs(r.delta)} poin</span>}
+                        {r.delta !== null && r.delta !== 0 && <span className={`delta ${r.delta > 0 ? 'up' : 'down'}`}>{r.delta > 0 ? '+' : '−'}{Math.abs(r.delta)} poin minggu ini</span>}
                       </span>
                     </span>
                     <Sparkline data={r.spark} color={r.cat.color} width={68} />

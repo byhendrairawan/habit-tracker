@@ -41,8 +41,8 @@ function weekCheckins(all: Record<string, CheckIn>, habitId: string, date: strin
   return out;
 }
 
-export const HabitRow = memo(function HabitRow({ habit: current, value, done: dayDone, mini, skipped, missed, date, locked, onEdit }: {
-  habit: Habit; value: number; done: boolean; mini?: boolean; skipped?: boolean; /** Jadwal sebelumnya baru terlewat sekali: tandai, dan tawarkan versi kecil di bawah baris. */ missed?: string; date: string; locked?: boolean; onEdit: (h: Habit) => void;
+export const HabitRow = memo(function HabitRow({ habit: current, value, done: dayDone, mini, skipped, flexible, missed, date, locked, onEdit }: {
+  habit: Habit; value: number; done: boolean; mini?: boolean; skipped?: boolean; /** Kuota per minggu atau bulan yang belum diisi: tidak wajib hari ini. */ flexible?: boolean; /** Jadwal sebelumnya baru terlewat sekali: tandai, dan tawarkan versi kecil di bawah baris. */ missed?: string; date: string; locked?: boolean; onEdit: (h: Habit) => void;
 }) {
   const habit = habitOn(current, date); // tanggal lama memakai target saat itu
   const avoid = isAvoid(habit);
@@ -178,7 +178,7 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
                 <span className="lbl">{avoid
                   ? (slips ? `Terjadi ${fmtNum(slips)}× ${when}` : locked ? 'Dihindari' : `Bersih ${when}`)
                   : mini ? `Versi kecil${habit.mini ? `: ${habit.mini}` : ''}`
-                  : multi ? progressLabel(habit, shownValue) : late ? <span className="late">{late}</span> : (ownLine ? '' : context) || habitScheduleLabel(habit)}</span>
+                  : multi ? progressLabel(habit, shownValue) : late ? <span className="late">{late}</span> : (ownLine ? '' : context) || habitScheduleLabel(habit)}{flexible && !done && !mini && ', fleksibel'}</span>
               </>
             )}
             {(note || mood) && <span className="note-tag" title={note ?? 'Suasana hati'}>{mood ? MOODS[mood - 1]!.face : <Icon name="note" size={12} />}</span>}
@@ -187,7 +187,7 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
           {multi && late && <span className="habit-ctx late">{late}</span>}
           {ownLine && <span className="habit-ctx">{context}</span>}
         </span>
-        <span className={`check-btn${done && !avoid ? ' on' : ''}${avoid ? (slips ? ' slip' : ' clean') : ''}${skipped ? ' skip' : ''}`} aria-hidden="true">
+        <span className={`check-btn${done && !avoid ? ' on' : ''}${avoid ? (slips ? ' slip' : date >= today() ? ' clean open' : ' clean') : ''}${skipped ? ' skip' : ''}`} aria-hidden="true">
           {skipped ? (
             <Icon name="skip" size={16} />
           ) : avoid ? (

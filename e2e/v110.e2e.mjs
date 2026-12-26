@@ -109,6 +109,8 @@ try {
   assert.match(await p.$eval('.quote', (el) => el.innerText), /James Clear, Atomic Habits\. Terjemahan bebas dari: “/);
   if (SHOTS) await (await p.$('.quote')).screenshot({ path: `${SHOTS}/hp-kutipan.png` });
   await open(p, 'pengaturan/tampilan');
+  // Pesan di HP muncul di atas menu bawah: tunggu hilang supaya tidak menutupi sakelar.
+  await p.waitForFunction(() => !document.querySelector('.toast'), { timeout: 15_000 });
   await p.click('input[aria-label="Kutipan Atomic Habits"]');
   await open(p, 'hari-ini');
   await p.waitForSelector('.habit-row');

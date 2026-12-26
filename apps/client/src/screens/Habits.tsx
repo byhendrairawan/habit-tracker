@@ -152,6 +152,11 @@ export function Habits({ onAdd, onExplore, onEdit, openId, onOpened }: { onAdd: 
       ) : list.length === 0 ? (
         <p className="muted center pad">{needle ? 'Tidak ada kebiasaan dengan nama itu.' : showArchived ? 'Tidak ada kebiasaan diarsipkan.' : 'Tidak ada kebiasaan aktif.'}</p>
       ) : (
+        <>
+        <div className="manage-head" aria-hidden="true">
+          {!showArchived && <span className="mh-dots">7 hari terakhir</span>}
+          <span className="mh-stats"><span>Streak</span><span>30 hari</span></span>
+        </div>
         <ul className="manage-list" ref={listRef}>
           {list.map((h, i) => {
             return (
@@ -177,6 +182,7 @@ export function Habits({ onAdd, onExplore, onEdit, openId, onOpened }: { onAdd: 
             );
           })}
         </ul>
+        </>
       )}
       {pausing && <PauseDialog habit={pausing} onClose={() => setPausing(null)} />}
       {packs && <PackDialog onClose={() => setPacks(false)} />}
@@ -208,7 +214,7 @@ const RowBody = memo(function RowBody({ habit: h, today: t, days, onOpen }: { ha
       </span>
       <span className="manage-stats" aria-label={`Streak ${st.current} ${UNIT[st.unit]}, ${pct(rate)} dalam 30 hari`}>
         <span title="Streak saat ini"><Flame n={st.current} size={17} /> {st.current} {UNIT[st.unit]}</span>
-        <span className="muted rate"><b>{pct(rate)}</b> <small>dalam 30 hari</small></span>
+        <span className="muted rate"><b>{pct(rate)}</b></span>
       </span>
     </button>
   );

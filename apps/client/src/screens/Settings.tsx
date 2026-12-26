@@ -126,7 +126,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           </label>
           <fieldset className="field">
             <legend>Tema</legend>
-            <div className="segmented">
+            <div className="segmented even">
               {([['system', 'Ikuti sistem'], ['light', 'Terang'], ['dark', 'Gelap']] as [Theme, string][]).map(([k, l]) => (
                 <button key={k} className={settings.theme === k ? 'on' : ''} aria-pressed={settings.theme === k} onClick={() => actions.setSettings({ theme: k })}>{l}</button>
               ))}
@@ -154,7 +154,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           </fieldset>
           <fieldset className="field">
             <legend>Ukuran teks</legend>
-            <div className="segmented">
+            <div className="segmented even">
               {([['s', 'Kecil'], ['m', 'Normal'], ['l', 'Besar']] as [TextSize, string][]).map(([k, l]) => (
                 <button key={k} className={settings.textSize === k ? 'on' : ''} aria-pressed={settings.textSize === k} onClick={() => actions.setSettings({ textSize: k })}>{l}</button>
               ))}

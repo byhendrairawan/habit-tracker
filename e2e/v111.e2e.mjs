@@ -100,7 +100,7 @@ try {
   await p.waitForFunction(() => !document.querySelector('.level'));
   assert.equal(await p.$eval('.stats-grid .stat-value', (el) => el.textContent), '60', 'streak lama tidak hilang setelah target naik');
   await p.keyboard.press('Escape');
-  await open(p, 'hari-ini');
+  await open(p, 'progres'); // di HP, catatan minggu ini ada di Progres
   await waitText(p, 'Lari: ringankan dulu');
   log('Target naik sedikit tanpa menghapus streak, dan yang sering gagal ditawari turun');
 
