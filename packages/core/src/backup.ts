@@ -1,5 +1,5 @@
-import type { BackupData, Category, CheckIn, DayNote, Habit, PrefsDoc, Review, ScoreItem, SyncFields, Task } from './types';
-import { validateCategory, validateCheckIn, validateDayNote, validateHabit, validatePrefs, validateReview, validateScore, validateTask } from './validate';
+import type { BackupData, Category, CheckIn, DayNote, Habit, Metric, Point, PrefsDoc, Review, ScoreItem, SyncFields, Task } from './types';
+import { validateCategory, validateCheckIn, validateDayNote, validateHabit, validateMetric, validatePoint, validatePrefs, validateReview, validateScore, validateTask } from './validate';
 
 export const BACKUP_VERSION = 2;
 
@@ -13,7 +13,7 @@ export function makeBackup(d: BackupData, at = new Date()): BackupFile {
   return {
     app: 'habit-tracker', version: BACKUP_VERSION, exportedAt: at.toISOString(),
     habits: d.habits, checkins: d.checkins, categories: d.categories ?? [], prefs: d.prefs ?? [], reviews: d.reviews ?? [], scores: d.scores ?? [],
-    tasks: d.tasks ?? [], days: d.days ?? [],
+    tasks: d.tasks ?? [], days: d.days ?? [], metrics: d.metrics ?? [], points: d.points ?? [],
   };
 }
 
@@ -31,20 +31,23 @@ export function parseBackup(raw: unknown): { data: BackupData; skipped: number }
   const scores = arr(o.scores).filter((r) => validateScore(r) === null) as ScoreItem[];
   const tasks = arr(o.tasks).filter((r) => validateTask(r) === null) as Task[];
   const days = arr(o.days).filter((r) => validateDayNote(r) === null) as DayNote[];
-  const kinds = ['habits', 'checkins', 'categories', 'prefs', 'reviews', 'scores', 'tasks', 'days'];
+  const metrics = arr(o.metrics).filter((r) => validateMetric(r) === null) as Metric[];
+  const points = arr(o.points).filter((r) => validatePoint(r) === null) as Point[];
+  const kinds = ['habits', 'checkins', 'categories', 'prefs', 'reviews', 'scores', 'tasks', 'days', 'metrics', 'points'];
   const total = kinds.reduce((n, k) => n + arr(o[k]).length, 0);
   return {
     data: {
       habits: habits.map(stripBase), checkins: checkins.map(stripBase), categories, prefs,
       ...(Array.isArray(o.reviews) && { reviews }), ...(Array.isArray(o.scores) && { scores }), ...(Array.isArray(o.tasks) && { tasks }), ...(Array.isArray(o.days) && { days }),
+      ...(Array.isArray(o.metrics) && { metrics }), ...(Array.isArray(o.points) && { points }),
     },
-    skipped: total - habits.length - checkins.length - categories.length - prefs.length - reviews.length - scores.length - tasks.length - days.length,
+    skipped: total - habits.length - checkins.length - categories.length - prefs.length - reviews.length - scores.length - tasks.length - days.length - metrics.length - points.length,
   };
 }
 
 function stripBase<T extends object>(r: T): T {
-  if (!('base' in r)) return r;
-  const { base: _b, ...rest } = r as T & { base?: number };
+  if (!('base' in r) && !('baseTicks' in r)) return r;
+  const { base: _b, baseTicks: _t, ...rest } = r as T & { base?: number; baseTicks?: number };
   return rest as T;
 }
 
@@ -57,7 +60,7 @@ function stable(v: unknown): string {
 }
 
 const sameContent = (a: SyncFields, b: SyncFields) => {
-  const strip = (r: SyncFields) => stable({ ...r, updatedAt: undefined, base: undefined });
+  const strip = (r: SyncFields) => stable({ ...r, updatedAt: undefined, base: undefined, baseTicks: undefined });
   return strip(a) === strip(b);
 };
 

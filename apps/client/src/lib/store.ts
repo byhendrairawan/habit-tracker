@@ -1,7 +1,7 @@
-import { type BackupData, type Category, type CheckIn, DAY_NOTE_MAX, DEFAULT_CATEGORIES, type DayNote, type Habit, type PrefsDoc, type Rating, REVIEW_MAX, type Review, SKIP_VALUE, STEPS_MAX, STEP_TEXT_MAX, type ScoreItem, TASK_MAX, type Task, type TaskRepeat, type TaskStep, catKey, checkInId, followUp, isAvoid, mergeInto, pastAfter, planRestore, shouldReplace, targetOn, today, undoneFollowUps } from '@habit/core';
+import { type BackupData, type Category, type CheckIn, DAY_NOTE_MAX, DEFAULT_CATEGORIES, type DayNote, type Habit, type HabitStep, type Metric, type Point, type PrefsDoc, type Rating, REVIEW_MAX, type Review, SKIP_VALUE, STEPS_MAX, STEP_TEXT_MAX, type ScoreItem, TASK_MAX, type Task, type TaskRepeat, type TaskStep, catKey, checkInId, countTicks, fitTicks, followUp, hasSteps, hasTick, isAvoid, mergeInto, pastAfter, planRestore, pointId, setDayStart, shouldReplace, targetOn, ticksOf, today, undoneFollowUps } from '@habit/core';
 import { useSyncExternalStore } from 'react';
 import { noteChange } from './data';
-import { type Packed, packCheckIns, unpackCheckIns } from './persist';
+import { type Packed, type PackedPoints, packCheckIns, packPoints, unpackCheckIns, unpackPoints } from './persist';
 import { toast } from './toast';
 
 export type Theme = 'system' | 'light' | 'dark';
@@ -66,10 +66,28 @@ export interface Settings {
   holiday: string;
   /** Kutipan dan gagasan Atomic Habits di layar Hari Ini. */
   quotes: boolean;
+  /** Jam pergantian hari (0..6): sebelum jam ini, centang masih masuk hari sebelumnya. */
+  dayStart: number;
+  /** Tempat untuk jadwal salat: 'nama|lintang|bujur' ('' = belum dipilih). */
+  city: string;
+  salatMethod: string;
+  /** Koreksi menit tiap waktu salat, 'subuh,dzuhur,asar,magrib,isya'. */
+  salatAdjust: string;
+  /** Menit sebelum waktu salat pengingat muncul (0 = tepat waktu, -1 = tanpa pengingat). */
+  salatLead: number;
+  /** Ramadan yang diikuti, 'awal/akhir' ('' = mode Ramadan mati). */
+  ramadan: string;
+  /** Menit sebelum Subuh untuk pengingat sahur (-1 = mati). */
+  sahurLead: number;
+  /** Pengingat waktu berbuka. */
+  buka: boolean;
+  /** Utang puasa dari tahun-tahun sebelumnya. */
+  fastBefore: number;
 }
 
 /** Setelan yang ikut tersinkron antar perangkat; sisanya khusus perangkat ini. */
-export const SYNCED_PREFS = ['name', 'theme', 'accent', 'groupBy', 'fontStyle', 'textSize', 'dailySummary', 'summaryTime', 'milestones', 'sound', 'holiday', 'quotes'] as const;
+export const SYNCED_PREFS = ['name', 'theme', 'accent', 'groupBy', 'fontStyle', 'textSize', 'dailySummary', 'summaryTime', 'milestones', 'sound', 'holiday', 'quotes',
+  'dayStart', 'city', 'salatMethod', 'salatAdjust', 'salatLead', 'ramadan', 'sahurLead', 'buka', 'fastBefore'] as const;
 type SyncedKey = (typeof SYNCED_PREFS)[number];
 
 export interface State {
@@ -91,6 +109,11 @@ export interface State {
   /** Catatan hari per tanggal. */
   days: Record<string, DayNote>;
   dirtyDays: string[];
+  /** Angka yang dipantau naik turunnya, dan catatannya per hari. */
+  metrics: Record<string, Metric>;
+  dirtyMetrics: string[];
+  points: Record<string, Point>;
+  dirtyPoints: string[];
   /** Waktu perubahan terakhir setelan tersinkron (0 = belum pernah diubah di sini). */
   prefsUpdatedAt: number;
   prefsDirty: boolean;
@@ -109,7 +132,7 @@ export interface State {
 }
 
 const KEY = 'habit-tracker:v1';
-const PERSISTED: (keyof State)[] = ['habits', 'checkins', 'categories', 'dirtyHabits', 'dirtyCheckins', 'dirtyCategories', 'reviews', 'dirtyReviews', 'scores', 'dirtyScores', 'tasks', 'dirtyTasks', 'days', 'dirtyDays', 'prefsUpdatedAt', 'prefsDirty', 'bases', 'lastBackupAt', 'cursor', 'auth', 'ended', 'settings'];
+const PERSISTED: (keyof State)[] = ['habits', 'checkins', 'categories', 'dirtyHabits', 'dirtyCheckins', 'dirtyCategories', 'reviews', 'dirtyReviews', 'scores', 'dirtyScores', 'tasks', 'dirtyTasks', 'days', 'dirtyDays', 'metrics', 'dirtyMetrics', 'dirtyPoints', 'prefsUpdatedAt', 'prefsDirty', 'bases', 'lastBackupAt', 'cursor', 'auth', 'ended', 'settings'];
 
 export const DEFAULT_SERVER = (import.meta.env.VITE_DEFAULT_SERVER as string | undefined) ?? '';
 
@@ -129,6 +152,10 @@ function initial(): State {
     dirtyTasks: [],
     days: {},
     dirtyDays: [],
+    metrics: {},
+    dirtyMetrics: [],
+    points: {},
+    dirtyPoints: [],
     prefsUpdatedAt: 0,
     prefsDirty: false,
     bases: {},
@@ -139,6 +166,7 @@ function initial(): State {
     settings: {
       name: '', theme: 'system', reminders: false, server: DEFAULT_SERVER, dailySummary: false, summaryTime: '20:00', milestones: true, updateCheck: true,
       sound: false, accent: 'evergreen', amoled: false, groupBy: 'time', todayView: 'day', fontStyle: 'modern', textSize: 'm', backup: 'daily', lock: null, onboarded: false, holiday: '', quotes: true,
+      dayStart: 0, city: '', salatMethod: 'kemenag', salatAdjust: '0,0,0,0,0', salatLead: 0, ramadan: '', sahurLead: 60, buka: true, fastBefore: 0,
     },
     sync: { status: 'idle', lastSyncAt: null, error: null },
     selectedDate: today(),
@@ -151,14 +179,15 @@ function load(): State {
   try {
     raw = localStorage.getItem(KEY);
     if (raw) {
-      const { ck, ...saved } = JSON.parse(raw) as Partial<State> & { ck?: Packed };
+      const { ck, pt, ...saved } = JSON.parse(raw) as Partial<State> & { ck?: Packed; pt?: PackedPoints };
       if (ck) saved.checkins = { ...unpackCheckIns(ck), ...saved.checkins };
+      if (pt) saved.points = unpackPoints(pt);
       // Pengguna lama (sudah punya kebiasaan) tidak perlu melihat sambutan pertama.
       const onboarded = saved.settings?.onboarded ?? Object.keys(saved.habits ?? {}).length > 0;
       return {
         ...s, ...saved,
         // Versi sebelumnya melewati jenis record ini saat menerima dari server: ambil sekali lagi dari awal.
-        cursor: saved.reviews && saved.tasks ? saved.cursor ?? 0 : 0,
+        cursor: saved.reviews && saved.tasks && saved.metrics ? saved.cursor ?? 0 : 0,
         categories: { ...s.categories, ...saved.categories },
         settings: { ...s.settings, ...saved.settings, onboarded },
         sync: s.sync, selectedDate: s.selectedDate,
@@ -180,6 +209,8 @@ function load(): State {
 }
 
 let state: State = load();
+setDayStart(state.settings.dayStart);
+state.selectedDate = today();
 let saveFailed = false;
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -199,7 +230,7 @@ export function flush() {
   const { packed, rest } = packCheckIns(state.checkins);
   out.checkins = rest;
   try {
-    localStorage.setItem(KEY, `${JSON.stringify(out).slice(0, -1)},"ck":${packed}}`);
+    localStorage.setItem(KEY, `${JSON.stringify(out).slice(0, -1)},"ck":${packed},"pt":${packPoints(state.points)}}`);
     saveFailed = false;
   } catch {
     // Kuota penuh atau penyimpanan diblokir: data hanya ada di memori, jadi pengguna harus tahu.
@@ -215,6 +246,7 @@ export function getState(): State {
 export function setState(patch: Partial<State> | ((s: State) => Partial<State>), save = true) {
   const p = typeof patch === 'function' ? patch(state) : patch;
   state = { ...state, ...p };
+  if (p.settings) setDayStart(p.settings.dayStart);
   if (save) persist();
   for (const l of listeners) l();
 }
@@ -228,6 +260,7 @@ if (typeof window !== 'undefined') {
     state = { ...fresh, sync: mine.sync, selectedDate: mine.selectedDate };
     // Ada perubahan di tab ini yang belum sempat ditulis: gabungkan, jangan dibuang.
     if (saveTimer) state = { ...state, ...mergeLocal(fresh, mine) };
+    setDayStart(state.settings.dayStart);
     for (const l of listeners) l();
   });
 }
@@ -247,12 +280,15 @@ function mergeLocal(fresh: State, mine: State): Partial<State> {
   const sc = pick(fresh.scores, mine.scores);
   const tk = pick(fresh.tasks, mine.tasks);
   const dy = pick(fresh.days, mine.days);
+  const mt = pick(fresh.metrics, mine.metrics);
+  const pt = pick(fresh.points, mine.points);
   const join = (a: string[], b: string[]) => [...new Set([...a, ...b])];
   return {
     habits: h.out, checkins: c.out, categories: k.out,
     dirtyHabits: join(fresh.dirtyHabits, h.ids), dirtyCheckins: join(fresh.dirtyCheckins, c.ids), dirtyCategories: join(fresh.dirtyCategories, k.ids),
     reviews: r.out, scores: sc.out, dirtyReviews: join(fresh.dirtyReviews, r.ids), dirtyScores: join(fresh.dirtyScores, sc.ids),
     tasks: tk.out, days: dy.out, dirtyTasks: join(fresh.dirtyTasks, tk.ids), dirtyDays: join(fresh.dirtyDays, dy.ids),
+    metrics: mt.out, points: pt.out, dirtyMetrics: join(fresh.dirtyMetrics, mt.ids), dirtyPoints: join(fresh.dirtyPoints, pt.ids),
     bases: { ...mine.bases, ...fresh.bases },
     ...(mine.prefsUpdatedAt > fresh.prefsUpdatedAt && { settings: mine.settings, prefsUpdatedAt: mine.prefsUpdatedAt, prefsDirty: mine.prefsDirty }),
   };
@@ -269,6 +305,7 @@ export function useStore<T>(sel: (s: State) => T): T {
 
 /** Untuk pengujian: reset ke keadaan awal. */
 export function resetStore() {
+  setDayStart(0);
   state = initial();
   for (const l of listeners) l();
 }
@@ -299,13 +336,18 @@ function putCheckIn(c: CheckIn) {
 }
 
 /**
- * Bagian check-in yang bertahan saat nilainya berubah: catatan, suasana hati, dan tanda versi kecil.
+ * Bagian check-in yang bertahan saat nilainya berubah: catatan, foto, suasana hati, dan tanda versi kecil.
+ * Langkah yang dicentang ikut disesuaikan dengan nilainya, kecuali disebut langsung lewat `ticks`.
  * Tanpa `mini`, tandanya ikut selama masih ada progres; mengosongkan atau melewati hari menghapusnya.
  */
-function extras(prev: CheckIn | undefined, value: number, mini?: boolean): Pick<CheckIn, 'deleted' | 'note' | 'mood' | 'mini'> {
+function extras(h: Habit | undefined, prev: CheckIn | undefined, value: number, mini?: boolean, ticks?: number): Pick<CheckIn, 'deleted' | 'note' | 'mood' | 'mini' | 'photo' | 'ticks'> {
   const p = prev && !prev.deleted ? prev : undefined;
   const m = mini ?? (!!p?.mini && value > 0);
-  return { deleted: value === 0 && !p?.note && !p?.mood && !m, ...(p?.note && { note: p.note }), ...(p?.mood && { mood: p.mood }), ...(m && { mini: true }) };
+  const t = h && hasSteps(h) && value >= 0 ? ticks ?? fitTicks(h, ticksOf(h, p), value) : undefined;
+  return {
+    deleted: value === 0 && !p?.note && !p?.mood && !p?.photo && !m, ...(p?.note && { note: p.note }), ...(p?.mood && { mood: p.mood }), ...(p?.photo && { photo: p.photo }),
+    ...(m && { mini: true }), ...(t !== undefined && { ticks: t }),
+  };
 }
 
 let onChange: (() => void) | null = null;
@@ -331,14 +373,25 @@ export const actions = {
   updateHabit(id: string, patch: Partial<Habit>, keepUntil?: string) {
     const cur = state.habits[id];
     if (!cur) return;
-    const h: Habit = { ...cur, ...patch, id, updatedAt: stamp(cur) };
-    if (patch.target !== undefined || patch.frequency !== undefined || patch.kind !== undefined) {
+    const h: Habit = { ...cur, ...patch, ...(patch.steps && { target: patch.steps.length }), id, updatedAt: stamp(cur) };
+    const steps = 'steps' in patch && JSON.stringify(patch.steps) !== JSON.stringify(cur.steps);
+    if (steps || patch.target !== undefined || patch.frequency !== undefined || patch.kind !== undefined) {
       const past = pastAfter(cur, h, today(), keepUntil);
       if (past) h.past = past;
       else delete h.past;
     }
     setState((s) => ({ habits: { ...s.habits, [id]: h }, dirtyHabits: addUnique(s.dirtyHabits, id) }));
+    if (steps) refitToday(cur, h);
     onChange?.();
+  },
+
+  /** Centang atau lepas satu langkah di dalam kebiasaan. */
+  tickStep(habitId: string, date: string, k: number, on?: boolean) {
+    const h = state.habits[habitId];
+    if (!h?.steps) return;
+    const cur = ticksOf(h, state.checkins[checkInId(habitId, date)]);
+    const next = on ?? !hasTick(cur, k) ? cur | (2 ** k) : cur & ~(2 ** k);
+    actions.setValue(habitId, date, countTicks(next), undefined, next);
   },
 
   deleteHabit(id: string) {
@@ -361,11 +414,11 @@ export const actions = {
   },
 
   /** Atur nilai progres (0 = hapus). SKIP_VALUE (-1) hanya lewat actions.skip. */
-  setValue(habitId: string, date: string, value: number, mini?: boolean) {
+  setValue(habitId: string, date: string, value: number, mini?: boolean, ticks?: number) {
     const id = checkInId(habitId, date);
     // Jumlah pecahan (0,1 + 0,2) tidak boleh berakhir sedikit di bawah target.
     const v = value === SKIP_VALUE ? SKIP_VALUE : Math.min(VALUE_MAX, Math.max(0, Math.round(value * 1e6) / 1e6));
-    putCheckIn({ id, habitId, date, value: v, updatedAt: stamp(state.checkins[id]), ...extras(state.checkins[id], v, mini) });
+    putCheckIn({ id, habitId, date, value: v, updatedAt: stamp(state.checkins[id]), ...extras(state.habits[habitId], state.checkins[id], v, mini, ticks) });
     onChange?.();
   },
 
@@ -380,13 +433,18 @@ export const actions = {
   },
 
   /** Simpan catatan dan/atau suasana hati untuk satu hari (tanpa mengubah progres). */
-  setNote(habitId: string, date: string, note: string, mood: number | null) {
+  setNote(habitId: string, date: string, note: string, mood: number | null, photo?: string | null) {
     const id = checkInId(habitId, date);
     const prev = state.checkins[id];
     const value = prev && !prev.deleted ? prev.value : 0;
     const mini = !!prev && !prev.deleted && !!prev.mini;
     const n = note.trim().slice(0, 280);
-    const c: CheckIn = { id, habitId, date, value, updatedAt: stamp(prev), deleted: value === 0 && !n && !mood && !mini, ...(n && { note: n }), ...(mood && { mood }), ...(mini && { mini }) };
+    const live = prev && !prev.deleted ? prev : undefined;
+    const pic = photo === undefined ? live?.photo : photo ?? undefined;
+    const c: CheckIn = {
+      id, habitId, date, value, updatedAt: stamp(prev), deleted: value === 0 && !n && !mood && !mini && !pic, ...(n && { note: n }), ...(mood && { mood }), ...(mini && { mini }),
+      ...(pic && { photo: pic }), ...(live?.ticks !== undefined && { ticks: live.ticks }),
+    };
     putCheckIn(c);
     onChange?.();
   },
@@ -421,7 +479,7 @@ export const actions = {
         const value = Math.min(VALUE_MAX, raw);
         const id = checkInId(habitId, date);
         bases = withBase({ ...s, bases }, id);
-        checkins[id] = { id, habitId, date, value, updatedAt: stamp(checkins[id]), ...extras(checkins[id], value) };
+        checkins[id] = { id, habitId, date, value, updatedAt: stamp(checkins[id]), ...extras(s.habits[habitId], checkins[id], value) };
         dirty.add(id);
       }
       noteChange(s.checkins, checkins, list.map((x) => checkInId(x.habitId, x.date)));
@@ -596,14 +654,38 @@ export const actions = {
   },
 
   /** Catatan dan suasana hati satu hari; bagian yang tidak disebut tetap. Keduanya kosong berarti dihapus. */
-  saveDay(date: string, patch: { note?: string; mood?: number | null }) {
+  saveDay(date: string, patch: { note?: string; mood?: number | null; photo?: string | null }) {
     const saved = state.days[date];
     const cur = saved && !saved.deleted ? saved : undefined;
     const note = (patch.note ?? cur?.note ?? '').trim().slice(0, DAY_NOTE_MAX);
     const mood = patch.mood === undefined ? cur?.mood : patch.mood ?? undefined;
-    const r: DayNote = { id: date, note, ...(mood && { mood }), updatedAt: stamp(saved), deleted: !note && !mood };
+    const photo = patch.photo === undefined ? cur?.photo : patch.photo ?? undefined;
+    const r: DayNote = { id: date, note, ...(mood && { mood }), ...(photo && { photo }), updatedAt: stamp(saved), deleted: !note && !mood && !photo };
     if (r.deleted && !saved) return;
     setState((s) => ({ days: { ...s.days, [date]: r }, dirtyDays: addUnique(s.dirtyDays, date) }));
+    onChange?.();
+  },
+
+  /* ---------- Angka yang dipantau ---------- */
+
+  addMetric(input: Pick<Metric, 'name' | 'unit' | 'icon' | 'color' | 'goal'>): Metric {
+    const m: Metric = { ...cleanMetric(input), id: uid(), sortOrder: Math.max(-1, ...Object.values(state.metrics).map((x) => x.sortOrder)) + 1, updatedAt: now(), deleted: false };
+    putMetric(m);
+    return m;
+  },
+
+  updateMetric(id: string, patch: Partial<Pick<Metric, 'name' | 'unit' | 'icon' | 'color' | 'goal' | 'deleted' | 'sortOrder'>>) {
+    const cur = state.metrics[id];
+    if (cur) putMetric({ ...cur, ...patch, ...cleanMetric({ ...cur, ...patch }), updatedAt: stamp(cur) });
+  },
+
+  /** Catat angka satu hari; null menghapusnya. */
+  setPoint(metricId: string, date: string, value: number | null) {
+    const id = pointId(metricId, date);
+    const cur = state.points[id];
+    if (value === null && (!cur || cur.deleted)) return;
+    const p: Point = { id, metricId, date, value: value ?? cur!.value, updatedAt: stamp(cur), deleted: value === null };
+    setState((s) => ({ points: { ...s.points, [id]: p }, dirtyPoints: addUnique(s.dirtyPoints, id) }));
     onChange?.();
   },
 
@@ -649,6 +731,10 @@ export const actions = {
     const ds = { ...state.days };
     const ct = mergeInto(ts, data.tasks ?? []);
     const cd = mergeInto(ds, data.days ?? []);
+    const ms = { ...state.metrics };
+    const ps = { ...state.points };
+    const cm = mergeInto(ms, data.metrics ?? []);
+    const cp = mergeInto(ps, data.points ?? []);
     setState((s) => ({
       habits: hs,
       checkins: cs,
@@ -664,6 +750,10 @@ export const actions = {
       days: ds,
       dirtyTasks: [...new Set([...s.dirtyTasks, ...ct])],
       dirtyDays: [...new Set([...s.dirtyDays, ...cd])],
+      metrics: ms,
+      points: ps,
+      dirtyMetrics: [...new Set([...s.dirtyMetrics, ...cm])],
+      dirtyPoints: [...new Set([...s.dirtyPoints, ...cp])],
       bases: dropKeys(s.bases, cc),
     }));
     onChange?.();
@@ -681,6 +771,8 @@ export const actions = {
     const ss = data.scores ? planRestore(state.scores, data.scores, t) : [];
     const ts = data.tasks ? planRestore(state.tasks, data.tasks, t) : [];
     const ds = data.days ? planRestore(state.days, data.days, t) : [];
+    const ms = data.metrics ? planRestore(state.metrics, data.metrics, t) : [];
+    const ps = data.points ? planRestore(state.points, data.points, t) : [];
     setState((s) => ({
       habits: { ...s.habits, ...Object.fromEntries(hs.map((h) => [h.id, h])) },
       checkins: { ...s.checkins, ...Object.fromEntries(cs.map((c) => [c.id, c])) },
@@ -696,6 +788,10 @@ export const actions = {
       days: { ...s.days, ...Object.fromEntries(ds.map((r) => [r.id, r])) },
       dirtyTasks: [...new Set([...s.dirtyTasks, ...ts.map((r) => r.id)])],
       dirtyDays: [...new Set([...s.dirtyDays, ...ds.map((r) => r.id)])],
+      metrics: { ...s.metrics, ...Object.fromEntries(ms.map((r) => [r.id, r])) },
+      points: { ...s.points, ...Object.fromEntries(ps.map((r) => [r.id, r])) },
+      dirtyMetrics: [...new Set([...s.dirtyMetrics, ...ms.map((r) => r.id)])],
+      dirtyPoints: [...new Set([...s.dirtyPoints, ...ps.map((r) => r.id)])],
       bases: dropKeys(s.bases, cs.map((c) => c.id)),
     }));
     onChange?.();
@@ -706,10 +802,10 @@ export const actions = {
   clearLocal() {
     setState({
       habits: {}, checkins: {}, categories: initial().categories, dirtyHabits: [], dirtyCheckins: [], dirtyCategories: [], bases: {},
-      reviews: {}, dirtyReviews: [], scores: {}, dirtyScores: [], tasks: {}, dirtyTasks: [], days: {}, dirtyDays: [],
+      reviews: {}, dirtyReviews: [], scores: {}, dirtyScores: [], tasks: {}, dirtyTasks: [], days: {}, dirtyDays: [], metrics: {}, dirtyMetrics: [], points: {}, dirtyPoints: [],
       prefsDirty: false, prefsUpdatedAt: 0, cursor: 0,
-      // Libur melekat pada kebiasaan yang baru saja dihapus.
-      settings: { ...state.settings, holiday: '' },
+      // Libur dan Ramadan melekat pada kebiasaan yang baru saja dihapus.
+      settings: { ...state.settings, holiday: '', ramadan: '', fastBefore: 0 },
     });
   },
 };
@@ -720,6 +816,27 @@ function putScores(list: ScoreItem[]) {
     dirtyScores: [...new Set([...s.dirtyScores, ...list.map((r) => r.id)])],
   }));
   onChange?.();
+}
+
+const cleanMetric = (m: Pick<Metric, 'name' | 'unit' | 'icon' | 'color' | 'goal'>) => ({
+  name: m.name.trim().slice(0, 40), unit: m.unit.trim().slice(0, 24), icon: m.icon, color: m.color, goal: m.goal,
+});
+
+function putMetric(m: Metric) {
+  const r = { ...m };
+  if (r.goal === undefined) delete r.goal;
+  setState((s) => ({ metrics: { ...s.metrics, [r.id]: r }, dirtyMetrics: addUnique(s.dirtyMetrics, r.id) }));
+  onChange?.();
+}
+
+/** Setelah daftar langkah diganti: centang hari ini untuk langkah yang sudah tidak ada tidak lagi dihitung. */
+function refitToday(before: Habit, after: Habit) {
+  const id = checkInId(after.id, today());
+  setState((s) => ({ bases: dropKeys(s.bases, Object.keys(s.bases).filter((k) => k.startsWith(`${after.id}:`))) }));
+  const c = state.checkins[id];
+  if (!c || c.deleted || c.value <= 0 || !hasSteps(after)) return;
+  const kept = (after.steps as HabitStep[]).reduce((t, x) => (hasTick(ticksOf(hasSteps(before) ? before : after, c), x.k) ? t | (2 ** x.k) : t), 0);
+  if (countTicks(kept) !== c.value || c.ticks !== kept) actions.setValue(after.id, c.date, countTicks(kept), undefined, kept);
 }
 
 function putTasks(list: Task[]) {
@@ -754,12 +871,14 @@ function withBase(s: State, id: string): Record<string, number> {
   const prev = s.checkins[id];
   const v = prev && !prev.deleted ? prev.value : 0;
   if (v < 0) return s.bases;
-  return { ...s.bases, [id]: v };
+  // Kebiasaan berlangkah menyimpan langkah yang dicentang, bukan jumlahnya.
+  const h = s.habits[prev?.habitId ?? id.slice(0, id.lastIndexOf(':'))];
+  return { ...s.bases, [id]: h && hasSteps(h) ? ticksOf(h, prev) : v };
 }
 
 /** Kebiasaan yang progresnya digabung (dijumlah) saat bentrok antar perangkat. */
 export function isCounter(h: Habit | undefined) {
-  return !!h && (h.target > 1 || isAvoid(h) || h.frequency.kind === 'weeklyTotal');
+  return !!h && !hasSteps(h) && (h.target > 1 || isAvoid(h) || h.frequency.kind === 'weeklyTotal');
 }
 
 export { shouldReplace };

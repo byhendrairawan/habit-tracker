@@ -103,6 +103,40 @@ const MIGRATIONS: string[] = [
   'ALTER TABLE checkins ADD COLUMN op TEXT;',
   // v1.14.3: percobaan masuk per akun.
   'CREATE TABLE login_tries (key TEXT PRIMARY KEY, n INTEGER NOT NULL, reset_at INTEGER NOT NULL);',
+  // v1.21.0: langkah yang dicentang, foto pada catatan, dan teman penyemangat.
+  `ALTER TABLE checkins ADD COLUMN ticks INTEGER;
+   ALTER TABLE checkins ADD COLUMN photo TEXT;
+   CREATE TABLE photos (
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     id TEXT NOT NULL,
+     data BLOB NOT NULL,
+     size INTEGER NOT NULL,
+     created_at INTEGER NOT NULL,
+     PRIMARY KEY (user_id, id)
+   );
+   CREATE TABLE buddies (
+     id TEXT PRIMARY KEY,
+     owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     viewer_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+     code TEXT UNIQUE,
+     code_expires INTEGER,
+     habits TEXT NOT NULL,
+     share TEXT,
+     owner_name TEXT NOT NULL,
+     viewer_name TEXT,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   );
+   CREATE INDEX buddies_owner ON buddies(owner_id);
+   CREATE INDEX buddies_viewer ON buddies(viewer_id);
+   CREATE TABLE cheers (
+     id TEXT PRIMARY KEY,
+     buddy_id TEXT NOT NULL REFERENCES buddies(id) ON DELETE CASCADE,
+     text TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     seen INTEGER NOT NULL DEFAULT 0
+   );
+   CREATE INDEX cheers_buddy ON cheers(buddy_id, created_at);`,
 ];
 
 
@@ -197,6 +231,43 @@ const PG_MIGRATIONS: string[] = [
   'ALTER TABLE checkins ADD COLUMN IF NOT EXISTS op TEXT;',
   `CREATE TABLE IF NOT EXISTS login_tries (key TEXT PRIMARY KEY, n INTEGER NOT NULL, reset_at BIGINT NOT NULL);
    ALTER TABLE login_tries ENABLE ROW LEVEL SECURITY;`,
+  // v1.21.0: langkah yang dicentang, foto pada catatan, dan teman penyemangat.
+  `ALTER TABLE checkins ADD COLUMN IF NOT EXISTS ticks BIGINT;
+   ALTER TABLE checkins ADD COLUMN IF NOT EXISTS photo TEXT;
+   CREATE TABLE IF NOT EXISTS photos (
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     id TEXT NOT NULL,
+     data BYTEA NOT NULL,
+     size INTEGER NOT NULL,
+     created_at BIGINT NOT NULL,
+     PRIMARY KEY (user_id, id)
+   );
+   CREATE TABLE IF NOT EXISTS buddies (
+     id TEXT PRIMARY KEY,
+     owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     viewer_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+     code TEXT UNIQUE,
+     code_expires BIGINT,
+     habits TEXT NOT NULL,
+     share TEXT,
+     owner_name TEXT NOT NULL,
+     viewer_name TEXT,
+     created_at BIGINT NOT NULL,
+     updated_at BIGINT NOT NULL
+   );
+   CREATE INDEX IF NOT EXISTS buddies_owner ON buddies(owner_id);
+   CREATE INDEX IF NOT EXISTS buddies_viewer ON buddies(viewer_id);
+   CREATE TABLE IF NOT EXISTS cheers (
+     id TEXT PRIMARY KEY,
+     buddy_id TEXT NOT NULL REFERENCES buddies(id) ON DELETE CASCADE,
+     text TEXT NOT NULL,
+     created_at BIGINT NOT NULL,
+     seen INTEGER NOT NULL DEFAULT 0
+   );
+   CREATE INDEX IF NOT EXISTS cheers_buddy ON cheers(buddy_id, created_at);
+   ALTER TABLE photos ENABLE ROW LEVEL SECURITY;
+   ALTER TABLE buddies ENABLE ROW LEVEL SECURITY;
+   ALTER TABLE cheers ENABLE ROW LEVEL SECURITY;`,
 ];
 
 /** Buka database: URL postgres://... memakai Postgres, selain itu path file SQLite (atau ':memory:'). */

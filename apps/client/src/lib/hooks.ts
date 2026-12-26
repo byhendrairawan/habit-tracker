@@ -1,4 +1,4 @@
-import type { Habit } from '@habit/core';
+import { type Habit, today } from '@habit/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { indexOf } from './data';
 import { useStore } from './store';
@@ -32,11 +32,13 @@ export function useMedia(query: string) {
   return m;
 }
 
-/** Tanggal hari ini yang ikut berganti saat lewat tengah malam. */
+/** Tanggal hari ini yang ikut berganti saat harinya berganti (tengah malam, atau jam yang dipilih pengguna). */
 export function useToday() {
-  const [k, setK] = useState(() => todayKey());
+  const start = useStore((s) => s.settings.dayStart);
+  const [k, setK] = useState(today);
   useEffect(() => {
-    const check = () => setK(todayKey());
+    setK(today());
+    const check = () => setK(today());
     const t = setInterval(check, 60_000);
     // Timer berhenti saat HP tidur: periksa lagi begitu aplikasi terlihat.
     document.addEventListener('visibilitychange', check);
@@ -44,12 +46,8 @@ export function useToday() {
       clearInterval(t);
       document.removeEventListener('visibilitychange', check);
     };
-  }, []);
+  }, [start]);
   return k;
-}
-function todayKey() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 const reduceMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

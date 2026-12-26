@@ -36,7 +36,7 @@ export function timeFromName(name: string): number | null {
 /** Ada yang layak dicadangkan, termasuk bila hanya memakai tugas, catatan hari, tinjauan, atau kartu skor. */
 const hasData = () => {
   const s = getState();
-  return [s.habits, s.tasks, s.days, s.reviews, s.scores].some((m) => Object.keys(m).length > 0);
+  return [s.habits, s.tasks, s.days, s.reviews, s.scores, s.metrics].some((m) => Object.keys(m).length > 0);
 };
 
 export function currentData(): BackupData {
@@ -49,6 +49,8 @@ export function currentData(): BackupData {
     scores: Object.values(s.scores),
     tasks: Object.values(s.tasks),
     days: Object.values(s.days),
+    metrics: Object.values(s.metrics),
+    points: Object.values(s.points),
     prefs: [actions.prefsDoc()],
   };
 }

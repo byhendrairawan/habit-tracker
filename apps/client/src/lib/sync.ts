@@ -1,4 +1,4 @@
-import { type CheckIn, mergeInto, validateCategory, validateCheckIn, validateDayNote, validateHabit, validateReview, validateScore, validateTask } from '@habit/core';
+import { type CheckIn, countTicks, hasSteps, mergeInto, mergeTicks, ticksOf, validateCategory, validateCheckIn, validateDayNote, validateHabit, validateMetric, validatePoint, validateReview, validateScore, validateTask } from '@habit/core';
 import { ApiError, api } from './api';
 import { type State, actions, getState, isCounter, setChangeHandler, setState, stamp } from './store';
 
@@ -65,10 +65,17 @@ async function pushPull(): Promise<number | null> {
   const scores = take(s.dirtyScores, s.scores, validateScore);
   const tasks = take(s.dirtyTasks, s.tasks, validateTask);
   const days = take(s.dirtyDays, s.days, validateDayNote);
+  const metrics = take(s.dirtyMetrics, s.metrics, validateMetric);
+  const points = take(s.dirtyPoints, s.points, validatePoint);
   const checkins = take(s.dirtyCheckins, s.checkins, validateCheckIn)
-    .map((c) => (s.bases[c.id] !== undefined && c.value >= 0 && isCounter(s.habits[c.habitId]) ? { ...c, base: s.bases[c.id] } : c));
+    .map((c) => {
+      const h = s.habits[c.habitId];
+      if (s.bases[c.id] === undefined || c.value < 0) return c;
+      if (h && hasSteps(h)) return c.ticks === undefined ? c : { ...c, baseTicks: s.bases[c.id] };
+      return isCounter(h) ? { ...c, base: s.bases[c.id] } : c;
+    });
   const prefs = s.prefsDirty && s.prefsUpdatedAt > 0 ? [actions.prefsDoc()] : [];
-  const sent = new Map<string, number>([...habits, ...checkins, ...categories, ...reviews, ...scores, ...tasks, ...days].map((r) => [r.id, r.updatedAt]));
+  const sent = new Map<string, number>([...habits, ...checkins, ...categories, ...reviews, ...scores, ...tasks, ...days, ...metrics, ...points].map((r) => [r.id, r.updatedAt]));
   const sentCheckins = new Map(checkins.map((c) => [c.id, c]));
   const sentPrefs = s.prefsUpdatedAt;
   // Keluar, ganti akun, atau hapus data selama permintaan berjalan: jawabannya bukan lagi untuk data yang sekarang.
@@ -85,7 +92,7 @@ async function pushPull(): Promise<number | null> {
   };
   if (s.sync.status !== 'syncing') setState((st) => ({ sync: { ...st.sync, status: 'syncing' } }), false);
   try {
-    const res = await api.sync(s.auth.server, s.auth.token, { cursor: s.cursor, habits, checkins, categories, prefs, reviews, scores, tasks, days });
+    const res = await api.sync(s.auth.server, s.auth.token, { cursor: s.cursor, habits, checkins, categories, prefs, reviews, scores, tasks, days, metrics, points });
     if (!sameSession()) return drop();
     if (res.token) setState((st) => ({ auth: st.auth && { ...st.auth, token: res.token! } }));
     const cats = res.categories ?? [];
@@ -93,9 +100,11 @@ async function pushPull(): Promise<number | null> {
     const scs = res.scores ?? [];
     const tks = res.tasks ?? [];
     const dys = res.days ?? [];
+    const mts = res.metrics ?? [];
+    const pts = res.points ?? [];
     // Server lama tidak mengenal jenis ini: biarkan menunggu di perangkat sampai servernya diperbarui.
-    const unknown = new Set([...(res.reviews ? [] : reviews), ...(res.scores ? [] : scores), ...(res.tasks ? [] : tasks), ...(res.days ? [] : days)].map((r) => r.id));
-    const quiet = !sent.size && !bad.size && !prefs.length && !res.habits.length && !res.checkins.length && !cats.length && !revs.length && !scs.length && !tks.length && !dys.length && res.cursor === s.cursor;
+    const unknown = new Set([...(res.reviews ? [] : reviews), ...(res.scores ? [] : scores), ...(res.tasks ? [] : tasks), ...(res.days ? [] : days), ...(res.metrics ? [] : metrics), ...(res.points ? [] : points)].map((r) => r.id));
+    const quiet = !sent.size && !bad.size && !prefs.length && !res.habits.length && !res.checkins.length && !cats.length && !revs.length && !scs.length && !tks.length && !dys.length && !mts.length && !pts.length && res.cursor === s.cursor;
     setState((st) => {
       const sync = { status: 'ok' as const, lastSyncAt: Date.now(), error: null };
       if (quiet) return { sync };
@@ -127,10 +136,20 @@ async function pushPull(): Promise<number | null> {
         const mine = local[c.id];
         const was = sentCheckins.get(c.id);
         const base = bases[c.id];
-        if (!mine || base === undefined || mine.value < 0 || c.value < 0 || !st.dirtyCheckins.includes(c.id) || was?.updatedAt === mine.updatedAt || !isCounter(hs[c.habitId])) return true;
+        if (!mine || base === undefined || mine.value < 0 || c.value < 0 || !st.dirtyCheckins.includes(c.id) || was?.updatedAt === mine.updatedAt || !(isCounter(hs[c.habitId]) || (hs[c.habitId] && hasSteps(hs[c.habitId]!)))) return true;
+        const h = hs[c.habitId]!;
+        if (hasSteps(h)) {
+          const theirs = ticksOf(h, c);
+          const ticks = mergeTicks(theirs, ticksOf(h, mine), was ? ticksOf(h, was) : base);
+          const value = countTicks(ticks);
+          local[c.id] = { ...mine, value, ticks, updatedAt: stamp(c), deleted: value === 0 && !mine.note && !mine.mood && !mine.mini && !mine.photo };
+          bases[c.id] = theirs;
+          moved = true;
+          return false;
+        }
         const server = c.deleted ? 0 : c.value;
         const value = Math.max(0, Math.round((server + mine.value - (was ? Math.max(0, was.value) : base)) * 1e6) / 1e6);
-        const next: CheckIn = { ...mine, value, updatedAt: stamp(c), deleted: value === 0 && !mine.note && !mine.mood && !mine.mini };
+        const next: CheckIn = { ...mine, value, updatedAt: stamp(c), deleted: value === 0 && !mine.note && !mine.mood && !mine.mini && !mine.photo };
         local[c.id] = next;
         bases[c.id] = server;
         moved = true;
@@ -142,6 +161,8 @@ async function pushPull(): Promise<number | null> {
       const ss = merge(st.scores, scs);
       const ts = merge(st.tasks, tks);
       const ds = merge(st.days, dys);
+      const ms = merge(st.metrics, mts);
+      const ps = merge(st.points, pts);
       const still = (ids: string[], map: Record<string, { updatedAt: number }>) => {
         const out = ids.filter((id) => !bad.has(id) && !replaced.has(id) && (!sent.has(id) || unknown.has(id) || map[id]?.updatedAt !== sent.get(id)));
         return out.length === ids.length ? ids : out;
@@ -156,6 +177,8 @@ async function pushPull(): Promise<number | null> {
         scores: ss,
         tasks: ts,
         days: ds,
+        metrics: ms,
+        points: ps,
         cursor: res.cursor,
         dirtyHabits: still(st.dirtyHabits, hs),
         dirtyCheckins,
@@ -164,6 +187,8 @@ async function pushPull(): Promise<number | null> {
         dirtyScores: still(st.dirtyScores, ss),
         dirtyTasks: still(st.dirtyTasks, ts),
         dirtyDays: still(st.dirtyDays, ds),
+        dirtyMetrics: still(st.dirtyMetrics, ms),
+        dirtyPoints: still(st.dirtyPoints, ps),
         bases: Object.fromEntries(Object.entries(bases).filter(([id]) => waiting.has(id))),
         prefsDirty: st.prefsDirty && st.prefsUpdatedAt !== sentPrefs,
         sync,
@@ -190,7 +215,7 @@ async function pushPull(): Promise<number | null> {
 
 /** Catatan yang belum terkirim ke server. */
 export const pendingCount = (s: State) =>
-  s.dirtyHabits.length + s.dirtyCheckins.length + s.dirtyCategories.length + s.dirtyReviews.length + s.dirtyScores.length + s.dirtyTasks.length + s.dirtyDays.length;
+  s.dirtyHabits.length + s.dirtyCheckins.length + s.dirtyCategories.length + s.dirtyReviews.length + s.dirtyScores.length + s.dirtyTasks.length + s.dirtyDays.length + s.dirtyMetrics.length + s.dirtyPoints.length;
 
 export function syncSoon(ms = 1500) {
   if (!getState().auth) return;
@@ -213,6 +238,8 @@ export async function signedIn(server: string, token: string, email: string) {
     dirtyScores: Object.keys(s.scores),
     dirtyTasks: Object.keys(s.tasks),
     dirtyDays: Object.keys(s.days),
+    dirtyMetrics: Object.keys(s.metrics),
+    dirtyPoints: Object.keys(s.points),
     prefsDirty: s.prefsUpdatedAt > 0,
     bases: {},
   }));

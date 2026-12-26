@@ -5,7 +5,9 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { Tokens, hashPassword, verifyPassword } from './auth';
+import { buddyRoutes } from './buddies';
 import { type DB, openDb } from './db';
+import { photoRoutes } from './photos';
 import { SyncError, applySync, exportAll, listSnapshots, parseSyncRequest, readSnapshot } from './sync';
 
 export interface AppOptions {
@@ -303,6 +305,9 @@ export async function buildApp(opts: AppOptions) {
       throw e;
     }
   });
+
+  photoRoutes(app, db, { preHandler: requireAuth });
+  buddyRoutes(app, db, { preHandler: requireAuth }, authLimit, makeCode, normCode);
 
   app.get('/api/export', { preHandler: requireAuth }, async (req) => {
     return { exportedAt: Date.now(), ...(await exportAll(db, req.userId!)) };
