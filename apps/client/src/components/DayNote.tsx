@@ -5,6 +5,7 @@ import { actions, useStore } from '../lib/store';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { MOODS, MoodPick } from './NoteDialog';
+import { PhotoField, PhotoThumb } from './Photo';
 
 const useDay = (date: string) => useStore((s) => { const d = s.days[date]; return d && !d.deleted ? d : undefined; });
 
@@ -26,7 +27,8 @@ export function DayNoteCard({ date }: { date: string }) {
         </div>
       </div>
       {day?.note && <p className="day-note-text">{day.note}</p>}
-      <button className="link small-link" onClick={() => setOpen(true)}><Icon name="edit" size={14} /> {day?.note ? 'Ubah catatan' : 'Tulis catatan'}</button>
+      {day?.photo && <PhotoThumb id={day.photo} label={`Foto ${longDate(date)}`} />}
+      <button className="link small-link" onClick={() => setOpen(true)}><Icon name="edit" size={14} /> {day?.note || day?.photo ? 'Ubah catatan' : 'Tulis catatan'}</button>
       {open && <DayNoteDialog date={date} onClose={() => setOpen(false)} />}
     </section>
   );
@@ -36,8 +38,9 @@ export function DayNoteDialog({ date, onClose }: { date: string; onClose: () => 
   const day = useDay(date);
   const [note, setNote] = useState(day?.note ?? '');
   const [mood, setMood] = useState<number | null>(day?.mood ?? null);
+  const [photo, setPhoto] = useState<string | null>(day?.photo ?? null);
   const save = () => {
-    actions.saveDay(date, { note, mood });
+    actions.saveDay(date, { note, mood, photo });
     onClose();
   };
   return (
@@ -51,6 +54,7 @@ export function DayNoteDialog({ date, onClose }: { date: string; onClose: () => 
           <textarea rows={6} maxLength={DAY_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} placeholder={date === today() ? 'Apa yang terjadi hari ini?' : 'Apa yang terjadi hari itu?'} />
           <span className="muted small counter">{note.length}/{DAY_NOTE_MAX}</span>
         </label>
+        <PhotoField value={photo} onChange={setPhoto} />
       </div>
     </Modal>
   );

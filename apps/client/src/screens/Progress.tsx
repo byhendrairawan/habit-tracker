@@ -8,6 +8,8 @@ import { CountUp, Flame } from '../components/Flame';
 import { Garden } from '../components/Garden';
 import { Medal, TIER_LABEL, tierOf } from '../components/Medal';
 import { strengthNow } from '../components/Strength';
+import { MetricsTab } from '../components/Metrics';
+import { FriendsProgress } from '../components/Buddies';
 import { SubTabs, useSubTab } from '../components/SubTabs';
 import { lazyPart } from '../lib/parts';
 import { toast } from '../lib/toast';
@@ -33,6 +35,7 @@ const TABS = [
   { id: 'ringkasan', label: 'Ringkasan' },
   { id: 'grafik', label: 'Grafik' },
   { id: 'kebiasaan', label: 'Kebiasaan' },
+  { id: 'angka', label: 'Angka' },
   { id: 'jurnal', label: 'Jurnal' },
   { id: 'lencana', label: 'Lencana' },
 ] as const;
@@ -274,6 +277,10 @@ export function Progress({ onAdd, onToday }: { onAdd: () => void; onToday: () =>
           </div>
         </section>
       )}
+
+      {tab === 'ringkasan' && <FriendsProgress />}
+
+      {tab === 'angka' && <MetricsTab />}
 
       {tab === 'jurnal' && (
       <section className="p-section" aria-label="Jurnal">

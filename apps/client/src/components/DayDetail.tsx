@@ -1,12 +1,13 @@
 import { type DateKey, dayItems, habitOn, isAvoid, tasksOn } from '@habit/core';
 import { useMemo } from 'react';
-import { longDate, progressLabel } from '../lib/format';
+import { longDate, progressLabel, shortDate } from '../lib/format';
 import { useData, useToday } from '../lib/hooks';
 import { setState, useStore } from '../lib/store';
 import { HabitTile, Glyph } from './Glyph';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { MOODS } from './NoteDialog';
+import { PhotoThumb } from './Photo';
 
 /** Rincian satu tanggal dari kalender aktivitas: kebiasaan terjadwal, status, catatan. */
 export function DayDetail({ date, onClose }: { date: DateKey; onClose: () => void }) {
@@ -41,6 +42,7 @@ export function DayDetail({ date, onClose }: { date: DateKey; onClose: () => voi
                 <span className="grow">
                   <strong>{h.name}</strong>
                   {own?.note && <span className="muted small dd-note">{own.note}</span>}
+                  {own?.photo && <PhotoThumb id={own.photo} label={`Foto ${h.name}`} />}
                 </span>
                 {own?.mood ? <span className="mood-face" title={MOODS[own.mood - 1]!.label}>{MOODS[own.mood - 1]!.face}</span> : null}
                 <span className="dd-state">{done && !avoid && <Glyph name="check" size={14} />} {state}</span>
@@ -61,6 +63,7 @@ export function DayDetail({ date, onClose }: { date: DateKey; onClose: () => voi
         <>
           <h3 className="card-title dd-head">Catatan hari {note.mood ? <span className="mood-face" role="img" aria-label={MOODS[note.mood - 1]!.label} title={MOODS[note.mood - 1]!.label}>{MOODS[note.mood - 1]!.face}</span> : null}</h3>
           {note.note && <p className="day-note-text">{note.note}</p>}
+          {note.photo && <PhotoThumb id={note.photo} label={`Foto ${shortDate(date)}`} />}
         </>
       )}
     </Modal>

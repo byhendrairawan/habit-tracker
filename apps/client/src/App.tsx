@@ -23,6 +23,7 @@ import { applyUpdate, startUpdateChecks, useUpdate } from './lib/update';
 import { LockScreen } from './components/Lock';
 import { alsoPreload, lazyPart, preloadWhenIdle } from './lib/parts';
 import { startAutoBackup } from './lib/backup';
+import { startBuddies } from './lib/buddies';
 import { startHealthSync } from './lib/health';
 import { startLockWatch, useLocked } from './lib/lock';
 import { toast } from './lib/toast';
@@ -133,6 +134,7 @@ export function App() {
   useEffect(() => startAutoSync(), []);
   useEffect(() => startAutoBackup(), []);
   useEffect(() => startHealthSync(), []);
+  useEffect(() => startBuddies(), []);
   useEffect(() => startLockWatch(), []);
   // QR pemasangan dibuka dengan kamera HP: .../#pasang=KODE → langsung masuk (versi web di server yang sama).
   useEffect(() => {

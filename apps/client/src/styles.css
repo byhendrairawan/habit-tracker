@@ -1580,3 +1580,55 @@ main { min-width: 0; } /* kebun yang panjang digeser di dalam kartunya, bukan me
 @media (max-width: 400px) { .stepped .task-steps { padding-left: 16px; } }
 .check-list { display: grid; gap: 4px; }
 .strip.ramadan .grow { font-feature-settings: 'tnum'; }
+
+/* ---------- v1.21: angka yang dipantau ---------- */
+.metric-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.metric-grid { display: grid; gap: 14px; }
+@media (min-width: 1100px) { .metric-grid { grid-template-columns: 1fr 1fr; } }
+.metric-head { display: flex; align-items: center; gap: 10px; }
+.metric-head .card-title { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.metric-now { margin: 10px 0 2px; }
+.metric-now strong { font-size: var(--fs-6); font-weight: 600; font-feature-settings: 'tnum'; overflow-wrap: anywhere; }
+.metric-fig { position: relative; margin: 14px 0 0; }
+.metric-line { height: 140px; }
+.metric .trend-line { stroke: var(--habit); }
+[data-theme='dark'] .metric { --habit-line: color-mix(in srgb, var(--habit) 60%, #fff); }
+[data-theme='dark'] .metric .trend-line { stroke: var(--habit-line); }
+.metric-dots { fill: none; stroke: var(--habit-line, var(--habit)); stroke-width: 6; stroke-linecap: round; }
+.metric-line .goal { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 5; }
+.lg-goal { display: inline-block; width: 14px; border-top: 2px dashed var(--muted); vertical-align: middle; }
+.metric-axis { display: flex; flex-direction: column; justify-content: space-between; position: absolute; left: 0; top: 0; height: 140px; font-size: var(--fs-1); color: var(--muted); pointer-events: none; }
+.metric-axis span { background: color-mix(in srgb, var(--surface) 80%, transparent); padding: 0 4px 0 0; border-radius: 4px; }
+.metric-fig .mood-axis { margin-top: 6px; }
+.metric-list button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 16px 6px 12px; border: 0; background: none; text-align: left; font-size: var(--fs-3); }
+.metric-list li { position: relative; }
+.metric-list button:hover { background: var(--surface-2); }
+.metric-list .grow { min-width: 0; overflow-wrap: anywhere; }
+.metric-last { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.metric-last strong { font-weight: 600; font-feature-settings: 'tnum'; }
+.point-list { list-style: none; margin: 0; padding: 0; }
+.point-list li + li { border-top: 1px solid var(--hairline); }
+.point-list button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 0; border: 0; background: none; text-align: left; font-size: var(--fs-3); }
+.point-list strong { font-weight: 600; }
+
+/* ---------- v1.21: foto di catatan ---------- */
+.photo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.photo-thumb { display: block; width: 72px; height: 72px; padding: 0; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface-2); overflow: hidden; }
+.photo-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.day-note-text + .photo-thumb, p + .photo-thumb, .dd-note + .photo-thumb { margin-top: 8px; }
+.photo-full { display: block; max-width: 100%; max-height: 72vh; margin: 0 auto; border-radius: var(--r-sm); }
+.photo-none { display: block; }
+
+/* ---------- v1.21: teman penyemangat ---------- */
+.buddy-list, .buddy-friend ul { list-style: none; margin: 0; padding: 0; }
+.buddy-list > li, .buddy-friend { padding: 12px 0; border-top: 1px solid var(--hairline); }
+.buddy-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.buddy-line .grow, .buddy-friend li .grow { display: flex; flex-direction: column; flex: 1 1 130px; min-width: 0; overflow-wrap: anywhere; }
+.buddy-line strong, .buddy-friend li strong { font-weight: 600; }
+.buddy-friend li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; }
+.buddy-friend .week-dots { margin: 0; }
+.buddy-code { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 8px 8px 14px; border-radius: var(--r-sm); background: var(--surface-2); }
+.buddy-code strong { flex: 1; font-size: var(--fs-5); letter-spacing: .04em; font-feature-settings: 'tnum'; }
+.buddy-cheer { margin: 8px 0 0; overflow-wrap: anywhere; }
+.strip.cheer .grow { min-width: 0; padding: 6px 0; }
+.cheer-line { display: block; overflow-wrap: anywhere; }

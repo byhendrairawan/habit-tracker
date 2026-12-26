@@ -6,7 +6,9 @@ import { commit } from '../src/lib/checkin';
 import { handleReminderAction, initReminderActions, planReminders, prayerReminders, reminderDay } from '../src/lib/platform';
 import { ramadanStage, saveQadha, saveRamadan } from '../src/lib/ramadan';
 import { cityValue } from '../src/lib/salat';
-import { actions, getState, resetStore } from '../src/lib/store';
+import { actions, getState, resetStore, setState } from '../src/lib/store';
+import { loadBuddies, resetBuddies } from '../src/lib/buddies';
+import { addPhoto, clearPhotos, photoUrl, resendPhotos, syncPhotos } from '../src/lib/photos';
 
 vi.hoisted(() => { process.env.TZ = 'Asia/Jakarta'; });
 const T = today();
@@ -179,5 +181,128 @@ describe('Saran jam pengingat', () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Pindahkan' }));
     expect(getState().habits[h.id]).toMatchObject({ reminder: '19:00', reminders: ['19:00'], timeAskedAt: T });
+  });
+});
+
+describe('Pelacak angka', () => {
+  it('dibuat, dicatat dengan koma, dan diperbarui dari Hari Ini', async () => {
+    actions.addHabit(pagi);
+    const m = actions.addMetric({ name: 'Berat badan', unit: 'kg', icon: 'target', color: '#2f6fb0', goal: 65 });
+    actions.setPoint(m.id, addDays(T, -7), 70);
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Catat Berat badan' }));
+    const dlg = screen.getByRole('dialog', { name: 'Berat badan' });
+    fireEvent.change(within(dlg).getByLabelText('Angka (kg)'), { target: { value: '68,5' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Simpan' }));
+    expect(Object.values(getState().points).find((p) => p.date === T)).toMatchObject({ metricId: m.id, value: 68.5 });
+    expect(screen.getByRole('button', { name: 'Catat Berat badan' }).textContent).toContain('68,5 kg');
+  });
+  it('menolak yang bukan angka', async () => {
+    actions.addHabit(pagi);
+    actions.addMetric({ name: 'Tabungan', unit: 'Rp', icon: 'target', color: '#2f6fb0' });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Catat Tabungan' }));
+    const dlg = screen.getByRole('dialog', { name: 'Tabungan' });
+    fireEvent.change(within(dlg).getByLabelText('Angka (Rp)'), { target: { value: 'banyak' } });
+    expect((within(dlg).getByRole('button', { name: 'Simpan' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+/** Server tiruan: mencatat permintaan dan menjawab menurut "METODE /jalur". */
+function fakeServer(answers: Record<string, () => Response>) {
+  const calls: { key: string; body: unknown }[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
+    const key = `${init.method ?? 'GET'} ${new URL(url, 'http://x').pathname}`;
+    calls.push({ key, body: init.body });
+    return answers[key]?.() ?? new Response('{"error":"tidak ada"}', { status: 404 });
+  }));
+  return calls;
+}
+const auth = { server: 'http://x', token: 't', email: 'a@contoh.id' };
+const json = (v: unknown, status = 200) => () => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json' } });
+
+describe('Foto di catatan', () => {
+  beforeEach(async () => {
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 4000, height: 3000 }));
+    HTMLCanvasElement.prototype.getContext = (() => ({ fillRect() {}, drawImage() {} })) as never;
+    HTMLCanvasElement.prototype.toBlob = function (this: HTMLCanvasElement, cb: (b: Blob) => void) { cb(new Blob([`${this.width}x${this.height}`], { type: 'image/jpeg' })); } as never;
+    URL.createObjectURL = () => 'blob:foto';
+    URL.revokeObjectURL = () => undefined;
+    await clearPhotos();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  it('dikecilkan, tersimpan pada catatan hari, dan bisa dilepas', async () => {
+    actions.addHabit(pagi);
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: /Tulis catatan|Catat hari|catatan/i }));
+    const dlg = screen.getByRole('dialog');
+    fireEvent.change(within(dlg).getByLabelText('Pilih foto'), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });
+    await within(dlg).findByRole('button', { name: 'Ganti foto' });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Simpan' }));
+    const id = getState().days[T]!.photo!;
+    expect(id).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Lihat Foto/ })).toBeTruthy();
+    expect(await photoUrl(id)).toBe('blob:foto');
+  });
+  it('diunggah sekali setelah masuk, dan yang tidak dipakai tidak dikirim', async () => {
+    const id = await addPhoto(new Blob(['x']));
+    const batal = await addPhoto(new Blob(['y']));
+    actions.saveDay(T, { note: '', mood: null, photo: id });
+    const calls = fakeServer({ [`POST /api/photos/${id}`]: json({ ok: true }, 201) });
+    setState({ auth }, false);
+    await resendPhotos();
+    await syncPhotos();
+    await syncPhotos();
+    expect(calls.map((c) => c.key)).toEqual([`POST /api/photos/${id}`]);
+    expect((calls[0]!.body as Blob).size).toBe('1280x960'.length);
+    expect(batal).not.toBe(id);
+  });
+});
+
+describe('Teman penyemangat', () => {
+  const list = {
+    mine: [{ id: 'b1', habits: ['h'], joined: true, name: 'Rani', cheers: [{ id: 'c1', text: 'Bagus, lanjutkan', at: Date.now(), seen: false }] }],
+    watching: [{ id: 'b2', name: 'Budi', updatedAt: Date.now(), cheeredAt: null, share: { date: T, habits: [{ id: 'z', name: 'Lari', icon: 'run', color: '#2563eb', week: 'ddmddox', streak: 2, unit: 'days' }] } }],
+  };
+  beforeEach(() => { resetBuddies(); actions.addHabit(pagi); setState({ auth }, false); });
+  afterEach(() => { resetBuddies(); vi.unstubAllGlobals(); });
+  it('semangat baru tampil di Hari Ini sampai ditutup', async () => {
+    const calls = fakeServer({ 'GET /api/buddies': json(list), 'POST /api/buddies/seen': json({ ok: true }) });
+    open();
+    expect((await screen.findByText('Rani')).parentElement!.textContent).toContain('Bagus, lanjutkan');
+    fireEvent.click(screen.getByRole('button', { name: 'Tandai semangat sudah dibaca' }));
+    expect(screen.queryByText('Rani')).toBeNull();
+    await waitFor(() => expect(calls.some((c) => c.key === 'POST /api/buddies/seen')).toBe(true));
+  });
+  it('mengundang mengirim ringkasan tanpa catatan, dan menampilkan kodenya', async () => {
+    const h = Object.values(getState().habits)[0]!;
+    actions.setNote(h.id, T, 'rahasia', null);
+    let done = false;
+    const calls = fakeServer({
+      'GET /api/buddies': () => json(done ? { mine: [{ id: 'b9', habits: [h.id], joined: false, name: '', code: 'ABCD2345', expiresAt: Date.now() + 1e8, cheers: [] }], watching: [] } : { mine: [], watching: [] })(),
+      'POST /api/buddies': () => { done = true; return json({ id: 'b9', code: 'ABCD2345', expiresAt: 1 }, 201)(); },
+    });
+    open('#pengaturan/akun');
+    await act(async () => { await loadBuddies(true); });
+    fireEvent.click(await screen.findByRole('button', { name: 'Undang teman' }));
+    const dlg = screen.getByRole('dialog', { name: 'Undang teman' });
+    fireEvent.click(within(dlg).getByLabelText('Rutinitas pagi'));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Buat kode' }));
+    expect(await screen.findByText('ABCD-2345')).toBeTruthy();
+    const body = String(calls.find((c) => c.key === 'POST /api/buddies')!.body);
+    expect(body).toContain('Rutinitas pagi');
+    expect(body).not.toContain('rahasia');
+  });
+  it('menyemangati teman, dan server lama diberi tahu dengan jelas', async () => {
+    const calls = fakeServer({ 'GET /api/buddies': json(list), 'POST /api/buddies/b2/cheer': json({ ok: true }, 201) });
+    open('#pengaturan/akun');
+    fireEvent.click(await screen.findByRole('button', { name: 'Semangati Budi' }));
+    const dlg = screen.getByRole('dialog', { name: 'Semangati Budi' });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Aku ikut hari ini' }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Kirim' }));
+    await waitFor(() => expect(calls.find((c) => c.key === 'POST /api/buddies/b2/cheer')?.body).toBe('{"text":"Aku ikut hari ini"}'));
+    fakeServer({});
+    await act(async () => { await loadBuddies(true); });
+    expect(await screen.findByText('Server sinkron perlu diperbarui untuk fitur ini.')).toBeTruthy();
   });
 });

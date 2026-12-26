@@ -53,7 +53,7 @@ export function MonthView({ habits, idx, selected, todayKey, onMove, onSelect }:
         {days.map((d) => {
           const n = notes[d.date];
           const m = n && !n.deleted ? n.mood : undefined;
-          const note = !!n && !n.deleted && !!n.note;
+          const note = !!n && !n.deleted && !!(n.note || n.photo);
           const tk = tasks.get(d.date);
           const text = [
             `${DAY_LONG[weekday(d.date)]} ${shortDate(d.date)}`, d.due ? `${d.done} dari ${d.due} kebiasaan selesai` : '', m ? `suasana hati ${MOODS[m - 1]!.label.toLowerCase()}` : '',

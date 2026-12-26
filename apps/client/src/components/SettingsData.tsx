@@ -177,7 +177,7 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
               ))}
             </div>
           </fieldset>
-          <p className="muted small">Disimpan di {locationLabel()}, {KEEP} cadangan terakhir. {last ? `Terakhir ${fmtTime(last)}.` : 'Belum ada cadangan.'}</p>
+          <p className="muted small">Disimpan di {locationLabel()}, {KEEP} cadangan terakhir. {last ? `Terakhir ${fmtTime(last)}.` : 'Belum ada cadangan.'} Foto tidak ikut dalam berkas cadangan. Masuk ke akun agar foto tersimpan juga di server.</p>
           {files === null ? (
             <ul className="file-list" aria-busy="true">{[0, 1].map((i) => <li key={i} className="skeleton-row"><i className="skel" /><i className="skel short" /></li>)}</ul>
           ) : files.length ? (

@@ -3,8 +3,10 @@ import { useMemo, useState } from 'react';
 import { HolidayDialog, HolidayStrip, useHoliday } from '../components/HolidayDialog';
 import { endHoliday, unfilledOn } from '../lib/checkin';
 import { Menu } from '../components/Menu';
+import { CheerStrip } from '../components/Buddies';
 import { DatePick, DateStrip } from '../components/DateStrip';
 import { DayNoteCard } from '../components/DayNote';
+import { MetricRow } from '../components/Metrics';
 import { TaskGroup } from '../components/Tasks';
 import { ExactStrip, useExactOffer } from '../components/ExactAlarm';
 import { HabitRow } from '../components/HabitRow';
@@ -223,6 +225,7 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
             </button>
           )}
           {!wide && hero}
+          {isToday && <CheerStrip />}
           {fasting}
           {action}
           {!short && viewRow}
@@ -271,6 +274,7 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
           })}
           </>}
           {view !== 'month' && <TaskGroup date={selected} onEdit={onTask} />}
+          {view !== 'month' && !future && <MetricRow date={selected} />}
           {view !== 'month' && !future && <DayNoteCard date={selected} />}
           {isToday && view === 'day' && (
             <div className="card garden-card">

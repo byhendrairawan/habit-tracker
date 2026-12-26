@@ -3,6 +3,7 @@ import { fullDate, shortDate } from '../lib/format';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { LockSettingsDialog } from '../components/Lock';
 import { AccountTools, AuthForm } from '../components/SettingsAccount';
+import { BuddyCard } from '../components/Buddies';
 import { DataCard } from '../components/SettingsData';
 import { healthAvailable, healthStatus, openHealthSettings, pullHealth, requestHealth } from '../lib/health';
 import { Logo } from '../components/Art';
@@ -217,6 +218,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           )}
         </div>
         )}
+        {tab === 'akun' && auth && !DEMO && <BuddyCard />}
         {tab === 'notifikasi' && (
         <div className="card">
           <CardHead title="Notifikasi" sub={perm === 'unsupported' ? 'Tidak didukung di perangkat ini' : undefined} />

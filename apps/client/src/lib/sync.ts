@@ -1,5 +1,7 @@
 import { type CheckIn, countTicks, hasSteps, mergeInto, mergeTicks, ticksOf, validateCategory, validateCheckIn, validateDayNote, validateHabit, validateMetric, validatePoint, validateReview, validateScore, validateTask } from '@habit/core';
 import { ApiError, api } from './api';
+import { pushShares } from './buddies';
+import { clearPhotos, resendPhotos, syncPhotos } from './photos';
 import { type State, actions, getState, isCounter, setChangeHandler, setState, stamp } from './store';
 
 let running: Promise<void> | null = null;
@@ -195,7 +197,9 @@ async function pushPull(): Promise<number | null> {
       };
     }, !quiet);
     for (const p of res.prefs ?? []) actions.applyRemotePrefs(p);
-    return pendingCount(getState()) - unknown.size;
+    const left = pendingCount(getState()) - unknown.size;
+    if (left <= 0) void syncPhotos().then(pushShares);
+    return left;
   } catch (e) {
     if (!sameSession()) return drop();
     const err = e instanceof ApiError ? e : new ApiError(0, String(e));
@@ -225,6 +229,7 @@ export function syncSoon(ms = 1500) {
 
 /** Setelah login/daftar: tandai semua data lokal agar ikut terunggah, lalu sinkron. */
 export async function signedIn(server: string, token: string, email: string) {
+  await resendPhotos().catch(() => undefined);
   setState((s) => ({
     auth: { server, token, email },
     ended: null,
@@ -254,7 +259,10 @@ export function signOut(clearData: boolean) {
     .then((cur) => cur && api.revokeSession(auth.server, auth.token, cur.id))
     .catch(() => undefined);
   setState({ auth: null, ended: null, cursor: 0, bases: {}, sync: { status: 'idle', lastSyncAt: null, error: null } });
-  if (clearData) actions.clearLocal();
+  if (clearData) {
+    actions.clearLocal();
+    void clearPhotos().catch(() => undefined);
+  }
 }
 
 /** Mulai sinkron otomatis: setelah perubahan, berkala, saat online / jendela aktif. */

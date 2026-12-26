@@ -7,6 +7,7 @@ import { DayNoteDialog } from './DayNote';
 import { HabitTile } from './Glyph';
 import { Icon } from './Icon';
 import { MOODS } from './NoteDialog';
+import { PhotoThumb } from './Photo';
 
 const PAGE = 5;
 
@@ -24,8 +25,8 @@ export function Journal({ habits, dayNotes = true }: { habits: Habit[]; dayNotes
   const byId = useMemo(() => new Map(habits.map((h) => [h.id, h])), [habits]);
   const notes = useMemo(
     () => [
-      ...Object.values(checkins).filter((c) => !c.deleted && (c.note || c.mood) && byId.has(c.habitId)).map((c) => ({ id: c.id, date: c.date, note: c.note, mood: c.mood, at: c.updatedAt, habit: byId.get(c.habitId) })),
-      ...(dayNotes ? Object.values(days).filter((d) => !d.deleted).map((d) => ({ id: d.id, date: d.id, note: d.note, mood: d.mood, at: Infinity, habit: undefined })) : []),
+      ...Object.values(checkins).filter((c) => !c.deleted && (c.note || c.mood || c.photo) && byId.has(c.habitId)).map((c) => ({ id: c.id, date: c.date, note: c.note, mood: c.mood, photo: c.photo, at: c.updatedAt, habit: byId.get(c.habitId) })),
+      ...(dayNotes ? Object.values(days).filter((d) => !d.deleted).map((d) => ({ id: d.id, date: d.id, note: d.note, mood: d.mood, photo: d.photo, at: Infinity, habit: undefined })) : []),
     ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.at > a.at ? 1 : -1)),
     [checkins, days, dayNotes, byId],
   );
@@ -57,7 +58,7 @@ export function Journal({ habits, dayNotes = true }: { habits: Habit[]; dayNotes
               return (
                 <li key={c.id}>
                   {c.habit ? <HabitTile icon={c.habit.icon} color={c.habit.color} size="sm" /> : <HabitTile icon="note" color="#56657a" size="sm" />}
-                  <div className="grow"><strong className="small">{c.habit?.name ?? 'Catatan hari'}</strong> <span className="muted small">{longDate(c.date)}</span>{c.note && <p>{c.note}</p>}</div>
+                  <div className="grow"><strong className="small">{c.habit?.name ?? 'Catatan hari'}</strong> <span className="muted small">{longDate(c.date)}</span>{c.note && <p>{c.note}</p>}{c.photo && <PhotoThumb id={c.photo} label={`Foto ${longDate(c.date)}`} />}</div>
                   {c.mood ? <span className="mood-face" role="img" aria-label={MOODS[c.mood - 1]!.label} title={MOODS[c.mood - 1]!.label}>{MOODS[c.mood - 1]!.face}</span> : null}
                   {!c.habit && <button className="icon-btn note-edit" onClick={() => setEditing(c.date)} aria-label={`Ubah catatan ${longDate(c.date)}`} title="Ubah"><Icon name="edit" size={16} /></button>}
                 </li>

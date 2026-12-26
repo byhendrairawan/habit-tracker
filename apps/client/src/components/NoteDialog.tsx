@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { longDate } from '../lib/format';
 import { actions } from '../lib/store';
 import { Modal } from './Modal';
+import { PhotoField } from './Photo';
 
 /** Skala suasana hati 1–5. Wajah digambar dengan SVG kecil agar konsisten di semua platform. */
 export const MOODS = [
@@ -39,11 +40,12 @@ export function MoodPick({ value: m, onChange }: { value: number | null; onChang
   );
 }
 
-export function NoteDialog({ habit, date, note, mood, onClose }: { habit: Habit; date: string; note: string; mood: number | null; onClose: () => void }) {
+export function NoteDialog({ habit, date, note, mood, photo = null, onClose }: { habit: Habit; date: string; note: string; mood: number | null; photo?: string | null; onClose: () => void }) {
   const [text, setText] = useState(note);
   const [m, setM] = useState<number | null>(mood);
+  const [pic, setPic] = useState<string | null>(photo);
   const save = () => {
-    actions.setNote(habit.id, date, text, m);
+    actions.setNote(habit.id, date, text, m, pic);
     onClose();
   };
   return (
@@ -60,6 +62,7 @@ export function NoteDialog({ habit, date, note, mood, onClose }: { habit: Habit;
           <textarea rows={4} maxLength={280} value={text} onChange={(e) => setText(e.target.value)} placeholder="Apa yang membantu atau menghambat hari ini?" />
           <span className="muted small counter">{text.length}/280</span>
         </label>
+        <PhotoField value={pic} onChange={setPic} />
       </div>
     </Modal>
   );

@@ -54,6 +54,7 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
   const checkin = useStore((s) => s.checkins[checkInId(habit.id, date)]);
   const note = checkin && !checkin.deleted ? checkin.note : undefined;
   const mood = checkin && !checkin.deleted ? checkin.mood : undefined;
+  const photo = checkin && !checkin.deleted ? checkin.photo : undefined;
   // Total minggu ini untuk target mingguan (hanya dihitung bila perlu).
   const weekTotal = useStore((s) => (weekly ? periodProgressUntil(habit, indexCheckIns(weekCheckins(s.checkins, habit.id, date)), date) : 0));
   const shownValue = weekly ? weekTotal : value;
@@ -197,7 +198,7 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
                   : multi ? progressLabel(habit, shownValue) : late ? <span className="late">{late}</span> : (ownLine ? '' : context) || habitScheduleLabel(habit)}{flexible && !done && !mini && ', fleksibel'}</span>
               </>
             )}
-            {(note || mood) && <span className="note-tag" title={note ?? 'Suasana hati'}>{mood ? MOODS[mood - 1]!.face : <Icon name="note" size={12} />}</span>}
+            {(note || mood || photo) && <span className="note-tag" title={note ?? 'Suasana hati'}>{mood ? MOODS[mood - 1]!.face : <Icon name="note" size={12} />}</span>}
             {habit.reminder && !skipped && !done && <ReminderTime time={habit.reminder} />}
           </span>
           {multi && late && <span className="habit-ctx late">{late}</span>}
@@ -237,7 +238,7 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
             isTimed(habit) && (!done || mini) && !locked && !skipped && { label: 'Mulai timer', icon: <Icon name="timer" size={16} />, run: () => setTimerOpen(true) },
             multi && !stepped && value > 0 && !done && !locked && { label: `Kurangi ${fmtNum(step)} ${habit.unit}`, icon: <Icon name="minus" size={16} />, run: () => actions.setValue(habit.id, date, Math.max(0, value - step)) },
             avoid && slips > 0 && !locked && { label: 'Hapus catatan kejadian', icon: <Icon name="undo" size={16} />, run: () => commit(habit, date, 0, `${habit.name}: kembali bersih`, 'undo') },
-            !locked && { label: note || mood ? 'Ubah catatan…' : 'Catatan & suasana hati…', icon: <Icon name="note" size={16} />, run: () => setAskNote(true) },
+            !locked && { label: note || mood || photo ? 'Ubah catatan…' : 'Catatan, foto, suasana hati…', icon: <Icon name="note" size={16} />, run: () => setAskNote(true) },
             multi && !stepped && !locked && { label: 'Atur jumlah…', icon: <Icon name="hash" size={16} />, run: () => setAskValue(true) },
             canSkip && !done && !isPaused(habit, date) && (skipped
               ? { label: 'Batalkan lewati', icon: <Icon name="undo" size={16} />, run: () => commit(habit, date, 0, `${habit.name} tidak lagi dilewati`, 'undo') }
@@ -253,7 +254,7 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
       </div>
       </div>
       {stepped && openSteps && !skipped && <StepList habit={habit} date={date} locked={locked} />}
-      {askNote && <NoteDialog habit={habit} date={date} note={note ?? ''} mood={mood ?? null} onClose={() => setAskNote(false)} />}
+      {askNote && <NoteDialog habit={habit} date={date} note={note ?? ''} mood={mood ?? null} photo={photo ?? null} onClose={() => setAskNote(false)} />}
       {askPause && <PauseDialog habit={current} onClose={() => setAskPause(false)} />}
       {timer && <TimerDialog habit={habit} already={shownValue} onClose={() => setTimerOpen(false)} onSave={(minutes) => {
         setTimerOpen(false);
