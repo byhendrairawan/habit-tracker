@@ -60,6 +60,11 @@ public class HabitWidget extends AppWidgetProvider {
                 if (habitId.equals(it.optString("id")) && !it.optBoolean("done")) {
                     it.put("done", true);
                     snap.put("done", snap.optInt("done") + 1);
+                    // Kebiasaan fleksibel (sekian kali per minggu) baru ikut dihitung setelah selesai.
+                    if (it.optBoolean("flexible")) {
+                        it.put("flexible", false);
+                        snap.put("total", snap.optInt("total") + 1);
+                    }
                     changed = true;
                 }
             }
@@ -95,7 +100,7 @@ public class HabitWidget extends AppWidgetProvider {
             // belum ada data: tampilkan ajakan membuka aplikasi
         }
         int pct = total > 0 ? Math.round(done * 100f / total) : 0;
-        v.setTextViewText(R.id.w_count, total > 0 ? done + " dari " + total + " selesai" : "Buka aplikasi untuk memulai");
+        v.setTextViewText(R.id.w_count, total > 0 ? done + " dari " + total + " selesai" : items != null && items.length() > 0 ? "Tidak ada yang wajib hari ini" : "Buka aplikasi untuk memulai");
         v.setTextViewText(R.id.w_pct, pct + "%");
         v.setProgressBar(R.id.w_progress, 100, pct, false);
 

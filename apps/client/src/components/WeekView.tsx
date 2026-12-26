@@ -72,7 +72,7 @@ function WeekCell({ habit, date, state, label, onAsk }: { habit: Habit; date: st
         className={`wk ${avoid ? 'avoid ' : ''}${state}`} disabled={!canFill(habit, date)} title={text} aria-label={text} style={{ ['--part' as string]: `${part}%` }}
         onClick={() => (habit.frequency.kind === 'weeklyTotal' ? onAsk({ habit, date }) : quickSet(habit, date))}
       >
-        {state === 'done' && <Icon name={avoid ? 'shield' : 'check'} size={15} strokeWidth={avoid ? 1.6 : 2.6} />}
+        {(state === 'done' || (avoid && state === 'pending')) && <Icon name={avoid ? 'shield' : 'check'} size={15} strokeWidth={avoid ? 1.6 : 2.6} />}
         {state === 'missed' && avoid && <Icon name="close" size={14} strokeWidth={2.4} />}
         {state === 'skip' && <Icon name="skip" size={13} />}
       </button>

@@ -83,7 +83,7 @@ describe('UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pilihan untuk Membaca' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Lewati hari ini' }));
     expect(screen.getByText('Dilewati hari ini')).toBeTruthy();
-    expect(document.querySelector('.hero-title')?.textContent).toBe('0 dari 0 kebiasaan');
+    expect(document.querySelector('.hero-title')?.textContent).toBe('Tidak ada yang wajib');
     fireEvent.click(screen.getByRole('button', { name: 'Pilihan untuk Membaca' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Batalkan lewati' }));
     expect(screen.queryByText('Dilewati hari ini')).toBeNull();

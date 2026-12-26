@@ -18,7 +18,7 @@ const Widget = registerPlugin<WidgetPlugin>('HabitWidget');
 export interface WidgetSnapshot {
   done: number;
   total: number;
-  items: { id: string; label: string; done: boolean }[];
+  items: { id: string; label: string; done: boolean; /** Baru ikut dihitung setelah selesai. */ flexible?: boolean }[];
 }
 
 export async function syncWidget(s: WidgetSnapshot) {

@@ -15,7 +15,7 @@ import { HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
 import { ProgressRing } from '../components/ProgressRing';
 import { TIME_LABEL, dayTitle, dayTitleShort, nextLine } from '../lib/format';
-import { useData, useMedia, useToday } from '../lib/hooks';
+import { SHORT_SCREEN, useData, useMedia, useToday } from '../lib/hooks';
 import { actions, setState, useStore } from '../lib/store';
 import { QuoteCard } from '../components/QuoteCard';
 import { InsightList } from '../components/Insights';
@@ -38,8 +38,8 @@ const ShareDialog = lazyPart(() => import('../components/ShareDialog').then((m) 
 const WeekView = lazyPart(() => import('../components/WeekView').then((m) => m.WeekView));
 const YearStory = lazyPart(() => import('../components/YearRecap').then((m) => m.YearStory));
 
-/** Baris yang boleh dilipat saat hari sempurna: bukan "hindari" dan bukan target total mingguan (masih bisa ditambah). */
-const foldable = (h: Habit) => h.kind !== 'avoid' && h.frequency.kind !== 'weeklyTotal';
+/** Baris yang boleh dilipat saat hari sempurna: bukan "hindari", bukan yang fleksibel dan belum diisi, dan bukan target total mingguan (masih bisa ditambah). */
+const foldable = ({ habit: h, flexible }: DayItem) => !flexible && h.kind !== 'avoid' && h.frequency.kind !== 'weeklyTotal';
 
 export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: () => void; onExplore: () => void; onEdit: (h: Habit) => void; onSearch: () => void; onTask: (t: Task | 'new') => void }) {
   const { habits, idx } = useData();
@@ -86,7 +86,10 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   const ratio = day.total ? day.done / day.total : 0;
   const isToday = selected === todayKey;
   // Di layar lebar, kartu kemajuan dan rekap duduk di kolom kanan supaya daftar mulai lebih atas.
-  const wide = useMedia('(min-width: 1100px)');
+  // HP yang dimiringkan juga memakai kolom kanan: tingginya hanya cukup untuk daftar.
+  const short = useMedia(SHORT_SCREEN);
+  const wide = useMedia('(min-width: 1100px)') || short;
+  const narrow = useMedia('(max-width: 759px)');
   // Judul tanggal disingkat bila bentuk panjangnya akan pecah menjadi dua baris.
   const small = useMedia('(max-width: 379px)');
   const phone = useMedia('(max-width: 430px)');
@@ -101,8 +104,8 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   };
   // Baru terlewat sekali: ditandai di barisnya, supaya tidak jadi dua kali.
   const slipped = useMemo(() => new Set(isToday ? day.items.filter((i) => missedOnce(i.habit, idx, todayKey)).map((i) => i.habit.id) : []), [isToday, day, idx, todayKey]);
-  const next = todo(day.items)[0];
-  const list = groups(groupBy, day.items.filter((i) => !collapse || !foldable(i.habit)), cats);
+  const next = todo(day.items.filter((i) => !i.flexible))[0];
+  const list = groups(groupBy, day.items.filter((i) => !collapse || !foldable(i)), cats);
   // Rutinitas tetap lengkap walau yang selesai sedang dilipat.
   const full = new Map(groups(groupBy, day.items, cats).map((g) => [g.key, todo(g.items)]));
   const select = (d: string) => setState({ selectedDate: d }, false);
@@ -113,18 +116,26 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
         {perfect && <span className="confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ ['--i' as string]: i, ['--petal' as string]: day.items[i % day.items.length]!.habit.color }} />)}</span>}
         <div className="hero-head">
           <ProgressRing value={ratio} size={56} stroke={5} color="var(--ring)" track="var(--ring-bg)">
-            {perfect ? <Icon name="check" size={26} strokeWidth={2.2} /> : <strong className="num"><CountUp value={Math.round(ratio * 100)} suffix="%" /></strong>}
+            {perfect ? <Icon name="check" size={26} strokeWidth={2.2} /> : <strong className="num">{day.total ? <CountUp value={Math.round(ratio * 100)} suffix="%" /> : '–'}</strong>}
           </ProgressRing>
           <div>
             {perfect
               ? <h2 className="hero-title">Hari sempurna</h2>
+              : !day.total ? <h2 className="hero-title">{day.items.length ? 'Tidak ada yang wajib' : 'Tidak ada jadwal'}</h2>
               : <h2 className="hero-title"><span className="hero-num">{day.done}</span> dari <span className="hero-num">{day.total}</span> kebiasaan</h2>}
-            <p className="hero-sub">{future ? 'Tanggal mendatang, belum bisa diisi.' : isToday && day.total && (week !== null || streak > 0) ? <><span title="Persentase kebiasaan selesai sejak Senin. Hari ini dihitung setelah dicentang.">{week === null ? '' : `${Math.round(week * 100)}% minggu ini${streak > 0 ? ', ' : ''}`}</span>{streak > 0 && <span title="Hari berturut-turut dengan minimal 75% kebiasaan selesai">{streak} hari beruntun</span>}</> : nextLine(next, day.total)}</p>
+            <p className="hero-sub">{future ? 'Tanggal mendatang, belum bisa diisi.' : isToday && day.total && (week !== null || streak > 0) ? <><span title="Persentase kebiasaan selesai sejak Senin. Hari ini dihitung setelah dicentang.">{week === null ? '' : `${Math.round(week * 100)}% minggu ini${streak > 0 ? ', ' : ''}`}</span>{streak > 0 && <span title="Hari berturut-turut dengan minimal 75% kebiasaan selesai">{streak} hari beruntun</span>}</> : !day.total && day.items.some((i) => i.flexible) ? 'Yang fleksibel boleh diisi hari lain.' : !day.total && day.items.length ? 'Yang dilewati atau dihindari tidak dihitung.' : nextLine(next, day.total)}</p>
           </div>
         </div>
       </div>
     </section>
   );
+  const viewRow = (
+    <div className="view-row">
+      <ViewBar view={view} />
+      {isToday && !holiday && missed > 0 && <button className="btn small" onClick={() => { select(yesterday); actions.setSettings({ todayView: 'day' }); }}>Kemarin: {missed} belum diisi</button>}
+    </div>
+  );
+  const remindersOff = view === 'day' && isToday && <RemindersOffLine />;
   // Yang perlu ditindak tetap di atas daftar. Rekap hanya bacaan: di layar lebar ada di kolom kanan, di HP lewat menu dan Progres.
   const action = holiday ? <HolidayStrip holiday={holiday} /> : isToday && exact.offer ? <ExactStrip {...exact} /> : isToday && monthly && review.offer ? (
       <div className="strip">
@@ -201,18 +212,15 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
           )}
           {!wide && hero}
           {action}
-          <div className="view-row">
-            <ViewBar view={view} />
-            {isToday && !holiday && missed > 0 && <button className="btn small" onClick={() => { select(yesterday); actions.setSettings({ todayView: 'day' }); }}>Kemarin: {missed} belum diisi</button>}
-          </div>
+          {!short && viewRow}
           {view === 'week' && <WeekView habits={habits} selected={selected} todayKey={todayKey} onSelect={(d) => { select(d); actions.setSettings({ todayView: 'day' }); }} />}
           {view === 'month' && <MonthView habits={live} idx={idx} selected={selected} todayKey={todayKey} onMove={select} onSelect={(d) => { select(d); actions.setSettings({ todayView: 'day' }); }} />}
           {view === 'day' && <>
-          {isToday && <RemindersOffLine />}
+          {!short && remindersOff}
           {day.items.length === 0 && <p className="muted center pad">Tidak ada kebiasaan terjadwal pada tanggal ini.</p>}
           {collapse && (
             <button className="done-fold" onClick={() => setShowDone(true)}>
-              <Icon name="check" size={16} /> {day.items.filter((i) => foldable(i.habit)).length} kebiasaan sudah beres, tampilkan
+              <Icon name="check" size={16} /> {day.items.filter(foldable).length} kebiasaan sudah beres, tampilkan
             </button>
           )}
           {perfect && showDone && (
@@ -231,8 +239,8 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
                 )}
                 {g.items.some((i) => i.habit.kind !== 'avoid') && (() => {
                   const done = g.items.filter((i) => i.done && i.habit.kind !== 'avoid').length;
-                  const total = g.items.filter((i) => !i.skipped && i.habit.kind !== 'avoid').length;
-                  return (
+                  const total = g.items.filter((i) => !i.skipped && !i.flexible && i.habit.kind !== 'avoid').length;
+                  return total > 0 && (
                     <span className="group-count" aria-label={`${done} dari ${total} selesai`}>
                       {g.cat && <i className="mini-bar" aria-hidden="true"><b style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></i>}
                       {done}/{total}
@@ -242,7 +250,7 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
               </h3>
               <ul className="habit-list">
                 {g.items.map((i) => (
-                  <HabitRow key={i.habit.id} habit={i.habit} value={i.value} done={i.done} mini={i.mini} skipped={i.skipped} missed={!slipped.has(i.habit.id) ? undefined : countsOn(i.habit, idx, yesterday) ? 'Terlewat kemarin' : 'Terlewat jadwal lalu'} date={selected} locked={future} onEdit={onEdit} />
+                  <HabitRow key={i.habit.id} habit={i.habit} value={i.value} done={i.done} mini={i.mini} skipped={i.skipped} flexible={i.flexible} missed={!slipped.has(i.habit.id) ? undefined : countsOn(i.habit, idx, yesterday) ? 'Terlewat kemarin' : 'Terlewat jadwal lalu'} date={selected} locked={future} onEdit={onEdit} />
                 ))}
               </ul>
             </div>
@@ -260,12 +268,17 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
         </div>
         <aside className="today-side">
           {wide && hero}
+          {short && viewRow}
+          {short && remindersOff}
           {recap}
           {!wide && quotes && <QuoteCard />}
-          <div className="card">
-            <h2 className="card-title">Catatan minggu ini</h2>
-            <InsightList />
-          </div>
+          {/* Di HP cukup di Progres, supaya layar ini tidak terlalu panjang. */}
+          {!narrow && !short && (
+            <div className="card">
+              <h2 className="card-title">Catatan minggu ini</h2>
+              <InsightList />
+            </div>
+          )}
           {wide && quotes && <QuoteCard />}
           <p className="muted small kbd-hint desktop-only"><kbd>←</kbd> <kbd>→</kbd> geser tanggal, <kbd>?</kbd> semua pintasan</p>
         </aside>

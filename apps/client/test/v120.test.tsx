@@ -26,7 +26,9 @@ describe('Kebiasaan', () => {
     open('#kebiasaan');
     const stats = await screen.findByLabelText('Streak 5 hari, 50% dalam 30 hari');
     expect(stats.textContent).toContain('5 hari');
-    expect(stats.textContent).toContain('50% dalam 30 hari');
+    expect(stats.textContent).toContain('50%');
+    // Rentangnya ditulis sekali sebagai judul kolom.
+    expect(document.querySelector('.manage-head')?.textContent).toBe('7 hari terakhirStreak30 hari');
   });
 });
 

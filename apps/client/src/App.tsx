@@ -220,7 +220,7 @@ export function App() {
           <Logo size={32} />
           <strong>Habitku</strong>
         </div>
-        <button className="btn primary block" onClick={openAdd}><Icon name="plus" size={18} /> Kebiasaan baru <kbd>N</kbd></button>
+        <button className="btn primary block" onClick={openAdd}><Icon name="plus" size={18} /> <span>Kebiasaan baru</span> <kbd>N</kbd></button>
         <button className="side-search" onClick={openSearch}><Icon name="search" size={18} /> <span>Cari</span> <kbd>Ctrl K</kbd></button>
         <nav className="side-nav">
           {ROUTES.map((r, i) => (
@@ -232,7 +232,7 @@ export function App() {
         {route !== 'today' && <SideToday todayKey={todayKey} onClick={() => { setState({ selectedDate: todayKey }, false); go('today'); }} />}
         <div className="side-foot">
           {(update.status === 'available' || update.status === 'ready') && (
-            <button className="update-badge" onClick={() => void applyUpdate(update.info)}><Glyph name="update" size={18} /> {update.status === 'ready' ? `Pasang versi ${update.info.version}` : `Versi ${update.info.version} tersedia`}</button>
+            <button className="update-badge" onClick={() => void applyUpdate(update.info)}><Glyph name="update" size={18} /> <span>{update.status === 'ready' ? `Pasang versi ${update.info.version}` : `Versi ${update.info.version} tersedia`}</span></button>
           )}
           <SyncBadge signedIn={auth} ended={ended} status={syncStatus} onClick={() => go('settings', 'akun')} />
         </div>
@@ -302,7 +302,7 @@ function SideToday({ todayKey, onClick }: { todayKey: string; onClick: () => voi
   const { habits, idx } = useData();
   const day = useMemo(() => dayItems(habits, idx, todayKey), [habits, idx, todayKey]);
   if (!day.total) return null;
-  const next = day.items.find((i) => !i.done && !i.skipped && i.habit.kind !== 'avoid');
+  const next = day.items.find((i) => !i.done && !i.skipped && !i.flexible && i.habit.kind !== 'avoid');
   return (
     <button className="side-today" onClick={onClick}>
       <ProgressRing value={day.done / day.total} size={40} stroke={4} />
@@ -324,7 +324,7 @@ function SyncBadge({ signedIn, ended, status, onClick }: { signedIn: boolean; en
   const label = ended ? 'Masuk lagi untuk sinkron' : !signedIn ? 'Hanya di perangkat ini' : status === 'syncing' ? 'Menyinkronkan…' : status === 'offline' ? 'Offline' : status === 'error' ? 'Sinkron gagal' : 'Tersinkron';
   return (
     <button className={`sync-badge ${ended ? 'error' : signedIn ? status : 'local'}`} onClick={onClick}>
-      <i aria-hidden="true" /> {label}
+      <i aria-hidden="true" /> <span>{label}</span>
     </button>
   );
 }

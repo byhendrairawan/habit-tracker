@@ -3,14 +3,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { DAY_LONG, DAY_SHORT, MONTHS, fmtNum, shortDate } from '../lib/format';
 import { Icon } from './Icon';
 
-/** Batang 7 hari: tinggi = jadwal, isi = selesai. */
+/** Batang 7 hari: isi = bagian yang selesai, dengan persentasenya di atas batang. */
 export function WeekBars({ data }: { data: DayScore[] }) {
-  const max = Math.max(1, ...data.map((d) => d.due));
   return (
     <div className="bars" role="img" aria-label={`Penyelesaian 7 hari: ${data.map((d) => `${DAY_SHORT[weekday(d.date)]} ${d.done} dari ${d.due}`).join(', ')}`}>
       {data.map((d, i) => (
         <div className={`bar-col${i === data.length - 1 ? ' is-today' : ''}`} key={d.date}>
-          <div className="bar-track" style={{ height: `${(d.due / max) * 100}%` }} title={`${shortDate(d.date)}: ${d.done}/${d.due}`}>
+          <span className="bar-num num">{d.due ? `${Math.round((d.done / d.due) * 100)}%` : '–'}</span>
+          <div className="bar-track" title={`${shortDate(d.date)}: ${d.done}/${d.due}`}>
             <div className="bar-fill" style={{ height: d.due ? `${(d.done / d.due) * 100}%` : 0 }} />
           </div>
           <span className="bar-label">{DAY_SHORT[weekday(d.date)]}</span>
@@ -107,9 +107,10 @@ function useWidth<T extends HTMLElement>() {
 }
 
 /** Keterangan warna kalender, sama di semua kalender. */
-export const HeatScale = () => <span aria-hidden="true" className="heat-scale">Sedikit <span className="heat l1" /><span className="heat l2" /><span className="heat l3" /><span className="heat l4" /> Penuh</span>;
+export const HeatScale = () => <span aria-hidden="true" className="heat-scale">Sedikit <span className="heat l1" /><span className="heat l2" /><span className="heat l3" /><span className="heat l4" /><span className="heat l5" /> Penuh</span>;
 
-export const heatLevel = (d: DayScore) => (!d.due ? 0 : d.done === 0 ? 1 : d.done / d.due < 0.5 ? 2 : d.done < d.due ? 3 : 4);
+/** 0 tanpa jadwal, 1 kosong, 2 di bawah 50%, 3 di bawah 75%, 4 hari aktif (75% ke atas), 5 penuh. */
+export const heatLevel = ({ due, done }: DayScore) => (!due ? 0 : done === 0 ? 1 : done >= due ? 5 : done / due < 0.5 ? 2 : done / due < 0.75 ? 3 : 4);
 
 /**
  * Heatmap kalender: kolom = minggu (Senin di atas). Menampilkan sebanyak mungkin minggu
@@ -211,7 +212,7 @@ export function MonthCalendar({ data, todayKey, onPick, hint = 'Ketuk tanggal un
         {rate !== null && <span className="pill small">{rate}%</span>}
         <button className="icon-btn small" onClick={() => setM(months[i + 1]!)} disabled={i >= months.length - 1} aria-label="Bulan berikutnya"><Icon name="right" size={18} /></button>
       </div>
-      <div className="month-grid" role="grid" aria-label={`Kalender ${MONTHS[first.getMonth()]} ${first.getFullYear()}`}>
+      <div className="month-grid" role="group" aria-label={`Kalender ${MONTHS[first.getMonth()]} ${first.getFullYear()}`}>
         {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((l) => <span key={l} className="mg-head" aria-hidden="true">{l}</span>)}
         {cells.map((k, j) => {
           if (!k) return <span key={j} />;
@@ -261,6 +262,8 @@ export function ActivityCalendar({ data, todayKey, onPick, hint, summary }: { da
   const auto: 'month' | 'year' = (width && width < 520) || weeksUsed < 16 ? 'month' : 'year';
   const [mode, setMode] = useState<'month' | 'year' | null>(null);
   const view = mode ?? auto;
+  // Sebelum datanya genap setahun, namanya "Riwayat": yang tampil memang baru sebagian tahun.
+  const longName = weeksUsed >= 52 ? 'Tahun' : 'Riwayat';
   // Tampilan tahun dimulai dari minggu pertama yang punya jadwal (minimal 12 minggu), bukan kotak kosong setahun.
   const yearData = useMemo(() => {
     if (firstUsed < 0) return data.slice(-7 * 12);
@@ -270,7 +273,7 @@ export function ActivityCalendar({ data, todayKey, onPick, hint, summary }: { da
     <div ref={box} className="activity-cal">
       <div className="segmented small cal-mode" role="group" aria-label="Tampilan kalender">
         <button className={view === 'month' ? 'on' : ''} aria-pressed={view === 'month'} onClick={() => setMode('month')}>Bulan</button>
-        <button className={view === 'year' ? 'on' : ''} aria-pressed={view === 'year'} onClick={() => setMode('year')}>Tahun</button>
+        <button className={view === 'year' ? 'on' : ''} aria-pressed={view === 'year'} onClick={() => setMode('year')}>{longName}</button>
       </div>
       {view === 'month' ? <MonthCalendar data={data} todayKey={todayKey} onPick={onPick} hint={hint} summary={summary} /> : <Heatmap data={yearData} onPick={onPick} />}
     </div>

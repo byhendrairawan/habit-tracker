@@ -96,16 +96,21 @@ export function dayScore(habits: Habit[], idx: CheckInIndex, date: DateKey, toda
   return { date, due, done };
 }
 
-/** Daftar habit untuk layar Hari Ini beserta status selesai. Yang dilewati tetap tampil, tapi tidak dihitung. */
+/**
+ * Daftar habit untuk layar Hari Ini beserta status selesai. Yang dilewati tetap tampil, tapi tidak dihitung.
+ * `flexible` = kuota per minggu atau bulan yang belum diisi hari itu: boleh dikerjakan hari lain, jadi sama seperti
+ * di `dayScore` baru ikut dihitung setelah selesai.
+ */
 export function dayItems(habits: Habit[], idx: CheckInIndex, date: DateKey, todayKey: DateKey = today()) {
   const items = habits
     .filter((h) => !h.deleted && isDueOn(h, idx, date))
     .sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt - b.createdAt)
     .map((h) => {
       const skipped = isSkippedOn(idx, h.id, date);
-      return { habit: h, value: skipped ? 0 : (idx.get(h.id)?.get(date)?.value ?? 0), done: isDoneOn(h, idx, date), mini: isMiniOn(h, idx, date), skipped };
+      const done = isDoneOn(h, idx, date);
+      return { habit: h, value: skipped ? 0 : (idx.get(h.id)?.get(date)?.value ?? 0), done, mini: isMiniOn(h, idx, date), skipped, flexible: !done && !skipped && !isAvoid(h) && !!periodOf(h) };
     });
-  const counted = items.filter((i) => !i.skipped && !(isAvoid(i.habit) && date >= todayKey));
+  const counted = items.filter((i) => !i.skipped && !i.flexible && !(isAvoid(i.habit) && date >= todayKey));
   return { items, done: counted.filter((i) => i.done).length, total: counted.length };
 }
 
