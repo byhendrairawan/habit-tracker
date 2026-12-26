@@ -1,5 +1,6 @@
 import type { Habit } from '@habit/core';
 import { useEffect, useRef, useState } from 'react';
+import { isHours } from '../lib/checkin';
 import { haptic, notifyNow } from '../lib/platform';
 import { toast } from '../lib/toast';
 import { HabitTile } from './Glyph';
@@ -92,7 +93,7 @@ function useWakeLock(on: boolean) {
  * Hasil disimpan dalam menit.
  */
 export function TimerDialog({ habit, already, onClose, onSave }: { habit: Habit; already: number; onClose: () => void; onSave: (minutes: number) => void }) {
-  const perUnit = habit.unit.trim().toLowerCase() === 'jam' ? 60 : 1;
+  const perUnit = isHours(habit.unit) ? 60 : 1;
   const remainingMin = Math.max(1, Math.ceil((habit.target - already) * perUnit - 1e-6));
   const [goalMin, setGoalMin] = useState(remainingMin);
   const [elapsed, setElapsed] = useState(0);

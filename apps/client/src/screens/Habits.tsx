@@ -1,4 +1,4 @@
-import { type CheckIn, type CheckInIndex, type DotState, type Habit, addDays, aimOf, challengeOf, rateToDate, dayDots, habitStreak, identityOf, isAvoid, remindersOf, series, volumeStats, weekday } from '@habit/core';
+import { type CheckIn, type CheckInIndex, type DotState, type Habit, addDays, aimOf, challengeOf, rateToDate, dayDots, habitStreak, identityOf, isAvoid, remindersOf, series, volumeStats, weekday, catName } from '@habit/core';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { SearchField } from '../components/Journal';
 import { ValueDialog } from '../components/ValueDialog';
@@ -210,7 +210,7 @@ const RowBody = memo(function RowBody({ habit: h, today: t, days, onOpen }: { ha
           <span>{habitScheduleLabel(h)}</span>
           {isAvoid(h) || h.frequency.kind === 'weeklyTotal' || h.target <= 1 ? null : <span>{fmtNum(h.target)} {h.unit}</span>}
           <span className="extra">{TIME_LABEL[h.timeOfDay].toLowerCase()}</span>
-          {h.category && <span className="extra">{h.category}</span>}
+          {h.category && <span className="extra">{catName(h.category)}</span>}
         </span>
         {!h.archived && <WeekDots habit={h} idx={idx} today={t} />}
       </span>
@@ -278,7 +278,7 @@ function HabitDetail({ habit, onClose, onEdit }: { habit: Habit; onClose: () => 
         <HabitTile icon={habit.icon} color={habit.color} size="lg" />
         <div>
           <p className="muted small">{habitScheduleLabel(habit)}{avoid || habit.frequency.kind === 'weeklyTotal' ? '' : `, ${fmtNum(habit.target)} ${habit.unit}`}</p>
-          <p className="muted small">{habit.category ? `${habit.category}, dimulai` : 'Dimulai'} {fullDate(habit.startDate)}</p>
+          <p className="muted small">{habit.category ? `${catName(habit.category)}, dimulai` : 'Dimulai'} {fullDate(habit.startDate)}</p>
           {(plan || whereLabel(habit) || habit.pair) && <p className="muted small">{plan || whereLabel(habit) || pairLabel(habit)}</p>}
           {habit.mini && <p className="muted small">Versi kecil: {habit.mini}</p>}
           {who && <p className="muted small">{identityLabel(habit)}: {fmtNum(who.total)} suara, {fmtNum(who.week)} sejak Senin</p>}

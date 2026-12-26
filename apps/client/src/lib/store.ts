@@ -188,7 +188,8 @@ function load(): State {
         ...s, ...saved,
         // Versi sebelumnya melewati jenis record ini saat menerima dari server: ambil sekali lagi dari awal.
         cursor: saved.reviews && saved.tasks && saved.metrics ? saved.cursor ?? 0 : 0,
-        categories: { ...s.categories, ...saved.categories },
+        // Kategori bawaan yang belum pernah diubah mengikuti bahasa tampilan, bukan nama yang dulu tersimpan.
+        categories: { ...saved.categories, ...Object.fromEntries(Object.values(s.categories).filter((c) => (saved.categories?.[c.id]?.updatedAt ?? 1) <= 1).map((c) => [c.id, c])) },
         settings: { ...s.settings, ...saved.settings, onboarded },
         sync: s.sync, selectedDate: s.selectedDate,
       };

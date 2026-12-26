@@ -22,6 +22,12 @@ let tray = null;
 let quitting = false;
 let trayHinted = false;
 let trayState = { title: 'Habitku', items: [] };
+// Teks bawaan; aplikasi mengirim versi sesuai bahasa yang dipilih lewat setTray.
+const T = {
+  open: 'Buka Habitku', autostart: 'Jalankan saat komputer menyala', quit: 'Keluar', none: 'Tidak ada kebiasaan tersisa hari ini',
+  keep: 'Habitku tetap berjalan', keepBody: 'Pengingat tetap aktif. Buka atau keluar lewat ikon di system tray.', install: 'Pasang pembaruan',
+  app: 'Aplikasi', reload: 'Muat ulang', full: 'Layar penuh', view: 'Tampilan', zoomIn: 'Perbesar', zoomOut: 'Perkecil', zoomReset: 'Ukuran normal',
+};
 const notes = new Set(); // simpan referensi agar notifikasi tidak dibersihkan GC sebelum diklik
 
 /* ---------- Preferensi kecil di userData ---------- */
@@ -118,7 +124,7 @@ function createWindow(forceShow = false) {
     win.hide();
     if (!trayHinted) {
       trayHinted = true;
-      notify({ title: 'Habitku tetap berjalan', body: 'Pengingat tetap aktif. Buka atau keluar lewat ikon di system tray.' });
+      notify({ title: T.keep, body: T.keepBody });
     }
   });
   win.on('closed', () => {
@@ -176,11 +182,11 @@ function buildTrayMenu() {
           // Centang dari tray; membatalkan tetap lewat aplikasi agar tidak terhapus tanpa sengaja.
           click: () => (it.done ? show() : send('done', it.id)),
         }))
-      : [{ label: 'Tidak ada kebiasaan tersisa hari ini', enabled: false }]),
+      : [{ label: T.none, enabled: false }]),
     { type: 'separator' },
-    { label: 'Buka Habitku', click: show },
+    { label: T.open, click: show },
     {
-      label: 'Jalankan saat komputer menyala',
+      label: T.autostart,
       type: 'checkbox',
       checked: getAutostart(),
       click: (mi) => {
@@ -189,9 +195,9 @@ function buildTrayMenu() {
       },
     },
     { type: 'separator' },
-    ...(updater?.get().status === 'ready' ? [{ label: `Pasang versi ${updater.get().version}`, click: () => updater.install() }] : []),
+    ...(updater?.get().status === 'ready' ? [{ label: `${T.install} (${updater.get().version})`, click: () => updater.install() }] : []),
     {
-      label: 'Keluar',
+      label: T.quit,
       click: () => {
         quitting = true;
         app.quit();
@@ -221,8 +227,31 @@ function createTray() {
 }
 
 ipcMain.on('notify', (_e, o) => o && typeof o.title === 'string' && notify(o));
+/** Menu aplikasi (muncul dengan Alt). */
+function setMenu() {
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      { label: T.app, submenu: [{ role: 'reload', label: T.reload }, { role: 'togglefullscreen', label: T.full }, { type: 'separator' }, { label: T.quit, accelerator: 'CmdOrCtrl+Q', click: () => { quitting = true; app.quit(); } }] },
+      { label: T.view, submenu: [{ role: 'zoomIn', label: T.zoomIn }, { role: 'zoomOut', label: T.zoomOut }, { role: 'resetZoom', label: T.zoomReset }] },
+    ]),
+  );
+}
+
+/** Teks dari aplikasi, dalam bahasa yang dipilih. */
+function setLabels(labels) {
+  let changed = false;
+  for (const k of Object.keys(T)) {
+    const v = labels?.[k];
+    if (typeof v !== 'string' || !v || v === T[k]) continue;
+    T[k] = v.slice(0, 120);
+    changed = true;
+  }
+  if (changed) setMenu();
+}
+
 ipcMain.on('tray', (_e, o) => {
   if (!o || !Array.isArray(o.items)) return;
+  setLabels(o.labels);
   trayState = { title: String(o.title || 'Habitku').slice(0, 80), items: o.items };
   updateTray();
 });
@@ -291,12 +320,7 @@ app.whenReady().then(() => {
   // Hanya izinkan izin notifikasi (untuk pengingat); tolak sisanya.
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'notifications'));
   if (process.platform === 'win32') app.setAppUserModelId('id.habittracker.desktop');
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
-      { label: 'Aplikasi', submenu: [{ role: 'reload', label: 'Muat ulang' }, { role: 'togglefullscreen', label: 'Layar penuh' }, { type: 'separator' }, { label: 'Keluar', accelerator: 'CmdOrCtrl+Q', click: () => { quitting = true; app.quit(); } }] },
-      { label: 'Tampilan', submenu: [{ role: 'zoomIn', label: 'Perbesar' }, { role: 'zoomOut', label: 'Perkecil' }, { role: 'resetZoom', label: 'Ukuran normal' }] },
-    ]),
-  );
+  setMenu();
   const prefs = readPrefs();
   trayHinted = !!prefs.trayHinted;
   const reopen = takeReopen();

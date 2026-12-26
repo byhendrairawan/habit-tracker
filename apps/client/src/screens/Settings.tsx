@@ -22,6 +22,7 @@ import { pendingCount, signOut, syncNow } from '../lib/sync';
 import { toast } from '../lib/toast';
 import { DEMO } from '../lib/demo';
 import { APP_VERSION, applyUpdate, checkForUpdate, openNotificationSettings, setAutoUpdate, useUpdate } from '../lib/update';
+import { type Lang, lang, setLang } from '../lib/i18n';
 
 export { APP_VERSION };
 
@@ -172,6 +173,12 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
             </div>
             {isNative() && <small className="muted">Juga mengikuti ukuran huruf di pengaturan Android.</small>}
           </fieldset>
+          <Row title="Bahasa" sub={lang === 'en' ? 'Bahasa untuk perangkat ini' : 'Language for this device'}>
+            <select aria-label="Bahasa" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+              <option value="id" lang="id">Indonesia</option>
+              <option value="en" lang="en">English</option>
+            </select>
+          </Row>
           <Row title="Hitam pekat (AMOLED)" sub="Latar hitam murni saat tema gelap, lebih hemat baterai di layar OLED">
             <input type="checkbox" className="toggle" aria-label="Hitam pekat (AMOLED)" checked={settings.amoled} onChange={(e) => actions.setSettings({ amoled: e.target.checked })} />
           </Row>

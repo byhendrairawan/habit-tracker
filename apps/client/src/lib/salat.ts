@@ -1,5 +1,6 @@
 import { CITIES, PRAYERS, PRAYER_METHODS, type Prayer, type PrayerMethod, type PrayerPlace, type PrayerTimes, SALAT_STEPS, prayerTimes } from '@habit/core';
 import type { Settings } from './store';
+import { lang, tr } from './i18n';
 
 export type Place = PrayerPlace & { name: string };
 export type PlaceSettings = Pick<Settings, 'city' | 'salatMethod' | 'salatAdjust'>;
@@ -10,7 +11,7 @@ export function placeOf(s: PlaceSettings): Place | null {
   const lat = Number(la);
   const lng = Number(ln);
   if (!name || !la || !ln || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) return null;
-  return { name, lat, lng, method: s.salatMethod in PRAYER_METHODS ? (s.salatMethod as PrayerMethod) : 'kemenag', adjust: adjustments(s.salatAdjust) };
+  return { name: tr(name), lat, lng, method: s.salatMethod in PRAYER_METHODS ? (s.salatMethod as PrayerMethod) : 'kemenag', adjust: adjustments(s.salatAdjust) };
 }
 
 /** Koreksi menit untuk lima waktu. */
@@ -37,5 +38,5 @@ export function currentPrayer(t: PrayerTimes, now: number) {
 /** Jam dan menit di zona perangkat, "04.16". */
 export function clock(ms: number) {
   const d = new Date(ms);
-  return `${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
+  return `${String(d.getHours()).padStart(2, '0')}${lang === 'en' ? ':' : '.'}${String(d.getMinutes()).padStart(2, '0')}`;
 }

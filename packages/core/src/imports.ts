@@ -81,9 +81,12 @@ const MAX_VALUE = 1_000_000;
 const unquote = (s: string) => s.replace(/^'(?=[=+\-@\t\r])/, '');
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/[\s_-]+/g, ' ');
+// i18n-off
 const DONE_WORDS = new Set(['x', 'v', '✓', '✔', 'y', 'ya', 'yes', 'true', 'selesai', 'done', 'yes manual', 'sudah']);
 const SKIP_WORDS = new Set(['skip', 'dilewati', 'lewati', 'skipped']);
 const EMPTY_WORDS = new Set(['', 'no', 'tidak', 'false', 'unknown', 'yes auto', '-', 'n', 'belum']);
+const DATE_COLS = ['tanggal', 'date', 'day', 'hari', 'tgl'];
+// i18n-on
 
 /** Tanggal dari berbagai format umum: 2025-01-31, 31/01/2025, 31-01-2025, 2025/01/31. */
 export function parseDate(s: string): string | null {
@@ -115,7 +118,7 @@ const findCol = (head: string[], names: string[]) => head.findIndex((h) => names
 export function parseGenericCsv(text: string): ImportResult {
   const rows = parseCsv(text);
   const head = rows[0] ?? [];
-  const iDate = findCol(head, ['tanggal', 'date', 'day', 'hari', 'tgl']);
+  const iDate = findCol(head, DATE_COLS);
   if (iDate < 0) throw new Error('Kolom tanggal tidak ditemukan (beri judul "tanggal" atau "date").');
   const iHabit = findCol(head, ['kebiasaan', 'habit', 'name', 'nama', 'habit name']);
   const habits = new Map<string, ImportedHabit>();

@@ -60,7 +60,7 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   const exact = useExactOffer();
   const [salatOf, hideSalat] = useSalatOffer();
   const [perPrayer, setPerPrayer] = useState<Habit | null>(null);
-  const ramadan = useRamadan(habits.some((h) => !h.archived && (h.salat || h.role === 'qadha' || /salat|sholat|shalat|puasa|mengaji|quran|zikir/i.test(h.name))));
+  const ramadan = useRamadan(habits.some((h) => !h.archived && (h.salat || h.role === 'qadha' || /salat|sholat|shalat|puasa|mengaji|quran|zikir|prayer|dhikr/i.test(h.name))));
   const [ramadanOpen, setRamadanOpen] = useState(false);
   const [askHoliday, setAskHoliday] = useState(false);
   const live = useMemo(() => habits.filter((h) => !h.archived), [habits]);

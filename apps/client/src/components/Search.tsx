@@ -1,4 +1,4 @@
-import { type Habit, type Task } from '@habit/core';
+import { type Habit, type Task, catName } from '@habit/core';
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { Route } from '../App';
 import { clip, habitScheduleLabel, longDate } from '../lib/format';
@@ -60,7 +60,7 @@ export function Search({ onClose, onHabit, onDay, onGo, onNewHabit, onNewTask }:
     const text = q.trim();
     const has = matcher(text);
     const dayOf = (x: Task) => x.doneOn ?? (x.date < t ? t : x.date);
-    const hs = habits.filter((h) => has(h.name, h.category)).sort((a, b) => Number(a.archived) - Number(b.archived)).slice(0, text ? 6 : 5)
+    const hs = habits.filter((h) => has(h.name, h.category && catName(h.category))).sort((a, b) => Number(a.archived) - Number(b.archived)).slice(0, text ? 6 : 5)
       .map((h): Hit => ({ id: `h-${h.id}`, group: 'Kebiasaan', title: h.name, sub: h.archived ? 'Diarsipkan' : habitScheduleLabel(h), icon: <HabitTile icon={h.icon} color={h.color} size="sm" />, run: () => onHabit(h) }));
     const places = PLACES.filter((p) => has(p.label, p.words)).slice(0, text ? 5 : 12)
       .map((p): Hit => ({ id: `p-${p.label}`, group: 'Menu', title: p.label, icon: <Icon name="right" size={18} />, run: () => onGo(p.route, p.sub) }));

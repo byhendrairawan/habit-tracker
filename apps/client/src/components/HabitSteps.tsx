@@ -1,4 +1,4 @@
-import { type Habit, HABIT_STEPS_MAX, STEP_TEXT_MAX, hasTick, ticksOf, checkInId } from '@habit/core';
+import { type Habit, HABIT_STEPS_MAX, STEP_TEXT_MAX, hasTick, ticksOf, checkInId, stepsOf } from '@habit/core';
 import { type KeyboardEvent, useRef } from 'react';
 import { tickStep } from '../lib/checkin';
 import { clock, prayerAt, prayerName, timesFor } from '../lib/salat';
@@ -12,7 +12,7 @@ export function StepList({ habit: h, date, locked, onTick }: { habit: Habit; dat
   const times = h.salat ? timesFor(settings, date) : null;
   return (
     <ul className="task-steps" aria-label={`Langkah ${h.name}`}>
-      {h.steps!.map((s) => {
+      {stepsOf(h).map((s) => {
         const on = hasTick(ticks, s.k);
         return (
           <li key={s.k}>

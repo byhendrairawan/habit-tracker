@@ -65,18 +65,23 @@ export function habitScheduleLabel(h: Habit) {
 
 export function progressLabel(h: Habit, value: number) {
   if (h.frequency.kind === 'weeklyTotal') return `${fmtNum(value)}/${fmtNum(h.target)} ${h.unit} minggu ini`;
-  if (h.target === 1 && (h.unit === 'kali' || h.unit === '')) return value >= 1 ? 'Selesai' : 'Belum';
+  if (h.target === 1 && (plainUnit(h.unit) || h.unit === '')) return value >= 1 ? 'Selesai' : 'Belum';
   return `${fmtNum(value)}/${fmtNum(h.target)} ${h.unit}`;
 }
 
 /** Jadwal dan jumlah kegiatan siap pakai: "3× per minggu, 20 menit". */
 export function ideaSummary(h: Pick<Habit, 'kind' | 'frequency' | 'target' | 'unit'>) {
   if (h.kind === 'avoid') return 'Dihindari';
-  return `${frequencyLabel(h.frequency)}${h.target > 1 || h.unit !== 'kali' ? `, ${fmtNum(h.target)} ${h.unit}` : ''}`;
+  return `${frequencyLabel(h.frequency)}${h.target > 1 || !plainUnit(h.unit) ? `, ${fmtNum(h.target)} ${h.unit}` : ''}`;
 }
 
 /** Nama warna palet, untuk label pembaca layar. */
 export const COLOR_NAME: Record<string, string> = { '#1e6b47': 'zamrud', '#2f6fb0': 'safir', '#6d55c7': 'kecubung', '#c2415d': 'garnet', '#cf6a2c': 'tembaga', '#b7802f': 'emas', '#14857a': 'toska', '#56657a': 'batu tulis', '#d0662b': 'terakota' };
+
+/** Satuan bawaan ("kali") tidak perlu disebut. Perangkat berbahasa Inggris menyimpannya sebagai "times". */
+// i18n-off
+export const plainUnit = (u: string) => u === 'kali' || u === 'times';
+// i18n-on
 
 const NUM = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 /** Angka gaya Indonesia: 100.000 dan 0,25. */
@@ -91,15 +96,15 @@ export const pct = (r: number | null) => (r === null ? '–' : `${Math.round(r *
 /** Pemicu kebiasaan: "Setelah sarapan". */
 export const cueLabel = (h: Pick<Habit, 'cue'>) => (h.cue ? `Setelah ${h.cue}` : '');
 /** Yang ditulis pengguna, tanpa kata "setelah" di depan karena sudah ada di labelnya. */
-export const cleanCue = (s: string) => s.trim().replace(/^setelah\s+/i, '').trim();
+export const cleanCue = (s: string) => s.trim().replace(/^(setelah|after)\s+/i, '').trim();
 
 /** Pemicu dan tempat: "Setelah sarapan, di teras". */
 export const whereLabel = (h: Pick<Habit, 'cue' | 'place'>) => (h.cue ? `Setelah ${h.cue}${h.place ? `, di ${h.place}` : ''}` : h.place ? `Di ${h.place}` : '');
-export const cleanPlace = (s: string) => s.trim().replace(/^di\s+/i, '').trim();
+export const cleanPlace = (s: string) => s.trim().replace(/^(di|at)\s+/i, '').trim();
 
 /** Hal yang disukai sebagai teman: "Sambil mendengar podcast". */
 export const pairLabel = (h: Pick<Habit, 'pair'>) => (h.pair ? `Sambil ${h.pair}` : '');
-export const cleanPair = (s: string) => s.trim().replace(/^sambil\s+/i, '').trim();
+export const cleanPair = (s: string) => s.trim().replace(/^(sambil|with)\s+/i, '').trim();
 
 /** Rencana lengkap: "Setelah sarapan, saya akan membaca pukul 06:30 di teras, sambil minum teh." Kosong bila belum ada jam, tempat, atau pemicu. */
 export function planSentence(h: Pick<Habit, 'name' | 'cue' | 'place' | 'pair'>, times: string[]) {
@@ -114,7 +119,7 @@ export function planSentence(h: Pick<Habit, 'name' | 'cue' | 'place' | 'pair'>, 
 /** Identitas sebagai kalimat: "Saya orang yang rajin membaca". */
 export const identityLabel = (h: Pick<Habit, 'identity'>) => (h.identity ? `Saya ${h.identity}` : '');
 /** Yang ditulis pengguna, tanpa "Saya" di depan karena sudah ada di labelnya. */
-export const cleanIdentity = (s: string) => s.trim().replace(/^(saya|aku)\s+/i, '').trim();
+export const cleanIdentity = (s: string) => s.trim().replace(/^(saya|aku|i am|i'm)\s+/i, '').trim();
 
 /** Satu baris di bawah angka hari ini. Daftarnya sudah ada di layar, jadi cukup sebut yang berikutnya. */
 export function nextLine(next: Pick<Habit, 'name' | 'reminder'> | undefined, total: number) {

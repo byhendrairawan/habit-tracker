@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useToday } from '../lib/hooks';
 import { quoteOf } from '../lib/quotes';
+import { lang } from '../lib/i18n';
 
 /** Kutipan (dengan sumber dan teks asli) atau gagasan buku yang diringkas, berganti tiap hari. */
 export function QuoteCard() {
@@ -16,9 +17,9 @@ export function QuoteCard() {
       <div aria-live="polite">
         {x.kind === 'quote' ? (
           <figure>
-            <blockquote>“{x.text}”</blockquote>
+            <blockquote>“{lang === 'en' ? x.original : x.text}”</blockquote>
             <figcaption className="muted small">
-              James Clear, <cite>Atomic Habits</cite>. Terjemahan bebas dari: <span lang="en">“{x.original}”</span>
+              James Clear, <cite>Atomic Habits</cite>{lang === 'id' && <>. Terjemahan bebas dari: <span lang="en">“{x.original}”</span></>}
             </figcaption>
           </figure>
         ) : (

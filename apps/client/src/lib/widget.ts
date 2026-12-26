@@ -4,6 +4,7 @@ import { logOnce, valueAfter } from './checkin';
 import { indexOf } from './data';
 import { isNative } from './platform';
 import { actions, getState } from './store';
+import type { Lang } from './i18n';
 
 /**
  * Jembatan ke widget layar beranda Android (lihat android/.../HabitWidgetPlugin.java).
@@ -19,6 +20,7 @@ interface WidgetPlugin {
 const Widget = registerPlugin<WidgetPlugin>('HabitWidget');
 
 export interface WidgetSnapshot {
+  lang: Lang;
   done: number;
   total: number;
   items: { id: string; label: string; done: boolean; /** Baru ikut dihitung setelah selesai. */ flexible?: boolean; step: boolean; now: number; goal: number; inc: number; unit: string }[];

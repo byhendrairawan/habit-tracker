@@ -10,6 +10,7 @@ import { Glyph, HABIT_GLYPHS, HabitTile } from './Glyph';
 import { Icon } from './Icon';
 import { Menu } from './Menu';
 import { Modal } from './Modal';
+import { lang } from '../lib/i18n';
 
 type Draft = Pick<Metric, 'name' | 'unit' | 'icon' | 'color' | 'goal'>;
 
@@ -138,13 +139,14 @@ function MetricChart({ metric: m, points, days, todayKey }: { metric: Metric; po
 export function parseAmount(s: string): number | null {
   let x = s.trim().replace(/\s/g, '').replace('−', '-');
   if (!x) return null;
+  if (lang === 'en') x = x.replace(/,(?=\d{3}(\D|$))/g, '');
   if (x.includes(',')) x = x.replace(/\./g, '').replace(',', '.');
-  else if (/^-?\d{1,3}(\.\d{3})+$/.test(x)) x = x.replace(/\./g, '');
+  else if (lang === 'id' && /^-?\d{1,3}(\.\d{3})+$/.test(x)) x = x.replace(/\./g, '');
   const n = Number(x);
   return Number.isFinite(n) && Math.abs(n) <= POINT_MAX ? n : null;
 }
 
-const plain = (n: number) => String(n).replace('.', ',');
+const plain = (n: number) => (lang === 'en' ? String(n) : String(n).replace('.', ','));
 
 export function PointDialog({ metric: m, date, onClose }: { metric: Metric; date: string; onClose: () => void }) {
   const t = useToday();

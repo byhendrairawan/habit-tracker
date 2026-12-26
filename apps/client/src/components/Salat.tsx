@@ -97,7 +97,7 @@ export function SalatSettings() {
 }
 
 /** "Salat lima waktu" dengan nama apa pun yang serupa, bukan salat sunah. */
-export const isSalatName = (name: string) => /\b(salat|sholat|shalat|solat)\b/i.test(name) && !/\b(sunn?ah?|sunat|dh?uha|tahaj+ud|witir|tarawih|jumat|istikharah|rawatib|subuh|d[zh]uhur|zuhur|as[ah]?ar|magh?rib|isya)\b/i.test(name);
+export const isSalatName = (name: string) => /\b(salat|sholat|shalat|solat|prayers)\b/i.test(name) && !/\b(sunn?ah?|sunat|dh?uha|tahaj+ud|witir|tarawih|jumat|istikharah|rawatib|subuh|d[zh]uhur|zuhur|as[ah]?ar|magh?rib|isya)\b/i.test(name);
 
 const SEEN = 'habit-tracker:salat-offer';
 

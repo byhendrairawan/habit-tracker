@@ -1,5 +1,6 @@
 import type { BackupData, BuddyList, BuddyShare, SyncRequest, SyncResponse } from '@habit/core';
 import { deviceInfo } from './device';
+import { tr } from './i18n';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -26,7 +27,7 @@ async function request<T>(server: string, path: string, init: RequestInit & { to
       },
     });
     const data = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) throw new ApiError(res.status, data.error ?? `Kesalahan server (${res.status})`);
+    if (!res.ok) throw new ApiError(res.status, data.error ? tr(data.error) : `Kesalahan server (${res.status})`);
     return data as T;
   } catch (e) {
     if (e instanceof ApiError) throw e;
@@ -42,7 +43,7 @@ async function photoRequest(server: string, token: string, id: string, init: Req
   const timer = setTimeout(() => ctrl.abort(), 60_000);
   try {
     const res = await fetch(apiUrl(server, `/api/photos/${encodeURIComponent(id)}`), { ...init, signal: ctrl.signal, headers: { authorization: `Bearer ${token}`, ...(init.body ? { 'content-type': 'image/jpeg' } : {}) } });
-    if (!res.ok) throw new ApiError(res.status, ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `Kesalahan server (${res.status})`);
+    if (!res.ok) throw new ApiError(res.status, tr(((await res.json().catch(() => ({}))) as { error?: string }).error ?? '') || `Kesalahan server (${res.status})`);
     return res;
   } catch (e) {
     throw e instanceof ApiError ? e : new ApiError(0, 'Tidak dapat terhubung ke server');

@@ -1,4 +1,4 @@
-import { type Habit, type Task, addDays, aimOf, checkInId, dayScore, habitStreak, type CheckInIndex, countsOn, dayOf, getDayStart, hasSteps, hasTick, isAvoid, isDoneOn, isDueOn, isScheduled, openTasks, parseRamadan, periodMet, periodOf, plantOf, stageOf, periodProgressUntil, ramadanDay, remindersOf, targetOn, ticksOf, today, valueOn, weekday } from '@habit/core';
+import { type Habit, type Task, addDays, aimOf, checkInId, dayScore, habitStreak, type CheckInIndex, countsOn, dayOf, getDayStart, hasSteps, hasTick, isAvoid, isDoneOn, isDueOn, isScheduled, openTasks, parseRamadan, periodMet, periodOf, plantOf, stageOf, periodProgressUntil, ramadanDay, remindersOf, targetOn, ticksOf, today, valueOn, weekday, stepsOf } from '@habit/core';
 import { Capacitor } from '@capacitor/core';
 import type { LocalNotificationSchema } from '@capacitor/local-notifications';
 import { HABIT_GLYPHS, habitGlyphKey } from '../components/Glyph';
@@ -102,7 +102,7 @@ export const reminderBody = (h: Habit) => [whereLabel(h), pairLabel(h), reminder
 const reminderDetail = (h: Habit) =>
   isAvoid(h) ? 'Hari ini tetap dihindari.'
   : h.frequency.kind === 'weeklyTotal' ? `Target minggu ini: ${fmtNum(h.target)} ${h.unit}.`
-  : hasSteps(h) ? h.steps!.map((x) => x.text).join(', ')
+  : hasSteps(h) ? stepsOf(h).map((x) => x.text).join(', ')
   : h.target > 1 ? `Target hari ini: ${fmtNum(h.target)} ${h.unit}.` : 'Belum dicentang hari ini.';
 
 /** Perlu diingatkan sekarang? Belum selesai, tidak dilewati, dan masih terjadwal hari ini. */
@@ -163,7 +163,7 @@ export interface DesktopUpdateState {
 interface DesktopBridge {
   notify?: (o: { title: string; body: string; habitId?: string }) => void;
   onAction?: (fn: (a: { action: string; habitId?: string }) => void) => void;
-  setTray?: (o: { title: string; items: { id: string; label: string; done: boolean }[] }) => void;
+  setTray?: (o: { title: string; labels: Record<string, string>; items: { id: string; label: string; done: boolean }[] }) => void;
   setAutostart?: (on: boolean) => void;
   getAutostart?: () => Promise<boolean>;
   update?: {
@@ -201,7 +201,7 @@ export function handleReminderAction(action: string, habitId: string | undefined
   const h = s.habits[id];
   if (!h || h.deleted || h.archived) return;
   if (step !== undefined) {
-    const text = h.steps?.find((x) => x.k === step)?.text;
+    const text = stepsOf(h).find((x) => x.k === step)?.text;
     if (!text) return;
     if (action === 'snooze') return void snooze(habitId, text, h.name, k);
     if (action !== 'done') return;
@@ -398,7 +398,7 @@ export function prayerReminders(habits: Habit[], idx: CheckInIndex, T: string, s
     for (const h of salat) {
       if (!countsOn(h, idx, d)) continue;
       const ticks = ticksOf(h, idx.get(h.id)?.get(d));
-      for (const { k, text } of h.steps!) {
+      for (const { k, text } of stepsOf(h)) {
         if (!prayerName(k) || hasTick(ticks, k)) continue;
         const ref = stepRef(h.id, k);
         out.push({

@@ -1,4 +1,5 @@
 import type { CheckIn, Habit, HabitStep } from './types';
+import { SALAT_STEPS } from './prayer';
 import { HABIT_STEPS_MAX, STEP_K_MAX, STEP_TEXT_MAX } from './validate';
 
 const bit = (k: number) => 2 ** k;
@@ -11,6 +12,8 @@ export function countTicks(ticks: number): number {
 }
 
 export const hasSteps = (h: Pick<Habit, 'steps'>): boolean => !!h.steps?.length;
+/** Langkah untuk ditampilkan: nama waktu salat mengikuti bahasa tampilan, bukan yang tersimpan. */
+export const stepsOf = (h: Pick<Habit, 'steps' | 'salat'>): HabitStep[] => (h.salat ? (h.steps ?? []).map((s) => SALAT_STEPS.find((x) => x.k === s.k) ?? s) : h.steps ?? []);
 const maskOf = (h: Pick<Habit, 'steps'>) => (h.steps ?? []).reduce((m, s) => m | bit(s.k), 0);
 
 /**
@@ -34,8 +37,8 @@ export function ticksOf(h: Pick<Habit, 'steps'>, c: Pick<CheckIn, 'value' | 'tic
 }
 
 /** Langkah pertama yang belum dicentang, atau null bila semua sudah. */
-export function nextStep(h: Pick<Habit, 'steps'>, ticks: number): HabitStep | null {
-  return h.steps?.find((s) => !hasTick(ticks, s.k)) ?? null;
+export function nextStep(h: Pick<Habit, 'steps' | 'salat'>, ticks: number): HabitStep | null {
+  return stepsOf(h).find((s) => !hasTick(ticks, s.k)) ?? null;
 }
 
 /** Rapikan daftar langkah dari formulir; langkah baru mendapat nomor yang belum pernah dipakai selama masih ada. */

@@ -28,6 +28,7 @@ const GROUP_OF: Record<FreqKind, FreqGroup> = { daily: 'daily', weekdays: 'weekd
 const MAX_REMINDERS = 5;
 
 /** Kata kunci nama -> ikon, untuk menyarankan ikon otomatis saat mengetik nama. */
+// i18n-off
 const ICON_HINTS: [string, string[]][] = [
   ['call', ['telepon', 'hubungi', 'telpon']],
   ['mosque', ['masjid', 'tahajud']],
@@ -84,6 +85,8 @@ const ICON_HINTS: [string, string[]][] = [
   ['smile', ['senyum', 'mood']],
   ['home', ['rumah']],
 ];
+
+// i18n-on
 
 export function suggestIcon(name: string): string | null {
   const n = name.toLowerCase();

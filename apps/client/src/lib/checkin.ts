@@ -39,11 +39,14 @@ function votesFor(h: Habit) {
   return identityOf(h, Object.values(s.habits).filter((x) => !x.deleted), indexOf(s.checkins), today())?.total ?? 0;
 }
 
+/** Satuan jam, dalam kedua bahasa. */
+export const isHours = (unit: string) => /^(jam|h|hrs?|hours?)$/i.test(unit.trim());
+
 /** Kebiasaan bersatuan waktu bisa memakai timer. */
-export const isTimed = (h: Habit) => h.kind !== 'avoid' && /^(menit|mnt|min|jam)$/i.test(h.unit.trim());
+export const isTimed = (h: Habit) => h.kind !== 'avoid' && (isHours(h.unit) || /^(menit|mnt|mins?|minutes?)$/i.test(h.unit.trim()));
 
 /** Menit dari timer dalam satuan kebiasaannya. Penulisan satuan bebas ("Jam", " jam "), sama dengan isTimed. */
-export const fromMinutes = (h: Habit, minutes: number) => (/^jam$/i.test(h.unit.trim()) ? Math.round((minutes / 60) * 100) / 100 : minutes);
+export const fromMinutes = (h: Habit, minutes: number) => (isHours(h.unit) ? Math.round((minutes / 60) * 100) / 100 : minutes);
 
 /** Bulatkan ke angka yang enak dihitung: 1, 2, 2,5, atau 5 dikali sepuluh pangkat. */
 function round125(x: number): number {
