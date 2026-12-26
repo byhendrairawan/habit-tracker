@@ -180,7 +180,7 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
       <header className="screen-head">
         <h1 className="title">{view === 'month' ? monthLabel(selected.slice(0, 7)) : heading}</h1>
         <div className="head-actions tight">
-          <DatePick selected={selected} todayKey={todayKey} onSelect={select} />
+          <DatePick selected={selected} onSelect={select} />
           <Menu label="Pilihan layar Hari Ini" items={[
             { label: 'Cari', icon: <Icon name="search" size={16} />, run: onSearch },
             holiday ? { label: 'Akhiri libur', icon: <Icon name="undo" size={16} />, run: () => endHoliday() } : { label: 'Mulai libur…', icon: <Icon name="holiday" size={16} />, run: () => setAskHoliday(true) },

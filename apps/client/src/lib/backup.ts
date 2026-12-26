@@ -33,10 +33,10 @@ export function timeFromName(name: string): number | null {
   return new Date(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +(m[6] ?? 0)).getTime();
 }
 
-/** Ada yang layak dicadangkan, termasuk bila hanya memakai tugas atau catatan hari. */
+/** Ada yang layak dicadangkan, termasuk bila hanya memakai tugas, catatan hari, tinjauan, atau kartu skor. */
 const hasData = () => {
   const s = getState();
-  return [s.habits, s.tasks, s.days].some((m) => Object.keys(m).length > 0);
+  return [s.habits, s.tasks, s.days, s.reviews, s.scores].some((m) => Object.keys(m).length > 0);
 };
 
 export function currentData(): BackupData {
@@ -173,6 +173,13 @@ export async function deleteBackup(name: string) {
     return;
   }
   await idbDo('readwrite', (s) => s.delete(name));
+}
+
+/** Hapus satu cadangan; hasilnya fungsi untuk mengembalikannya. Berkas yang tidak terbaca tidak bisa dikembalikan. */
+export async function removeBackup(name: string): Promise<(() => Promise<void>) | null> {
+  const text = await readBackup(name).catch(() => null);
+  await deleteBackup(name);
+  return text === null ? null : () => writeRaw(name, text);
 }
 
 /** Tulis cadangan sekarang lalu buang yang terlama (lebih dari KEEP). */

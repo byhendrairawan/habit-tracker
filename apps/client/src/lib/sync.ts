@@ -72,11 +72,21 @@ async function pushPull(): Promise<number | null> {
   const sentCheckins = new Map(checkins.map((c) => [c.id, c]));
   const sentPrefs = s.prefsUpdatedAt;
   // Keluar, ganti akun, atau hapus data selama permintaan berjalan: jawabannya bukan lagi untuk data yang sekarang.
-  const sameSession = () => getState().auth === s.auth;
+  // Dibandingkan isinya, bukan objeknya: tab lain yang menyimpan membuat objek baru untuk akun yang sama.
+  const mine = s.auth;
+  const sameSession = () => {
+    const st = getState();
+    return st.auth?.server === mine.server && st.auth.email === mine.email && st.cursor >= s.cursor;
+  };
+  /** Jawaban dibuang: jangan biarkan tulisan "menyinkronkan" menggantung sampai putaran berikutnya. */
+  const drop = () => {
+    if (getState().sync.status === 'syncing') setState((st) => ({ sync: { ...st.sync, status: 'idle' } }), false);
+    return null;
+  };
   if (s.sync.status !== 'syncing') setState((st) => ({ sync: { ...st.sync, status: 'syncing' } }), false);
   try {
     const res = await api.sync(s.auth.server, s.auth.token, { cursor: s.cursor, habits, checkins, categories, prefs, reviews, scores, tasks, days });
-    if (!sameSession()) return null;
+    if (!sameSession()) return drop();
     if (res.token) setState((st) => ({ auth: st.auth && { ...st.auth, token: res.token! } }));
     const cats = res.categories ?? [];
     const revs = res.reviews ?? [];
@@ -162,9 +172,14 @@ async function pushPull(): Promise<number | null> {
     for (const p of res.prefs ?? []) actions.applyRemotePrefs(p);
     return pendingCount(getState()) - unknown.size;
   } catch (e) {
-    if (!sameSession()) return null;
+    if (!sameSession()) return drop();
     const err = e instanceof ApiError ? e : new ApiError(0, String(e));
     if (err.status === 401) {
+      // Tab lain sudah memperbarui tokennya selama permintaan ini berjalan: ulangi dengan yang baru, jangan dikeluarkan.
+      if (getState().auth!.token !== mine.token) {
+        again = true;
+        return drop();
+      }
       setState({ auth: null, ended: { server: s.auth.server, email: s.auth.email }, sync: { status: 'idle', lastSyncAt: null, error: null } });
       return null;
     }

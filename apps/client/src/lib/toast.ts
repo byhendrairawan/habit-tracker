@@ -18,7 +18,10 @@ const emit = () => subs.forEach((f) => f());
 
 export function toast(t: Omit<Toast, 'id'>) {
   const id = ++seq;
-  list = [...list.slice(-2), { ttl: 5000, ...t, id }];
+  // Paling banyak tiga sekaligus. Yang harus ditutup sendiri (ttl 0) tidak boleh terdesak pesan biasa.
+  const cur = [...list];
+  while (cur.length > 2) cur.splice(Math.max(0, cur.findIndex((x) => x.ttl !== 0)), 1);
+  list = [...cur, { ttl: 5000, ...t, id }];
   emit();
   const ttl = t.ttl ?? 5000;
   if (ttl > 0) setTimeout(() => dismiss(id), ttl);

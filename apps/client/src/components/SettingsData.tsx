@@ -2,7 +2,7 @@ import { type BackupData, SKIP_VALUE, backupSummary, targetOn, today } from '@ha
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, type SnapshotInfo, api } from '../lib/api';
 import {
-  type BackupEntry, KEEP, backupJson, backupNow, deleteBackup, listBackups, locationLabel, openBackupFolder, parseBackupText, readBackup, restoreFrom,
+  type BackupEntry, KEEP, backupJson, backupNow, listBackups, locationLabel, openBackupFolder, parseBackupText, readBackup, removeBackup, restoreFrom,
 } from '../lib/backup';
 import { openSealed } from '../lib/lock';
 import { isSealed } from '../lib/seal';
@@ -31,6 +31,8 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
   const [pending, setPending] = useState<Pending | null>(null);
   const [snaps, setSnaps] = useState<SnapshotInfo[] | null | 'error'>(null);
   const [importPlan, setImportPlan] = useState<{ name: string; plan: ReturnType<typeof planImport>; source: string } | null>(null);
+  /** Impor JSON yang memuat kebiasaan yang sudah dihapus di sini. */
+  const [kept, setKept] = useState<{ n: number; pending: Pending } | null>(null);
   /** Cadangan terkunci yang menunggu PIN lama atau kode. */
   const [sealed, setSealed] = useState<{ text: string; then: (json: string) => void } | null>(null);
   const jsonRef = useRef<HTMLInputElement>(null);
@@ -60,6 +62,19 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
     } catch (e) {
       toast({ title: 'Cadangan tidak bisa dibaca', body: (e as Error).message, icon: 'alert', tone: 'red' });
     }
+  };
+
+  const remove = async (f: BackupEntry) => {
+    try {
+      const undo = await removeBackup(f.name);
+      toast({
+        title: `Cadangan ${fmtTime(f.at)} dihapus`, icon: 'undo', ttl: 8000,
+        ...(undo && { action: { label: 'Urungkan', run: () => void undo().catch(() => toast({ title: 'Cadangan tidak bisa dikembalikan', icon: 'alert', tone: 'red' })).then(refresh) } }),
+      });
+    } catch {
+      toast({ title: 'Cadangan tidak bisa dihapus', icon: 'alert', tone: 'red' });
+    }
+    refresh();
   };
 
   const loadSnaps = async () => {
@@ -125,6 +140,10 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
       if (isSealed(text)) return setSealed({ text, then: (j) => void importJson(file, j) });
       const { data, skipped } = parseBackupText(text);
       const r = actions.importData(data);
+      // Impor menggabungkan yang terbaru, jadi kebiasaan yang dihapus setelah cadangan dibuat tetap terhapus. Katakan itu dan tawarkan pemulihan penuh.
+      const now = getState().habits;
+      const gone = data.habits.filter((h) => !h.deleted && now[h.id]?.deleted).length;
+      if (gone) return setKept({ n: gone, pending: { title: file.name, data, source: 'berkas' } });
       toast({ title: 'Impor selesai', body: `${r.habits} kebiasaan, ${r.checkins} check-in diperbarui${skipped ? `, ${skipped} record tidak valid dilewati` : ''}.`, icon: 'upload' });
     } catch (e) {
       toast({ title: 'Impor gagal', body: (e as Error).message, icon: 'alert', tone: 'red' });
@@ -168,7 +187,7 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
                   <Glyph name="database" size={18} />
                   <span className="grow"><strong>{fmtTime(f.at)}</strong><span className="muted small">{fmtSize(f.size)}</span></span>
                   <button className="btn ghost small" onClick={() => void openLocal(f)} aria-label={`Pulihkan cadangan ${fmtTime(f.at)}`}>Pulihkan</button>
-                  <button className="icon-btn small" onClick={() => void deleteBackup(f.name).then(refresh)} aria-label={`Hapus cadangan ${fmtTime(f.at)}`}><Icon name="trash" size={16} /></button>
+                  <button className="icon-btn small" onClick={() => void remove(f)} aria-label={`Hapus cadangan ${fmtTime(f.at)}`}><Icon name="trash" size={16} /></button>
                 </li>
               ))}
               {files.length > 3 && <li className="more"><button className="link" onClick={() => setShowAll(!showAll)}>{showAll ? 'Tampilkan lebih sedikit' : `Lihat semua (${files.length})`}</button></li>}
@@ -221,6 +240,18 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
       </div>
 
       {sealed && <UnsealDialog text={sealed.text} onClose={() => setSealed(null)} onOpen={(j) => { setSealed(null); sealed.then(j); }} />}
+      {kept && (
+        <Modal title={`${kept.n} kebiasaan tidak ikut kembali`} onClose={() => setKept(null)}>
+          <div className="form">
+            <p>Berkas ini memuat {kept.n} kebiasaan yang sudah kamu hapus. Impor hanya menambah isi yang lebih baru, jadi yang dihapus tetap terhapus. Selebihnya sudah diimpor.</p>
+            <p className="muted small">Untuk mendapatkannya lagi, pulihkan seluruh data ke isi berkas ini.</p>
+            <div className="btn-row">
+              <button className="btn ghost" onClick={() => setKept(null)}>Biarkan</button>
+              <button className="btn primary" onClick={() => { setPending(kept.pending); setKept(null); }}>Pulihkan dari berkas</button>
+            </div>
+          </div>
+        </Modal>
+      )}
       {pending && sum && (
         <Modal title="Pulihkan data?" onClose={() => setPending(null)}>
           <p>Kembalikan semua data ke {pending.source} <strong>{pending.title}</strong>: {sum.habits} kebiasaan dan {sum.checkins} check-in.</p>

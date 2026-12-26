@@ -1,6 +1,6 @@
 // Proses utama Electron: jendela aplikasi untuk Windows & Linux, ikon di system tray,
 // notifikasi native, dan opsi berjalan otomatis saat komputer menyala.
-const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, screen, session, shell } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -71,10 +71,21 @@ function show() {
   win.focus();
 }
 
+/** Ukuran dan letak jendela terakhir; letaknya dipakai hanya bila judulnya masih terjangkau di salah satu layar. */
+function savedBounds() {
+  const w = readPrefs().window;
+  if (!w || ![w.x, w.y, w.width, w.height].every(Number.isInteger)) return { width: 1280, height: 820 };
+  const reachable = screen.getAllDisplays().some(({ workArea: a }) =>
+    Math.min(w.x + w.width, a.x + a.width) - Math.max(w.x, a.x) >= 120 && w.y >= a.y - 10 && w.y < a.y + a.height - 60);
+  return { width: Math.max(380, w.width), height: Math.max(560, w.height), ...(reachable && { x: w.x, y: w.y }) };
+}
+function saveBounds() {
+  if (win && !win.isDestroyed()) writePrefs({ ...readPrefs(), window: { ...win.getNormalBounds(), maximized: win.isMaximized() } });
+}
+
 function createWindow(forceShow = false) {
   win = new BrowserWindow({
-    width: 1280,
-    height: 820,
+    ...savedBounds(),
     minWidth: 380,
     minHeight: 560,
     show: forceShow || !startHidden,
@@ -92,10 +103,16 @@ function createWindow(forceShow = false) {
       backgroundThrottling: false,
     },
   });
+  // maximize() ikut menampilkan jendela, jadi tunggu sampai memang ditampilkan.
+  if (readPrefs().window?.maximized) {
+    if (win.isVisible()) win.maximize();
+    else win.once('show', () => win.maximize());
+  }
   win.loadFile(path.join(__dirname, 'web', 'index.html'));
 
   // Tutup jendela = sembunyikan ke tray (pengingat tetap jalan). Keluar lewat menu tray.
   win.on('close', (e) => {
+    saveBounds();
     if (quitting || !tray) return;
     e.preventDefault();
     win.hide();

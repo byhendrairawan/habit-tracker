@@ -110,8 +110,9 @@ export function CategoryManager({ onClose }: { onClose: () => void }) {
     actions.reorderCategories(ids);
   };
   const remove = (c: Category) => {
+    const used = habits.filter((h) => h.category && catKey(h.category) === catKey(c.name)).map((h) => h.id);
     const n = actions.deleteCategory(c.id, c.id.startsWith('orphan:') ? c.name : undefined) ?? 0;
-    toast({ title: `Kategori ${c.name} dihapus`, body: n ? `${n} kebiasaan kini tanpa kategori.` : undefined, icon: 'tag' });
+    toast({ title: `Kategori ${c.name} dihapus`, body: n ? `${n} kebiasaan kini tanpa kategori.` : undefined, icon: 'undo', ttl: 8000, action: { label: 'Urungkan', run: () => actions.undeleteCategory(c, used) } });
   };
 
   if (editing) return <CategoryEditor initial={editing.cat} isNew={editing.isNew} onClose={() => setEditing(null)} />;

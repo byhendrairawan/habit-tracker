@@ -1,6 +1,6 @@
 import { addDays } from './dates';
 import { type CheckInIndex, isAvoid } from './schedule';
-import { type DayScore, completionRate, habitStreak, series, totalCheckIns } from './stats';
+import { type DayScore, completionRate, habitStreak, rateToDate, series, totalCheckIns } from './stats';
 import type { DateKey, Habit } from './types';
 
 export interface YearRecap {
@@ -44,6 +44,8 @@ export function yearRecap(habits: Habit[], idx: CheckInIndex, year: number, toda
     const days = [...(idx.get(h.id) ?? [])].filter(([d]) => d >= from && d <= to);
     if (days.length) own.set(h.id, new Map(days));
   }
+  // Hari ini baru dihitung bila hasilnya sudah pasti, supaya angkanya tidak turun tiap pagi.
+  const rate = (a: DateKey, b: DateKey) => (b >= todayKey ? rateToDate(active, own, a, todayKey) : completionRate(active, own, a, b));
   const days: DayScore[] = from <= to ? series(active, own, from, to) : [];
   const due = days.filter((d) => d.due > 0);
   const months = Array.from({ length: 12 }, (_, m) => {
@@ -51,7 +53,7 @@ export function yearRecap(habits: Habit[], idx: CheckInIndex, year: number, toda
     if (a > to) return null;
     const next = m === 11 ? `${year + 1}-01-01` : `${year}-${String(m + 2).padStart(2, '0')}-01`;
     const b = addDays(next, -1);
-    return completionRate(active, own, a, b > to ? to : b);
+    return rate(a, b);
   });
   let bestMonth: number | null = null;
   months.forEach((r, i) => {
@@ -70,6 +72,6 @@ export function yearRecap(habits: Habit[], idx: CheckInIndex, year: number, toda
     activeDays: days.filter((d) => d.done > 0).length,
     scheduledDays: due.length,
     perfectDays: due.filter((d) => d.done >= d.due).length,
-    rate: from <= to ? completionRate(active, own, from, to) : null,
+    rate: from <= to ? rate(from, to) : null,
   };
 }

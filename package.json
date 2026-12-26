@@ -1,7 +1,7 @@
 {
   "name": "habit-tracker",
   "private": true,
-  "version": "1.18.0",
+  "version": "1.19.0",
   "description": "Habitku lintas platform (Android, Windows, Linux, Web) dengan sinkronisasi data",
   "workspaces": [
     "packages/*",
