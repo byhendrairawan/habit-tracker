@@ -1,3 +1,5 @@
+import { useStore } from '../lib/store';
+import { Sticker } from '../components/Sticker';
 import { type DayScore, activeDayStreak, addDays, badges, weekStart, bestActiveDayStreak, completionRate, weekTrend, habitStreak, identities, isAvoid, lastWeekStart, rateToDate, recapYear, series, totalCheckIns } from '@habit/core';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityCalendar, TrendLine, WeekBars } from '../components/Charts';
@@ -75,6 +77,7 @@ function useFreshBadges(earnedIds: string[], titles: Record<string, string>) {
 export function Progress({ onAdd, onToday }: { onAdd: () => void; onToday: () => void }) {
   const { habits, idx } = useData();
   const t = useToday();
+  const ceria = useStore((s) => s.settings.look) === 'ceria';
   const [range, setRange] = useState<30 | 90>(30);
   const [cat, setCat] = useState('');
   const [sharing, setSharing] = useState(false);
@@ -126,6 +129,8 @@ export function Progress({ onAdd, onToday }: { onAdd: () => void; onToday: () =>
     total: totalCheckIns(activeCat ? active : habits, idx),
     week: series(active, idx, addDays(t, -6), t),
   }, [blank, tab, active, activeCat, habits, idx, t, range]);
+  const weekDue = sum ? sum.week.reduce((n, d) => n + d.due, 0) : 0;
+  const weekRate = sum && weekDue ? sum.week.reduce((n, d) => n + d.done, 0) / weekDue : null;
   const charts = useMemo(() => blank || tab !== 'grafik' ? null : {
     trend: settledDays(series(active, idx, addDays(t, -(range - 1)), t)),
     heat: series(active, idx, weekStart(addDays(t, -7 * 52)), t),
@@ -184,6 +189,7 @@ export function Progress({ onAdd, onToday }: { onAdd: () => void; onToday: () =>
             <div className="card bars-card">
               <h2 className="card-title">7 hari terakhir</h2>
               <WeekBars data={sum.week} />
+              {ceria && weekRate !== null && <Sticker value={`${Math.round(weekRate * 100)}%`} tone="coral">rata-rata</Sticker>}
             </div>
             <div className="card">
               <h2 className="card-title">Catatan minggu ini</h2>

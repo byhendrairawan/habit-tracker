@@ -109,6 +109,7 @@ export function App() {
   }, []);
 
   const accent = useStore((s) => s.settings.accent);
+  const look = useStore((s) => s.settings.look);
   const amoled = useStore((s) => s.settings.amoled);
   const fontStyle = useStore((s) => s.settings.fontStyle);
   const textSize = useStore((s) => s.settings.textSize);
@@ -122,14 +123,18 @@ export function App() {
   useEffect(() => {
     const el = document.documentElement;
     el.dataset.theme = theme === 'system' ? (prefersDark ? 'dark' : 'light') : theme;
-    if (accent && accent !== 'evergreen') el.dataset.accent = accent;
+    if (look === 'ceria') el.dataset.look = look;
+    else delete el.dataset.look;
+    // Ceria punya palet sendiri; aksen tersimpan dan berlaku lagi saat kembali ke Tenang.
+    if (accent && accent !== 'evergreen' && look !== 'ceria') el.dataset.accent = accent;
     else delete el.dataset.accent;
     if (amoled) el.dataset.amoled = '1';
     else delete el.dataset.amoled;
     // Warna bilah status/judul (Android, PWA) mengikuti latar aktif.
-    const bg = getComputedStyle(el).getPropertyValue('--bg').trim();
+    const main = document.querySelector('main');
+    const bg = (main && getComputedStyle(main).getPropertyValue('--band').trim()) || getComputedStyle(el).getPropertyValue('--bg').trim();
     if (bg) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', bg));
-  }, [theme, prefersDark, accent, amoled]);
+  }, [theme, prefersDark, look, accent, amoled, route]);
 
   useEffect(() => startAutoSync(), []);
   useEffect(() => startAutoBackup(), []);
@@ -240,7 +245,7 @@ export function App() {
         </div>
       </aside>
 
-      <main id="main" tabIndex={-1}>
+      <main id="main" tabIndex={-1} data-route={route}>
         {ended && route !== 'settings' && (
           <div className="strip ended" role="status">
             <Icon name="cloudOff" size={18} />

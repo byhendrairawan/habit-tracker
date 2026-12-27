@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { loadLang } from './lib/i18n';
 import './fonts';
 import './styles.css';
+import './ceria.css';
 
 // Kamus dulu, baru aplikasinya: sebagian teks disusun sekali saat modulnya dimuat.
 void loadLang().catch(() => undefined).then(async () => {

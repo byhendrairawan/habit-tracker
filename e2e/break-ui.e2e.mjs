@@ -18,6 +18,10 @@ const SIZES = [
   ['HP 320 tampilan minggu', { width: 320, height: 700 }, { todayView: 'week', textSize: 'l', holiday: '2026-01-01/2099-01-01' }],
   ['HP 320 tampilan bulan', { width: 320, height: 700 }, { todayView: 'month', textSize: 'l' }],
   ['komputer 1280', { width: 1280, height: 850 }, {}],
+  ['Ceria, HP 320 huruf besar', { width: 320, height: 700 }, { look: 'ceria', textSize: 'l', theme: 'dark', groupBy: 'category' }],
+  ['Ceria, HP 390', { width: 390, height: 844 }, { look: 'ceria' }],
+  ['Ceria, HP 320 tampilan bulan', { width: 320, height: 700 }, { look: 'ceria', todayView: 'month' }],
+  ['Ceria, komputer 1280', { width: 1280, height: 850 }, { look: 'ceria' }],
 ];
 
 async function open(viewport, state) {

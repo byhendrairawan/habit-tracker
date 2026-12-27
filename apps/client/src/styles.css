@@ -828,6 +828,18 @@ main:focus-visible { outline: none; }
 .accent-opt { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px; min-height: 40px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface); font-weight: 500; font-size: var(--fs-2); }
 .accent-opt i { width: 18px; height: 18px; border-radius: 50%; display: block; }
 .accent-opt.on { border-color: var(--primary); background: var(--primary-soft); }
+/* Pilihan gaya tampilan: contoh kecil tiap gaya. */
+.look-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.look-opt { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); text-align: left; }
+.look-opt.on { border-color: var(--primary); background: var(--primary-soft); }
+.look-opt strong { font-size: var(--fs-3); }
+.look-art { display: grid; grid-template-rows: 12px 1fr 1fr; gap: 3px; flex-shrink: 0; width: 34px; height: 40px; padding: 0 0 4px; overflow: hidden; border-radius: 7px; border: 1px solid #d9ddd9; background: #f5f6f4; }
+.look-art i { margin: 0 4px; border-radius: 3px; background: #fff; border: 1px solid #d9ddd9; }
+.look-art i:first-child { margin: 0; border: 0; border-radius: 0; background: #1e6b47; }
+[data-look-sample='ceria'] .look-art { border-color: #17171a; background: #f8f3ea; }
+[data-look-sample='ceria'] .look-art i { border-color: #17171a; background: #a9c5ef; }
+[data-look-sample='ceria'] .look-art i:first-child { background: #7fcab3; }
+[data-look-sample='ceria'] .look-art i:last-child { background: #fcbd92; }
 [data-accent-swatch='evergreen'] i { background: #1e6b47; }
 [data-accent-swatch='terracotta'] i { background: #b4532a; }
 [data-accent-swatch='ocean'] i { background: #1f6390; }

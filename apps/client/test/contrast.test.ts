@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
  * Cek kontras WCAG untuk setiap kombinasi aksen × terang/gelap/AMOLED (D6).
  * Membaca nilai variabel langsung dari styles.css agar ikut gagal bila warna diubah.
  */
-const css = readFileSync(resolve(__dirname, '../src/styles.css'), 'utf8');
+const css = ['styles.css', 'ceria.css'].map((f) => readFileSync(resolve(__dirname, '../src', f), 'utf8')).join('\n');
 
 function block(selector: string): Record<string, string> {
   const esc = selector.replace(/[[\]'()*.]/g, '\\$&');
@@ -43,11 +43,28 @@ function palette(accent: string, mode: (typeof modes)[number]) {
   return p;
 }
 
+function ceria(mode: (typeof modes)[number]) {
+  const p = { ...palette('evergreen', mode === 'light' ? 'light' : 'dark'), ...block("[data-look='ceria']") };
+  if (mode !== 'light') Object.assign(p, block("[data-look='ceria'][data-theme='dark']"));
+  if (mode === 'amoled') Object.assign(p, block("[data-look='ceria'][data-theme='dark'][data-amoled]"));
+  return p;
+}
+
+describe('gaya Ceria', () => {
+  for (const m of modes) {
+    it(`tinta terbaca di semua blok warna · ${m}`, () => {
+      const p = ceria(m);
+      const bad = ['mint', 'coral', 'peach', 'blue', 'mint-l', 'peach-l', 'blue-l', 'coral-l'].filter((k) => !(ratio(p['ink-c']!, p[k]!) >= 7));
+      expect(bad).toEqual([]);
+    });
+  }
+});
+
 describe('kontras warna', () => {
-  for (const a of accents) {
+  for (const a of ['ceria', ...accents]) {
     for (const m of modes) {
       it(`${a} · ${m}`, () => {
-        const p = palette(a, m);
+        const p = a === 'ceria' ? ceria(m) : palette(a, m);
         const checks: [string, string, string, number][] = [
           ['teks di latar', p.text!, p.bg!, 7],
           ['teks di kartu', p.text!, p.surface!, 7],

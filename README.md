@@ -109,6 +109,13 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Gaya tampilan Ceria (v1.22)
+
+- Pengaturan › Tampilan › Gaya tampilan: **Tenang** (bawaan, tidak berubah) atau **Ceria** (krem hangat, satu blok warna per layar, garis tinta tipis, stiker). Tersimpan di `settings.look` dan ikut tersinkron.
+- Semua aturannya ada di `apps/client/src/ceria.css`, dibatasi `[data-look='ceria']`. Ceria memakai Poppins dan palet sendiri, jadi pilihan warna aksen disembunyikan selama gaya ini aktif.
+- Stiker (`components/Sticker.tsx`) hanya untuk angka milik pengguna, bukan ajakan.
+- Widget Android dan gambar rekap yang dibagikan masih memakai warna lama.
+
 ### Sepuluh fitur baru (v1.21)
 
 - **Jam pergantian hari** di Pengaturan > Tampilan, untuk yang sering tidur lewat tengah malam.

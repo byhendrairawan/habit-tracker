@@ -5,6 +5,8 @@ import { type Packed, type PackedPoints, packCheckIns, packPoints, unpackCheckIn
 import { toast } from './toast';
 
 export type Theme = 'system' | 'light' | 'dark';
+/** Gaya tampilan: 'tenang' (netral, satu aksen) atau 'ceria' (blok warna, garis tinta, stiker). */
+export type Look = 'tenang' | 'ceria';
 export type Accent = 'evergreen' | 'terracotta' | 'ocean' | 'lavender' | 'mono';
 export type SyncStatus = 'idle' | 'syncing' | 'ok' | 'error' | 'offline';
 export type GroupBy = 'time' | 'category';
@@ -46,7 +48,9 @@ export interface Settings {
   updateCheck: boolean;
   /** Bunyi "tik" lembut saat mencentang. */
   sound: boolean;
-  /** Palet warna aksen. */
+  /** Gaya tampilan. */
+  look: Look;
+  /** Palet warna aksen (hanya di gaya Tenang; Ceria punya palet sendiri). */
   accent: Accent;
   /** Hitam pekat untuk layar AMOLED (hanya di tema gelap). */
   amoled: boolean;
@@ -86,7 +90,7 @@ export interface Settings {
 }
 
 /** Setelan yang ikut tersinkron antar perangkat; sisanya khusus perangkat ini. */
-export const SYNCED_PREFS = ['name', 'theme', 'accent', 'groupBy', 'fontStyle', 'textSize', 'dailySummary', 'summaryTime', 'milestones', 'sound', 'holiday', 'quotes',
+export const SYNCED_PREFS = ['name', 'theme', 'look', 'accent', 'groupBy', 'fontStyle', 'textSize', 'dailySummary', 'summaryTime', 'milestones', 'sound', 'holiday', 'quotes',
   'dayStart', 'city', 'salatMethod', 'salatAdjust', 'salatLead', 'ramadan', 'sahurLead', 'buka', 'fastBefore'] as const;
 type SyncedKey = (typeof SYNCED_PREFS)[number];
 
@@ -165,7 +169,7 @@ function initial(): State {
     ended: null,
     settings: {
       name: '', theme: 'system', reminders: false, server: DEFAULT_SERVER, dailySummary: false, summaryTime: '20:00', milestones: true, updateCheck: true,
-      sound: false, accent: 'evergreen', amoled: false, groupBy: 'time', todayView: 'day', fontStyle: 'modern', textSize: 'm', backup: 'daily', lock: null, onboarded: false, holiday: '', quotes: true,
+      sound: false, look: 'tenang', accent: 'evergreen', amoled: false, groupBy: 'time', todayView: 'day', fontStyle: 'modern', textSize: 'm', backup: 'daily', lock: null, onboarded: false, holiday: '', quotes: true,
       dayStart: 0, city: '', salatMethod: 'kemenag', salatAdjust: '0,0,0,0,0', salatLead: 0, ramadan: '', sahurLead: 60, buka: true, fastBefore: 0,
     },
     sync: { status: 'idle', lastSyncAt: null, error: null },

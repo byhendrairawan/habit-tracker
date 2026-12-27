@@ -1,0 +1,127 @@
+/* Gaya Ceria (Pengaturan › Gaya tampilan): krem hangat, satu blok warna per layar, garis tinta tipis, stiker untuk angka penting.
+   Semua aturan dibatasi [data-look='ceria'], jadi gaya Tenang di styles.css tidak berubah. */
+[data-look='ceria'] {
+  --mint: #7fcab3; --coral: #f8a5a0; --peach: #fcbd92; --blue: #a9c5ef; --mint-l: #cfeee3; --peach-l: #fde0cb; --blue-l: #dbe7fa; --coral-l: #fcd9d6;
+  --ink-c: #17171a; --line: #17171a;
+  --bg: #f8f3ea; --surface: #fffbf4; --surface-2: #f3ebde; --surface-3: #e8dfcf; --text: #17171a; --muted: #55524d; --faint: #67635c;
+  --border: #8b857a; --hairline: #e4dac9; --primary: #17674f; --primary-strong: #11533f; --primary-deep: #0d4030; --primary-soft: #cfeee3; --on-primary: #fff;
+  --accent: #a3531b; --accent-soft: #fde0cb; --danger: #b3322c; --ring-track: var(--surface-3); --control: #17171a;
+  --heat-0: #efe6d8; --heat-1: #d8efe6; --heat-2: #b3dfd0; --heat-3: #7fcab3; --heat-4: #46a78a; --heat-5: #17674f;
+  --shadow-lg: 0 2px 0 rgb(23 23 26 / .12), 0 16px 32px -10px rgb(23 23 26 / .3);
+  --r-sm: 12px; --radius-sm: 12px; --radius: 18px; --r-xl: 24px; --display-ls: -0.025em; --tabbar-h: 66px;
+  --sans-ui: Poppins, 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+}
+[data-look='ceria'][data-theme='dark'] {
+  --bg: #1c1a20; --surface: #28252d; --surface-2: #322e38; --surface-3: #433e4a; --text: #f8f3ea; --muted: #bfb8b0; --faint: #a39c95;
+  --border: #756e7a; --hairline: #3e3945; --line: #0b0a0d; --primary: #8bd6bf; --primary-strong: #a9e4d2; --primary-deep: #2f7d67; --primary-soft: #24463c; --on-primary: #10221c;
+  --accent: #fcbd92; --accent-soft: #4a3527; --danger: #ff9a92; --control: #a39c95; --ring-track: var(--surface-3);
+  --heat-0: #37323d; --heat-1: #2c4a41; --heat-2: #2f5a4e; --heat-3: #35735f; --heat-4: #66b79f; --heat-5: #9fe3cf;
+}
+[data-look='ceria']:not([data-font='serif']) { --display-w: 700; }
+[data-look='ceria'][data-theme='dark'][data-amoled] { --bg: #000; --surface: #121014; --surface-2: #1d1a20; --surface-3: #2d2932; --border: #5d5762; --hairline: #29252d; --line: #3a3540; }
+html[data-look='ceria'] { overflow-x: clip; }
+[data-look='ceria'] body { overflow-x: clip; }
+
+/* Pita berwarna di atas tiap layar, satu warna per layar */
+[data-look='ceria'] .screen { position: relative; }
+[data-look='ceria'] .screen::before {
+  content: ''; position: absolute; z-index: -1; top: calc(-1 * max(20px, env(safe-area-inset-top))); left: -16px; right: -16px; height: calc(148px + max(20px, env(safe-area-inset-top))); background: var(--band);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 170' preserveAspectRatio='none'%3E%3Cpath d='M0 0H400V128C350 176 285 150 220 134C140 114 70 118 0 160Z'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+}
+[data-look='ceria'] main { position: relative; z-index: 0; }
+[data-look='ceria'] main[data-route='today'] { --band: var(--mint); } [data-look='ceria'] main[data-route='habits'] { --band: var(--peach); }
+[data-look='ceria'] main[data-route='progress'] { --band: var(--coral); } [data-look='ceria'] main[data-route='settings'] { --band: var(--blue); }
+[data-look='ceria'] .screen-head, [data-look='ceria'] .screen-head .icon-btn { color: var(--ink-c); }
+[data-look='ceria'] .screen-head .icon-btn:hover:not(:disabled) { background: rgb(255 255 255 / .35); color: var(--ink-c); }
+[data-look='ceria'] .screen-head .btn { background: #fffbf4; border-color: var(--ink-c); color: var(--ink-c); }
+[data-look='ceria'] .screen-head .subtitle { color: #33302c; }
+
+/* Kartu dan garis tinta */
+[data-look='ceria'] :is(.card, .habit-list, .manage-list, .hero, .strip, .week-view, .month-view, .side-today) { border: 1.25px solid var(--line); box-shadow: 0 2px 5px rgb(23 23 26 / .1); }
+[data-look='ceria'] .card .card { box-shadow: none; }
+[data-look='ceria'] .card-title { font-size: var(--fs-4); font-weight: 600; }
+[data-look='ceria'] .group-title { font-size: var(--fs-4); }
+[data-look='ceria'] .habit-name { font-weight: 600; }
+
+/* Kepingan tanggal: bulat bergaris */
+[data-look='ceria'] .date-nav { background: var(--surface); border: 1.25px solid var(--line); border-radius: var(--radius); padding: 6px 4px; box-shadow: 0 2px 5px rgb(23 23 26 / .1); }
+[data-look='ceria'] .day.sel .day-ring { background: var(--coral); color: var(--ink-c); box-shadow: inset 0 0 0 1.25px var(--ink-c); }
+[data-look='ceria'] .day-ring svg circle:first-child { stroke: var(--surface-3); }
+
+/* Ringkasan */
+[data-look='ceria'] .hero { background: var(--blue); }
+[data-look='ceria'] .hero-scene { --sky: var(--blue); --ink: var(--ink-c); --ink-2: #2f3440; --ring: var(--ink-c); --ring-bg: #fffbf4; background: var(--blue); color: var(--ink-c); border-radius: 16px; }
+[data-look='ceria'] .hero:has(.sticker) .hero-head { padding-right: 112px; }
+[data-look='ceria'] .hero-title { font-size: calc(20px * var(--ts)); }
+
+/* Stiker */
+.sticker { position: absolute; right: 2px; top: 50%; width: 108px; height: 108px; display: grid; place-items: center; text-align: center; color: #17171a; transform: translateY(-52%) rotate(8deg); pointer-events: none; filter: drop-shadow(0 2px 3px rgb(23 23 26 / .22)); z-index: 2; }
+.sticker svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.sticker .edge { fill: #fff; stroke: #fff; stroke-width: 6; stroke-linejoin: round; } .sticker .fill { stroke: #17171a; stroke-width: 1; stroke-linejoin: round; }
+.sticker[data-tone='peach'] .fill { fill: #fcbd92; } .sticker[data-tone='coral'] .fill { fill: #f8a5a0; }
+.sticker > span { position: relative; display: flex; flex-direction: column; max-width: 68px; line-height: 1.15; } .sticker strong { font-size: 23px; font-weight: 700; line-height: 1.05; } .sticker small { font-size: 12px; font-weight: 500; }
+[data-look='ceria'] .bars-card { position: relative; background: var(--mint); color: var(--ink-c); }
+[data-look='ceria'] .bars-card .card-title { padding-right: 100px; min-height: 58px; align-items: flex-start; }
+[data-look='ceria'] .bars-card .sticker { top: -14px; right: -4px; transform: rotate(8deg); }
+[data-look='ceria'] .bars-card :is(.bar-num, .bar-label, .muted) { color: var(--ink-c); }
+[data-look='ceria'] .bars-card .bar-track { background: rgb(255 255 255 / .28); }
+[data-look='ceria'] .bar-fill { background: #fffbf4; border: 1.25px solid var(--ink-c); border-radius: 6px 6px 0 0; }
+[data-look='ceria'] .bar-col.is-today .bar-fill { background: var(--coral); }
+
+/* Tombol, pilihan, tab */
+[data-look='ceria'] :is(.btn, .chip, .back-today) { border-radius: 999px; border-color: var(--line); font-weight: 600; }
+[data-look='ceria'][data-theme='dark'] main > .screen > :not(.screen-head) :is(.btn, .chip, .back-today) { border-color: var(--border); }
+[data-look='ceria'] :is(.btn.primary, .btn.primary:hover:not(:disabled)) { background: var(--mint); color: var(--ink-c); border-color: var(--ink-c); }
+[data-look='ceria'] .segmented { background: var(--surface); border: 1.25px solid var(--line); border-radius: 999px; }
+[data-look='ceria'] .segmented button { border-radius: 999px; }
+[data-look='ceria'] .segmented button.on { background: var(--peach); color: var(--ink-c); }
+[data-look='ceria'] .chip.on { background: var(--mint); color: var(--ink-c); border-color: var(--ink-c); }
+[data-look='ceria'] .weekday-pick button.on { background: var(--mint); color: var(--ink-c); border-color: var(--ink-c); }
+[data-look='ceria'] .toggle { border-color: var(--line); background: var(--surface-3); } [data-look='ceria'] .toggle::after { box-shadow: 0 0 0 1.25px #17171a; top: 2px; }
+[data-look='ceria'] .toggle:checked { background: var(--mint); }
+[data-look='ceria'] .p-tabs { background: transparent; border: 0; gap: 8px; padding-top: 4px; padding-bottom: 4px; }
+[data-look='ceria'] .p-tabs button { background: var(--surface); border: 1.25px solid var(--line); border-radius: 999px; padding: 0 14px; min-height: 40px; color: var(--text); }
+[data-look='ceria'] .p-tabs button.on { background: var(--ink-c); color: #fffbf4; } [data-look='ceria'][data-theme='dark'] .p-tabs button.on { background: #fffbf4; color: var(--ink-c); }
+[data-look='ceria'] .check-btn { border-width: 1.5px; }
+[data-look='ceria'] .check-btn.on:not(:has(.ring)) { background: var(--mint); border-color: var(--ink-c); color: var(--ink-c); }
+
+/* Ubin ikon memakai empat warna tema */
+[data-look='ceria'] .tile { border-radius: 50%; border: 1.25px solid var(--ink-c); color: var(--ink-c); background: color-mix(in srgb, var(--habit) 42%, #fff); }
+[data-look='ceria'] .chip .tile { border-radius: 50%; }
+
+/* Angka progres: empat blok warna */
+[data-look='ceria'] .stats-grid { gap: 12px; background: none; border: 0; box-shadow: none; overflow: visible; }
+[data-look='ceria'] .stats-grid > .stat { border: 1.25px solid var(--line); border-radius: var(--radius); color: var(--ink-c); background: var(--blue); }
+[data-look='ceria'] .stats-grid > .stat:nth-child(2) { background: var(--peach); } [data-look='ceria'] .stats-grid > .stat:nth-child(3) { background: var(--coral-l); } [data-look='ceria'] .stats-grid > .stat:nth-child(4) { background: var(--mint-l); }
+[data-look='ceria'] .stats-grid > .stat .muted { color: #33302c; } [data-look='ceria'] .stat-value { font-weight: 700; font-size: calc(28px * var(--ts)); }
+[data-look='ceria'] .trend-line { stroke: var(--text); stroke-width: 1.75; stroke-dasharray: 2 4; } [data-look='ceria'] .trend-area { fill: var(--coral); opacity: .45; } [data-look='ceria'] .trend-dot { fill: var(--coral); stroke: var(--text); }
+
+/* Catatan hari: kertas tempel dengan sudut terlipat */
+[data-look='ceria'] .day-note { position: relative; background: linear-gradient(315deg, transparent 19px, #17171a 19px, #17171a 20.5px, var(--blue-l) 20.5px); border: 0; filter: drop-shadow(0 0 .6px #17171a) drop-shadow(0 0 .6px #17171a) drop-shadow(0 2px 2px rgb(23 23 26 / .14)); box-shadow: none; color: var(--ink-c); border-radius: 6px; padding-bottom: 14px; }
+[data-look='ceria'] .day-note::after { content: ''; position: absolute; right: 0; bottom: 0; width: 28px; height: 28px; background: linear-gradient(135deg, var(--blue) 50%, transparent 50%); }
+[data-look='ceria'] .day-note :is(.link, .mood-dot, .muted) { color: var(--ink-c); }
+
+/* Bilah bawah persik */
+[data-look='ceria'] .tabbar { background: var(--peach); border-top: 1.25px solid var(--line); }
+[data-look='ceria'] .tab { color: var(--ink-c); font-weight: 500; } [data-look='ceria'] .tab.on { color: var(--ink-c); font-weight: 700; }
+[data-look='ceria'] .tab.on .tab-ic { color: #0f5a45; }
+[data-look='ceria'] .tab-fab { background: var(--mint); color: var(--ink-c); border: 1.25px solid var(--ink-c); border-radius: 50%; width: 48px; height: 48px; }
+@media (min-width: 760px) {
+  [data-look='ceria'] .sidebar { background: var(--peach); border-right: 1.25px solid var(--line); color: var(--ink-c); }
+  [data-look='ceria'] .side-nav button, [data-look='ceria'] .sidebar :is(.side-search, .sync-badge, .side-today small) { color: var(--ink-c); }
+  [data-look='ceria'] .side-nav button.on { background: #fffbf4; color: var(--ink-c); border: 1.25px solid var(--ink-c); }
+  [data-look='ceria'] .side-search { border-color: var(--ink-c); border-radius: 999px; background: #fffbf4; }
+  [data-look='ceria'] .side-today { background: #fffbf4; color: var(--ink-c); --ring-track: #e8dfcf; --primary: #17674f; }
+  [data-look='ceria'] .sidebar kbd { background: #fffbf4; color: var(--ink-c); }
+  [data-look='ceria'] .screen::before { top: -36px; left: -40px; right: -40px; height: 190px; }
+}
+@media (max-width: 430px) { [data-look='ceria'] .title { font-size: calc(25px * var(--ts)); } }
+[data-look='ceria'] .screen.habits::before { height: calc(108px + max(20px, env(safe-area-inset-top))); }
+[data-look='ceria'] .p-tabs { position: static; }
+@media (max-width: 760px) { [data-look='ceria'] .p-tabs { gap: 6px; } [data-look='ceria'] .p-tabs button { padding: 0 10px; font-size: var(--fs-2); } }
+[data-look='ceria'] .bars-card .card-title { min-height: 80px; }
+[data-look='ceria'] .tab.on .tab-ic { background: var(--mint-l); }
+[data-look='ceria'][data-theme='dark'] { --mint: #6fb8a2; --coral: #e3918c; --peach: #e8a97e; --blue: #94b0da; }
+[data-look='ceria'] .screen-head .menu-wrap > button { color: var(--ink-c) !important; }
+[data-look='ceria'] .segmented button.on * { color: inherit; }
+@media (max-width: 350px) { [data-look='ceria'] .hero .sticker { width: 86px; height: 86px; right: -4px; } [data-look='ceria'] .hero .sticker strong { font-size: 18px; } [data-look='ceria'] .hero .sticker small { font-size: 10.5px; } [data-look='ceria'] .hero:has(.sticker) .hero-head { padding-right: 80px; gap: 10px; padding-left: 12px; } [data-look='ceria'] .hero-title { font-size: 17px; } }
