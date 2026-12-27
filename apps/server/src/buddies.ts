@@ -68,18 +68,21 @@ export function buddyRoutes(app: FastifyInstance, db: DB, auth: Pre, limited: ob
     const habits = idList(b.habits);
     if (!habits) return reply.code(400).send({ error: 'Pilih 1 sampai 12 kebiasaan' });
     const t = Date.now();
-    return db.tx(async (tx) => {
+    // Balasan dikirim setelah transaksi tersimpan. Bila dikirim dari dalamnya, kode bisa dipakai sebelum barisnya terlihat di Postgres.
+    const made = await db.tx(async (tx) => {
       if (tx.dialect === 'pg') await tx.get('SELECT 1 FROM users WHERE id = ? FOR NO KEY UPDATE', req.userId!);
       await tx.run('DELETE FROM buddies WHERE owner_id = ? AND viewer_id IS NULL AND code_expires < ?', req.userId!, t);
       const n = await tx.get<{ n: number }>('SELECT COUNT(*) AS n FROM buddies WHERE owner_id = ?', req.userId!);
-      if (Number(n!.n) >= MAX_LINKS) return reply.code(409).send({ error: `Paling banyak ${MAX_LINKS} teman` });
+      if (Number(n!.n) >= MAX_LINKS) return null;
       const id = randomUUID();
       const code = makeCode(8);
       const share = pickShare(b.share, habits);
       await tx.run('INSERT INTO buddies (id, owner_id, code, code_expires, habits, share, owner_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         id, req.userId!, code, t + INVITE_MS, JSON.stringify(habits), share && JSON.stringify(share), text(b.name, 40), t, t);
-      return reply.code(201).send({ id, code, expiresAt: t + INVITE_MS });
+      return { id, code, expiresAt: t + INVITE_MS };
     });
+    if (!made) return reply.code(409).send({ error: `Paling banyak ${MAX_LINKS} teman` });
+    return reply.code(201).send(made);
   });
 
   app.post('/api/buddies/join', { ...auth, ...limited }, async (req, reply) => {

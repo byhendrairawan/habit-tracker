@@ -17,7 +17,7 @@ import { SubTabs, useSubTab } from '../components/SubTabs';
 import { ApiError, api } from '../lib/api';
 import { timesFor } from '../lib/salat';
 import { desktopBridge, isNative, notificationPermission, notifyNow, platformName, requestNotificationPermission } from '../lib/platform';
-import { type Accent, type FontStyle, type Settings as SettingsT, type TextSize, type Theme, actions, getState, useStore } from '../lib/store';
+import { type Accent, type FontStyle, type Look, type Settings as SettingsT, type TextSize, type Theme, actions, getState, useStore } from '../lib/store';
 import { pendingCount, signOut, syncNow } from '../lib/sync';
 import { toast } from '../lib/toast';
 import { DEMO } from '../lib/demo';
@@ -45,6 +45,8 @@ function Row({ title, sub, children }: { title: string; sub?: ReactNode; childre
 }
 
 const FONTS: [FontStyle, string, string][] = [['modern', 'Modern', 'Plus Jakarta Sans'], ['serif', 'Serif', 'Judul Instrument Serif'], ['mudah', 'Mudah dibaca', 'Atkinson Hyperlegible']];
+
+const LOOKS: [Look, string][] = [['tenang', 'Tenang'], ['ceria', 'Ceria']];
 
 const ACCENTS: [Accent, string][] = [['evergreen', 'Evergreen'], ['terracotta', 'Terakota'], ['ocean', 'Samudra'], ['lavender', 'Lavender'], ['mono', 'Monokrom']];
 
@@ -137,6 +139,16 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
             <input value={settings.name} maxLength={40} onChange={(e) => actions.setSettings({ name: e.target.value })} placeholder="mis. Hendra" />
           </label>
           <fieldset className="field">
+            <legend>Gaya tampilan</legend>
+            <div className="look-pick">
+              {LOOKS.map(([k, l]) => (
+                <button key={k} className={`look-opt${settings.look === k ? ' on' : ''}`} data-look-sample={k} aria-pressed={settings.look === k} onClick={() => actions.setSettings({ look: k })}>
+                  <span className="look-art" aria-hidden="true"><i /><i /><i /></span><strong>{l}</strong>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="field">
             <legend>Tema</legend>
             <div className="segmented even">
               {([['system', 'Ikuti sistem'], ['light', 'Terang'], ['dark', 'Gelap']] as [Theme, string][]).map(([k, l]) => (
@@ -144,7 +156,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
               ))}
             </div>
           </fieldset>
-          <fieldset className="field">
+          {settings.look !== 'ceria' && <fieldset className="field">
             <legend>Warna aksen</legend>
             <div className="accent-pick">
               {ACCENTS.map(([k, l]) => (
@@ -153,13 +165,13 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
                 </button>
               ))}
             </div>
-          </fieldset>
+          </fieldset>}
           <fieldset className="field">
             <legend>Gaya huruf</legend>
             <div className="font-pick">
               {FONTS.map(([k, l, d]) => (
                 <button key={k} className={`font-opt${font === k ? ' on' : ''}`} data-font-sample={k} aria-pressed={font === k} onClick={() => actions.setSettings({ fontStyle: k })}>
-                  <span className="font-aa" aria-hidden="true">Aa</span><strong>{l}</strong><small>{d}</small>
+                  <span className="font-aa" aria-hidden="true">Aa</span><strong>{l}</strong><small>{k === 'modern' && settings.look === 'ceria' ? 'Poppins' : d}</small>
                 </button>
               ))}
             </div>

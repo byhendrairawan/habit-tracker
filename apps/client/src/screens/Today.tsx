@@ -27,6 +27,7 @@ import { InsightList } from '../components/Insights';
 import { DEMO, loadDemo } from '../lib/demo';
 import { lang } from '../lib/i18n';
 import { CountUp } from '../components/Flame';
+import { Sticker } from '../components/Sticker';
 import { Garden } from '../components/Garden';
 import { markRecapSeen, markYearSeen, monthLabel, recapRange, recapSeen, useReviewOffer, yearSeason, yearSeen } from '../lib/offers';
 import { lazyPart } from '../lib/parts';
@@ -56,6 +57,7 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   const groupBy = useStore((s) => s.settings.groupBy);
   const view = useStore((s) => s.settings.todayView);
   const quotes = useStore((s) => s.settings.quotes);
+  const ceria = useStore((s) => s.settings.look) === 'ceria';
   const cats = useCategories();
   const holiday = useHoliday();
   const exact = useExactOffer();
@@ -137,10 +139,11 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
               ? <h2 className="hero-title">Hari sempurna</h2>
               : !day.total ? <h2 className="hero-title">{day.items.length ? 'Tidak ada yang wajib' : 'Tidak ada jadwal'}</h2>
               : <h2 className="hero-title"><span className="hero-num">{day.done}</span> dari <span className="hero-num">{day.total}</span> kebiasaan</h2>}
-            <p className="hero-sub">{future ? 'Tanggal mendatang, belum bisa diisi.' : isToday && day.total && (week !== null || streak > 0) ? <><span title="Persentase kebiasaan selesai sejak Senin. Hari ini dihitung setelah dicentang.">{week === null ? '' : `${Math.round(week * 100)}% minggu ini${streak > 0 ? ', ' : ''}`}</span>{streak > 0 && <span title="Hari berturut-turut dengan minimal 75% kebiasaan selesai">{streak} hari beruntun</span>}</> : !day.total && day.items.some((i) => i.flexible) ? 'Yang fleksibel boleh diisi hari lain.' : !day.total && day.items.length ? 'Yang dilewati atau dihindari tidak dihitung.' : nextLine(next, day.total)}</p>
+            <p className="hero-sub">{future ? 'Tanggal mendatang, belum bisa diisi.' : isToday && day.total && (week !== null || streak > 0) ? <><span title="Persentase kebiasaan selesai sejak Senin. Hari ini dihitung setelah dicentang.">{week === null ? '' : `${Math.round(week * 100)}% minggu ini${streak > 0 && !ceria ? ', ' : ''}`}</span>{streak > 0 && !ceria && <span title="Hari berturut-turut dengan minimal 75% kebiasaan selesai">{streak} hari beruntun</span>}</> : !day.total && day.items.some((i) => i.flexible) ? 'Yang fleksibel boleh diisi hari lain.' : !day.total && day.items.length ? 'Yang dilewati atau dihindari tidak dihitung.' : nextLine(next, day.total)}</p>
           </div>
         </div>
       </div>
+      {ceria && isToday && streak > 0 && <Sticker value={String(streak)} tone="peach">hari beruntun</Sticker>}
     </section>
   );
   const viewRow = (

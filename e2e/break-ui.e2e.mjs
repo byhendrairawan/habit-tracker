@@ -18,6 +18,10 @@ const SIZES = [
   ['HP 320 tampilan minggu', { width: 320, height: 700 }, { todayView: 'week', textSize: 'l', holiday: '2026-01-01/2099-01-01' }],
   ['HP 320 tampilan bulan', { width: 320, height: 700 }, { todayView: 'month', textSize: 'l' }],
   ['komputer 1280', { width: 1280, height: 850 }, {}],
+  ['Ceria, HP 320 huruf besar', { width: 320, height: 700 }, { look: 'ceria', textSize: 'l', theme: 'dark', groupBy: 'category' }],
+  ['Ceria, HP 390', { width: 390, height: 844 }, { look: 'ceria' }],
+  ['Ceria, HP 320 tampilan bulan', { width: 320, height: 700 }, { look: 'ceria', todayView: 'month' }],
+  ['Ceria, komputer 1280', { width: 1280, height: 850 }, { look: 'ceria' }],
 ];
 
 async function open(viewport, state) {
@@ -120,6 +124,17 @@ try {
   }
 
   const phone = SIZES[0][1];
+  for (const look of ['tenang', 'ceria']) {
+    const d = await open(phone, worstCase({ settings: { look } }));
+    await d.page.goto(`${BASE}#kebiasaan`, { waitUntil: 'load' });
+    await (await d.page.waitForSelector('.manage-row .habit-main', { visible: true })).click();
+    await d.page.waitForSelector('[aria-modal="true"]', { visible: true });
+    const covered = await d.page.evaluate(() => !document.elementFromPoint(innerWidth / 2, innerHeight - 20)?.closest('.tabbar'));
+    if (!covered) problems.push(`${look}: menu bawah menimpa dialog`);
+    await d.ctx.close();
+  }
+  log('dialog berada di atas menu bawah');
+
   const empty = await open(phone, { ...worstCase(), habits: {}, checkins: {} });
   await visit(empty.page, 'daftar kosong');
   assert.deepEqual(empty.errors, [], 'daftar kosong: galat halaman');
