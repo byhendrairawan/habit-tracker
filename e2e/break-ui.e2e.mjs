@@ -124,6 +124,17 @@ try {
   }
 
   const phone = SIZES[0][1];
+  for (const look of ['tenang', 'ceria']) {
+    const d = await open(phone, worstCase({ settings: { look } }));
+    await d.page.goto(`${BASE}#kebiasaan`, { waitUntil: 'load' });
+    await (await d.page.waitForSelector('.manage-row .habit-main', { visible: true })).click();
+    await d.page.waitForSelector('[aria-modal="true"]', { visible: true });
+    const covered = await d.page.evaluate(() => !document.elementFromPoint(innerWidth / 2, innerHeight - 20)?.closest('.tabbar'));
+    if (!covered) problems.push(`${look}: menu bawah menimpa dialog`);
+    await d.ctx.close();
+  }
+  log('dialog berada di atas menu bawah');
+
   const empty = await open(phone, { ...worstCase(), habits: {}, checkins: {} });
   await visit(empty.page, 'daftar kosong');
   assert.deepEqual(empty.errors, [], 'daftar kosong: galat halaman');

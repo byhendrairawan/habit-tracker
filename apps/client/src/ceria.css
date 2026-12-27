@@ -28,7 +28,7 @@ html[data-look='ceria'] { overflow-x: clip; }
   content: ''; position: absolute; z-index: -1; top: calc(-1 * max(20px, env(safe-area-inset-top))); left: -16px; right: -16px; height: calc(148px + max(20px, env(safe-area-inset-top))); background: var(--band);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 170' preserveAspectRatio='none'%3E%3Cpath d='M0 0H400V128C350 176 285 150 220 134C140 114 70 118 0 160Z'/%3E%3C/svg%3E") 0 0 / 100% 100%;
 }
-[data-look='ceria'] main { position: relative; z-index: 0; }
+/* Jangan beri main z-index: dialog di dalamnya akan tertahan di bawah menu bawah. */
 [data-look='ceria'] main[data-route='today'] { --band: var(--mint); } [data-look='ceria'] main[data-route='habits'] { --band: var(--peach); }
 [data-look='ceria'] main[data-route='progress'] { --band: var(--coral); } [data-look='ceria'] main[data-route='settings'] { --band: var(--blue); }
 [data-look='ceria'] .screen-head, [data-look='ceria'] .screen-head .icon-btn { color: var(--ink-c); }
