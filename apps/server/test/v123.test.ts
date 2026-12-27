@@ -1,4 +1,5 @@
 import type { BuddyList, CheckIn, Habit, SyncResponse } from '@habit/core';
+import postgres from 'postgres';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { TEST_DB, resetDb } from './db';
@@ -109,6 +110,19 @@ describe('v1.21.0: teman penyemangat', () => {
     { id: 'h2', name: 'Tidak dipilih', icon: 'x', color: '#14857a', week: 'ddmddox', streak: 3, unit: 'days' },
   ] };
   const list = async (t: string) => (await get('/api/buddies', t)).json() as BuddyList;
+
+  // COMMIT diperlambat supaya balasan yang terkirim sebelum transaksi tersimpan selalu ketahuan.
+  it.runIf(TEST_DB !== ':memory:')('kode undangan bisa dipakai begitu balasannya diterima', async () => {
+    const sql = postgres(TEST_DB, { onnotice: () => {}, max: 1 });
+    await sql.unsafe(`CREATE FUNCTION lambat() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN PERFORM pg_sleep(0.3); RETURN NULL; END';
+      CREATE CONSTRAINT TRIGGER lambat AFTER INSERT ON buddies DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION lambat();`);
+    await sql.end();
+    const a = await register('a@contoh.id');
+    const b = await register('b@contoh.id');
+    const r = await post('/api/buddies', a, { habits: ['h1'], name: 'Hendra', share });
+    expect(r.statusCode).toBe(201);
+    expect((await post('/api/buddies/join', b, { code: r.json().code })).statusCode).toBe(200);
+  });
 
   it('undang, gabung, lihat, semangati, putus', async () => {
     const a = await register('a@contoh.id');
