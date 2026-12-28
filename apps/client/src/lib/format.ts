@@ -1,4 +1,5 @@
 import { type DateKey, type Frequency, type Habit, type TimeOfDay, addDays, fromKey, monthEnd, monthStart } from '@habit/core';
+import { lang } from './i18n';
 
 export const DAY_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 export const DAY_LONG = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -83,8 +84,10 @@ export const COLOR_NAME: Record<string, string> = { '#1e6b47': 'zamrud', '#2f6fb
 export const plainUnit = (u: string) => u === 'kali' || u === 'times';
 // i18n-on
 
-const NUM = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
-/** Angka gaya Indonesia: 100.000 dan 0,25. */
+/** Penulisan tanggal, jam, dan angka mengikuti bahasa aplikasi. */
+export const LOCALE = lang === 'en' ? 'en-GB' : 'id-ID';
+const NUM = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
+/** 100.000 dan 0,25; dalam bahasa Inggris 100,000 dan 0.25. */
 export const fmtNum = (n: number) => NUM.format(n);
 /** Potong nama panjang di tengah kalimat. */
 export const clip = (s: string, max = 24) => {

@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { locationLabel } from '../lib/backup';
+import { LOCALE } from '../lib/format';
 import { saveFile } from '../lib/files';
 import { biometricAvailable, eraseDevice, makeLock, openApp, unlockWithBiometric, unlockWithPin, validPin, verifyBiometric, verifyCode, verifyPassword, waitLeft } from '../lib/lock';
 import { newCode } from '../lib/seal';
@@ -109,7 +110,7 @@ const pinError = (pin: string, again: string) => (!validPin(pin) ? 'PIN 4–8 an
 /** Kode pemulihan PIN, ditampilkan satu kali. */
 function CodeView({ code }: { code: string }) {
   const save = () => {
-    const text = `Kode pemulihan PIN Habitku\nDibuat: ${new Date().toLocaleString('id-ID')}\n\n${code}\n\nDipakai di layar kunci lewat "Lupa PIN?", hanya untuk perangkat ini.\n`;
+    const text = `Kode pemulihan PIN Habitku\nDibuat: ${new Date().toLocaleString(LOCALE)}\n\n${code}\n\nDipakai di layar kunci lewat "Lupa PIN?", hanya untuk perangkat ini.\n`;
     saveFile('kode-pemulihan-pin.txt', new Blob([text], { type: 'text/plain' }), { title: 'Kode pemulihan PIN' })
       .catch(() => toast({ title: 'Gagal menyimpan', icon: 'alert', tone: 'red' }));
   };

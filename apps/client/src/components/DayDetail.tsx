@@ -2,7 +2,7 @@ import { type DateKey, dayItems, habitOn, isAvoid, tasksOn } from '@habit/core';
 import { useMemo } from 'react';
 import { longDate, progressLabel, shortDate } from '../lib/format';
 import { useData, useToday } from '../lib/hooks';
-import { setState, useStore } from '../lib/store';
+import { actions, setState, useStore } from '../lib/store';
 import { HabitTile, Glyph } from './Glyph';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
@@ -20,6 +20,7 @@ export function DayDetail({ date, onClose }: { date: DateKey; onClose: () => voi
   const day = useMemo(() => dayItems(habits.filter((h) => !h.archived), idx, date, t), [habits, idx, date, t]);
   const open = () => {
     setState({ selectedDate: date }, false);
+    actions.setSettings({ todayView: 'day' });
     location.hash = '#hari-ini';
     onClose();
   };

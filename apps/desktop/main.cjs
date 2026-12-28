@@ -52,7 +52,8 @@ function writePrefs(p) {
 const linuxAutostartFile = () => path.join(os.homedir(), '.config', 'autostart', 'habit-tracker.desktop');
 function getAutostart() {
   if (process.platform === 'linux') return fs.existsSync(linuxAutostartFile());
-  return app.getLoginItemSettings().openAtLogin;
+  // Windows mencocokkan argumennya juga: tanpa ini jawabannya selalu "tidak aktif".
+  return app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin;
 }
 function setAutostart(on) {
   if (process.platform === 'linux') {
@@ -317,8 +318,9 @@ app.on('before-quit', () => {
 });
 
 app.whenReady().then(() => {
-  // Hanya izinkan izin notifikasi (untuk pengingat); tolak sisanya.
-  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'notifications'));
+  // Pengingat, tombol Salin, dan layar yang tetap menyala selama timer; tolak sisanya.
+  const ALLOWED = ['notifications', 'clipboard-sanitized-write', 'screen-wake-lock'];
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(ALLOWED.includes(permission)));
   if (process.platform === 'win32') app.setAppUserModelId('id.habittracker.desktop');
   setMenu();
   const prefs = readPrefs();

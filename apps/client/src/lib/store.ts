@@ -1,6 +1,6 @@
 import { type BackupData, type Category, type CheckIn, DAY_NOTE_MAX, DEFAULT_CATEGORIES, type DayNote, type Habit, type HabitStep, type Metric, type Point, type PrefsDoc, type Rating, REVIEW_MAX, type Review, SKIP_VALUE, STEPS_MAX, STEP_TEXT_MAX, type ScoreItem, TASK_MAX, type Task, type TaskRepeat, type TaskStep, catKey, checkInId, countTicks, fitTicks, followUp, hasSteps, hasTick, isAvoid, mergeInto, pastAfter, planRestore, pointId, setDayStart, shouldReplace, targetOn, ticksOf, today, undoneFollowUps } from '@habit/core';
 import { useSyncExternalStore } from 'react';
-import { noteChange } from './data';
+import { copyMap, noteChange } from './data';
 import { type Packed, type PackedPoints, packCheckIns, packPoints, unpackCheckIns, unpackPoints } from './persist';
 import { toast } from './toast';
 
@@ -334,7 +334,8 @@ const addUnique = (arr: string[], id: string) => (arr.includes(id) ? arr : [...a
 /** Ganti satu check-in, tandai untuk dikirim, dan beri tahu index bahwa hanya itu yang berubah. */
 function putCheckIn(c: CheckIn) {
   setState((s) => {
-    const checkins = { ...s.checkins, [c.id]: c };
+    const checkins = copyMap(s.checkins);
+    checkins[c.id] = c;
     noteChange(s.checkins, checkins, [c.id]);
     return { checkins, dirtyCheckins: addUnique(s.dirtyCheckins, c.id), bases: withBase(s, c.id) };
   });
@@ -477,7 +478,7 @@ export const actions = {
   setMany(list: { habitId: string; date: string; value: number }[]) {
     if (!list.length) return;
     setState((s) => {
-      const checkins = { ...s.checkins };
+      const checkins = copyMap(s.checkins);
       const dirty = new Set(s.dirtyCheckins);
       let bases = s.bases;
       for (const { habitId, date, value: raw } of list) {

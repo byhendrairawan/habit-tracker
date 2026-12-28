@@ -37,7 +37,9 @@ export async function loadBuddies(force = false) {
     if (who === me) set({ list, old: false, error: null });
   } catch (e) {
     const err = e as ApiError;
-    if (who === me) set({ old: err.status === 404, error: err.message });
+    if (who !== me) return;
+    if (err.status !== 404) loadedAt = 0; // gagal sesaat: coba lagi pada kesempatan berikutnya
+    set({ old: err.status === 404, error: err.message });
   }
 }
 
@@ -114,7 +116,7 @@ export function startBuddies() {
     else resetBuddies();
   });
   document.addEventListener('visibilitychange', run);
-  const t = setInterval(run, FRESH_MS);
+  const t = setInterval(run, FRESH_MS + 1000); // sedikit lebih lama, supaya tidak dianggap masih baru
   run();
   return () => { off(); document.removeEventListener('visibilitychange', run); clearInterval(t); };
 }

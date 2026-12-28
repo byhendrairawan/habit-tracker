@@ -259,7 +259,8 @@ const DAY = 86_400_000;
 export function backupDue(freq: 'off' | 'daily' | 'weekly', last: number | null, nowMs = Date.now()) {
   if (freq === 'off') return false;
   if (!last) return true;
-  return nowMs - last >= (freq === 'weekly' ? 7 * DAY : DAY) - 60_000;
+  // Jam perangkat pernah maju lalu dibetulkan: catatan "terakhir" di masa depan tidak boleh menahan cadangan.
+  return last > nowMs + DAY || nowMs - last >= (freq === 'weekly' ? 7 * DAY : DAY) - 60_000;
 }
 
 /** Penjadwal: cek saat dibuka, saat kembali ke aplikasi, dan tiap jam. */

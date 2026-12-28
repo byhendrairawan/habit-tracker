@@ -91,8 +91,13 @@ export function App() {
       /* frame tersandbox: navigasi tetap jalan tanpa riwayat */
     }
     // Transisi halus antar layar bila didukung (dan pengguna tidak memilih kurangi gerak).
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-    if (doc.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(() => flushSync(() => setRoute(r)));
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<unknown>; finished: Promise<unknown> } | undefined };
+    if (doc.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // Pindah lagi sebelum transisinya selesai membatalkan yang lama; itu bukan galat.
+      const v = doc.startViewTransition(() => flushSync(() => setRoute(r)));
+      v?.ready?.catch(() => undefined);
+      v?.finished?.catch(() => undefined);
+    }
     else setRoute(r);
     document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });

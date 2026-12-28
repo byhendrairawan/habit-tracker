@@ -1,8 +1,8 @@
-import { MUSHAF_PAGES, type Ramadan, addDays, diffDays, isValidKey, khatamPages, nextRamadan, parseRamadan, ramadanDay } from '@habit/core';
+import { MUSHAF_PAGES, type Ramadan, addDays, diffDays, isValidKey, khatamPages, nextRamadan, ramadanDay } from '@habit/core';
 import { useMemo, useState } from 'react';
 import { dayTitle, fullDate, shortDate } from '../lib/format';
 import { useData, useToday } from '../lib/hooks';
-import { debtNow, endRamadan, ramadanHabits, ramadanStage, saveQadha, saveRamadan } from '../lib/ramadan';
+import { currentRamadan, debtNow, endRamadan, ramadanHabits, ramadanStage, saveQadha, saveRamadan } from '../lib/ramadan';
 import { clock, timesFor } from '../lib/salat';
 import { actions, getState, useStore } from '../lib/store';
 import { toast } from '../lib/toast';
@@ -18,7 +18,7 @@ const SAHUR: [number, string][] = [[-1, 'Tanpa pengingat'], [30, '30 menit sebel
 export function RamadanDialog({ onClose }: { onClose: () => void }) {
   const t = useToday();
   const s = useStore((x) => x.settings);
-  const saved = parseRamadan(s.ramadan);
+  const saved = currentRamadan(s.ramadan, t);
   const first = useMemo<Ramadan>(() => saved ?? nextRamadan(t) ?? { start: t, end: addDays(t, 29) }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const mine = useMemo(() => ramadanHabits(getState().habits, saved), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [start, setStart] = useState(first.start);
