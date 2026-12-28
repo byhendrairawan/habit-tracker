@@ -1,4 +1,4 @@
-import { type Frequency, HEALTH_INFO, type Habit, type HabitKind, type HealthSource, SALAT_STEPS, type TimeOfDay, buildSteps, remindersOf, supportsChallenge, today, validateHabit } from '@habit/core';
+import { type Frequency, HEALTH_INFO, type Habit, type HabitKind, type HealthSource, SALAT_STEPS, type TimeOfDay, buildSteps, catKey, liveCategories, remindersOf, supportsChallenge, today, validateHabit } from '@habit/core';
 import { type FormEvent, useRef, useState } from 'react';
 import { CategoryManager, CategoryPicker } from './Categories';
 import { lazyPart } from '../lib/parts';
@@ -100,7 +100,7 @@ const ICON_PEEK = 12;
 /** Isian awal untuk kebiasaan baru, mis. dari kartu skor atau pustaka kegiatan. */
 export type HabitPreset = Partial<HabitInput>;
 
-export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: HabitPreset; onClose: () => void }) {
+export function HabitForm({ habit, preset, onAdded, onClose }: { habit?: Habit; preset?: HabitPreset; onAdded?: () => void; onClose: () => void }) {
   const from: HabitPreset | undefined = habit ?? preset;
   const [name, setName] = useState(from?.name ?? '');
   const [icon, setIcon] = useState(from?.icon ? habitGlyphKey(from.icon) ?? from.icon : suggestIcon(from?.name ?? '') ?? 'check');
@@ -112,6 +112,17 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
   const [every, setEvery] = useState(from?.frequency?.kind === 'everyN' ? from.frequency.every : 2);
   const [habitKind, setHabitKind] = useState<HabitKind>(from?.kind ?? 'build');
   const [category, setCategory] = useState(from?.category ?? '');
+  const picked = useRef<string | undefined>(undefined);
+  const manage = () => {
+    picked.current = liveCategories(getState().categories).find((c) => catKey(c.name) === catKey(category))?.id;
+    setManaging(true);
+  };
+  /** Kategori terpilih yang diganti nama atau dihapus di pengelola ikut berubah di formulir ini. */
+  const closeManager = () => {
+    const c = picked.current ? getState().categories[picked.current] : undefined;
+    if (c) setCategory(c.deleted ? '' : c.name);
+    setManaging(false);
+  };
   const [goalOn, setGoalOn] = useState(!!from?.goalDays);
   const [goalDays, setGoalDays] = useState(from?.goalDays ?? 30);
   const [target, setTarget] = useState(String(from?.target ?? 1));
@@ -248,7 +259,10 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
       actions.updateHabit(habit.id, input);
       if (JSON.stringify(habit.frequency) !== JSON.stringify(frequency)) keepSkips(habit.id);
     }
-    else actions.addHabit(input);
+    else {
+      actions.addHabit(input);
+      onAdded?.();
+    }
     onClose();
   };
 
@@ -477,7 +491,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
           </label>
           <fieldset className="field">
             <legend>Kategori</legend>
-            <CategoryPicker value={category} onChange={setCategory} onManage={() => setManaging(true)} />
+            <CategoryPicker value={category} onChange={setCategory} onManage={manage} />
           </fieldset>
           {!avoid && !stepped && healthAvailable() && (
             <label className="field">
@@ -524,7 +538,7 @@ export function HabitForm({ habit, preset, onClose }: { habit?: Habit; preset?: 
         </details>
         {error && <p className="form-error" role="alert">{error}</p>}
       </form>
-      {managing && <CategoryManager onClose={() => setManaging(false)} />}
+      {managing && <CategoryManager onClose={closeManager} />}
       {explore && <ExploreDialog onClose={(added) => { setExplore(false); if (added) onClose(); }} />}
     </Modal>
   );

@@ -1,4 +1,4 @@
-import { type ComponentType, useEffect, useState } from 'react';
+import { type ComponentType, useEffect, useRef, useState } from 'react';
 import { toast } from './toast';
 
 /**
@@ -15,10 +15,16 @@ export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>
   loaders.push(get);
   return function Part(props: P) {
     const [, show] = useState(0);
+    const close = useRef<object>(props);
+    close.current = props;
     useEffect(() => {
       if (Ready) return;
       let live = true;
-      get().then(() => live && show(1), () => toast({ title: 'Bagian ini belum bisa dimuat', body: 'Periksa koneksi, lalu coba lagi.', icon: 'alert', tone: 'red' }));
+      get().then(() => live && show(1), () => {
+        toast({ title: 'Bagian ini belum bisa dimuat', body: 'Periksa koneksi, lalu coba lagi.', icon: 'alert', tone: 'red' });
+        // Dialog yang tidak pernah tampil harus ikut ditutup, kalau tidak tombolnya tidak bisa dicoba lagi.
+        if (live) (close.current as { onClose?: () => void }).onClose?.();
+      });
       return () => { live = false; };
     }, []);
     return Ready ? <Ready {...props} /> : null;

@@ -13,9 +13,11 @@ export type Packed = Record<string, Row[]>;
 const isPackable = (c: CheckIn) => c.id === checkInId(c.habitId, c.date);
 const cache = new WeakMap<CheckIn, string>();
 
-function row(c: CheckIn): string {
+/** Baris ringkas sebuah check-in; null bila id-nya tidak bisa disusun ulang dari kebiasaan dan tanggalnya. */
+function row(c: CheckIn): string | null {
   let s = cache.get(c);
   if (s === undefined) {
+    if (!isPackable(c)) return null;
     const r: Row = [c.date, c.value, c.updatedAt, c.deleted ? 1 : 0, c.note ?? 0, c.mood ?? 0, c.mini ? 1 : 0, c.ticks === undefined ? 0 : c.ticks + 1];
     if (c.photo) r.push(c.photo);
     // Kolom kosong di akhir tidak ditulis.
@@ -32,13 +34,14 @@ export function packCheckIns(all: Record<string, CheckIn>): { packed: string; re
   const rest: Record<string, CheckIn> = {};
   for (const id in all) {
     const c = all[id]!;
-    if (!isPackable(c)) {
+    const r = row(c);
+    if (r === null) {
       rest[id] = c;
       continue;
     }
     const list = by.get(c.habitId);
-    if (list) list.push(row(c));
-    else by.set(c.habitId, [row(c)]);
+    if (list) list.push(r);
+    else by.set(c.habitId, [r]);
   }
   return { packed: `{${[...by].map(([h, rows]) => `${JSON.stringify(h)}:[${rows.join(',')}]`).join(',')}}`, rest };
 }

@@ -87,7 +87,7 @@ export function ExploreDialog({ onClose }: { /** `added`: berapa yang jadi ditam
           </ul>
         </section>
       ))}
-      {preset && <HabitForm preset={preset} onClose={() => setPreset(null)} />}
+      {preset && <HabitForm preset={preset} onAdded={() => setAdded((n) => n + 1)} onClose={() => setPreset(null)} />}
       {packs && <PackDialog onClose={() => setPacks(false)} onAdded={(n) => setAdded((x) => x + n)} />}
     </Modal>
   );

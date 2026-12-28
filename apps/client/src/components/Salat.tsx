@@ -112,7 +112,7 @@ export function useSalatOffer(): [Habit | null, () => void] {
 /** Ubah hitungan "2 dari 5" menjadi centang per waktu. Riwayatnya tetap. */
 export function SalatDialog({ habit, onClose }: { habit: Habit; onClose: () => void }) {
   const save = () => {
-    const before = { steps: habit.steps, salat: habit.salat, unit: habit.unit, target: habit.target, reminder: habit.reminder, reminders: habit.reminders, past: habit.past };
+    const before = { steps: habit.steps, salat: habit.salat, unit: habit.unit, target: habit.target, reminder: habit.reminder, reminders: habit.reminders, step: habit.step, past: habit.past };
     actions.updateHabit(habit.id, { steps: SALAT_STEPS, salat: true, unit: 'waktu', reminder: null, reminders: [], step: undefined });
     toast({ title: 'Salat dicentang per waktu', icon: 'check', action: { label: 'Urungkan', run: () => actions.updateHabit(habit.id, before) } });
     onClose();

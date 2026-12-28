@@ -1,6 +1,6 @@
 import { addDays, isDoneOn, targetOn, today } from '@habit/core';
 import { registerPlugin } from '@capacitor/core';
-import { logOnce, valueAfter } from './checkin';
+import { logOnce, progressOn, valueAfter } from './checkin';
 import { indexOf } from './data';
 import { isNative } from './platform';
 import { actions, getState } from './store';
@@ -44,9 +44,10 @@ export async function applyWidgetPending() {
   for (const it of items ?? []) {
     const s = getState();
     const h = s.habits[it.habitId];
-    if (!h || h.deleted || !(it.date <= today() && it.date >= addDays(today(), -30))) continue;
+    if (!h || h.deleted || h.archived || !(it.date <= today() && it.date >= addDays(today(), -30))) continue;
     const idx = indexOf(s.checkins);
-    if (isDoneOn(h, idx, it.date)) continue;
+    // Total mingguan "terisi" sejak angka pertama, padahal ketukan berikutnya masih menambah.
+    if (h.frequency.kind === 'weeklyTotal' ? progressOn(h, it.date) >= targetOn(h, it.date) : isDoneOn(h, idx, it.date)) continue;
     if (it.one) logOnce(h, it.date, true);
     else actions.setValue(h.id, it.date, h.frequency.kind === 'weeklyTotal' ? valueAfter(h, it.date) : targetOn(h, it.date));
     n++;

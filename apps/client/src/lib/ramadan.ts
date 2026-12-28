@@ -12,6 +12,18 @@ const BASE: Record<Exclude<HabitRole, 'qadha' | 'khatam'>, Pick<HabitInput, 'nam
   tarawih: { name: 'Tarawih', icon: 'mosque', color: '#6d55c7', timeOfDay: 'evening' },
 };
 
+/** Ramadan yang sebentar lagi datang atau sedang berjalan. */
+const near = (t: string) => {
+  const next = nextRamadan(t);
+  return next && diffDays(next.start, t) <= OFFER_DAYS ? next : null;
+};
+
+/** Ramadan yang sedang diatur. Setelan tahun lalu tidak berlaku lagi begitu Ramadan berikutnya mendekat. */
+export function currentRamadan(raw: string, t: string): Ramadan | null {
+  const r = parseRamadan(raw);
+  return r && t > addDays(r.end, AFTER_DAYS) && near(t) ? null : r;
+}
+
 /** Kebiasaan Ramadan yang masih dipakai, menurut perannya. */
 export function ramadanHabits(habits: Record<string, Habit>, r: Ramadan | null): Partial<Record<HabitRole, Habit>> {
   const out: Partial<Record<HabitRole, Habit>> = {};
@@ -28,7 +40,11 @@ const drop = (h: Habit, t: string) => (h.startDate > t ? actions.deleteHabit(h.i
 export function saveRamadan(p: RamadanPlan, t: string) {
   const r = { start: p.start, end: p.end };
   const s = getState();
-  const mine = ramadanHabits(s.habits, parseRamadan(s.settings.ramadan) ?? r);
+  const last = parseRamadan(s.settings.ramadan);
+  const cur = currentRamadan(s.settings.ramadan, t);
+  // Kebiasaan tahun lalu yang belum diarsipkan tidak ikut digeser: riwayat dan utang puasanya milik tahun itu.
+  if (last && !cur) for (const h of Object.values(ramadanHabits(s.habits, last))) drop(h, t);
+  const mine = ramadanHabits(s.habits, cur ?? r);
   const cat = s.categories['cat-rohani'];
   const common = { frequency: DAILY, unit: 'kali', target: 1, reminder: null, startDate: p.start, endDate: p.end, ...(cat && !cat.deleted && { category: cat.name }) };
   const put = (role: 'puasa' | 'tarawih' | 'khatam', on: boolean, make: () => HabitInput, patch: Partial<Habit> = {}) => {
@@ -72,12 +88,12 @@ export function saveQadha(t: string) {
 
 /** Tahap mode Ramadan untuk layar Hari Ini. */
 export function ramadanStage(raw: string, t: string): { stage: 'soon' | 'on' | 'before' | 'after'; r: Ramadan } | null {
-  const set = parseRamadan(raw);
+  const set = currentRamadan(raw, t);
   if (set) {
     if (t < set.start) return { stage: 'before', r: set };
     if (t <= set.end) return { stage: 'on', r: set };
     return t <= addDays(set.end, AFTER_DAYS) ? { stage: 'after', r: set } : null;
   }
-  const next = nextRamadan(t);
-  return next && t <= addDays(next.start, 9) && diffDays(next.start, t) <= OFFER_DAYS ? { stage: 'soon', r: next } : null;
+  const next = near(t);
+  return next && t <= addDays(next.start, 9) ? { stage: 'soon', r: next } : null;
 }

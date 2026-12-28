@@ -2,7 +2,7 @@ import { type BuddyHabit, type BuddyList, addDays, isValidKey, weekday } from '@
 import { type FormEvent, useMemo, useState } from 'react';
 import { ApiError } from '../lib/api';
 import { changeShared, cheer, cheersSeen, invite, join, loadBuddies, unlink, useBuddies } from '../lib/buddies';
-import { DAY_SHORT, shortDate } from '../lib/format';
+import { LOCALE, DAY_SHORT, shortDate } from '../lib/format';
 import { useData } from '../lib/hooks';
 import { actions, useStore } from '../lib/store';
 import { toast } from '../lib/toast';
@@ -49,7 +49,7 @@ export function BuddyCard() {
               {list.mine.map((m) => (
                 <li key={m.id}>
                   <div className="buddy-line">
-                    <span className="grow"><strong>{m.joined ? who(m.name) : 'Undangan belum dipakai'}</strong><span className="muted small">{m.joined ? `Melihat ${m.habits.length} kebiasaanmu` : `Berlaku sampai ${new Date(m.expiresAt!).toLocaleDateString('id-ID', { day: 'numeric', month: 'long' })}`}</span></span>
+                    <span className="grow"><strong>{m.joined ? who(m.name) : 'Undangan belum dipakai'}</strong><span className="muted small">{m.joined ? `Melihat ${m.habits.length} kebiasaanmu` : `Berlaku sampai ${new Date(m.expiresAt!).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' })}`}</span></span>
                     <button className="btn ghost small" onClick={() => setEdit(m)} aria-label={`Atur yang dibagikan ke ${m.joined ? who(m.name) : 'undangan'}`}>Atur</button>
                     <button className="btn ghost small danger-text" onClick={() => setCut({ id: m.id, name: m.joined ? who(m.name) : '', watching: false })} aria-label={m.joined ? `Putuskan ${who(m.name)}` : 'Batalkan undangan'}>{m.joined ? 'Putuskan' : 'Batalkan'}</button>
                   </div>

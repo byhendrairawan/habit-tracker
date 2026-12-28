@@ -6,6 +6,7 @@ import {
 } from '../lib/backup';
 import { openSealed } from '../lib/lock';
 import { isSealed } from '../lib/seal';
+import { LOCALE } from '../lib/format';
 import { saveFile, toCsv } from '../lib/files';
 import { applyImport, planImport, readImportFile } from '../lib/importer';
 import { type BackupFreq, actions, getState, useStore } from '../lib/store';
@@ -14,9 +15,9 @@ import { Glyph } from './Glyph';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 
-const fmtTime = (t: number) => new Date(t).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtTime = (t: number) => new Date(t).toLocaleString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const fmtSize = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
-const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
+const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
 
 type Pending = { title: string; data: BackupData; source: string };
 

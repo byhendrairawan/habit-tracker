@@ -1,5 +1,5 @@
-import { parseRamadan, today } from '@habit/core';
-import { fullDate, shortDate } from '../lib/format';
+import { today } from '@habit/core';
+import { LOCALE, fullDate, shortDate } from '../lib/format';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { LockSettingsDialog } from '../components/Lock';
 import { AccountTools, AuthForm } from '../components/SettingsAccount';
@@ -15,6 +15,7 @@ import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { SubTabs, useSubTab } from '../components/SubTabs';
 import { ApiError, api } from '../lib/api';
+import { currentRamadan } from '../lib/ramadan';
 import { timesFor } from '../lib/salat';
 import { desktopBridge, isNative, notificationPermission, notifyNow, platformName, requestNotificationPermission } from '../lib/platform';
 import { type Accent, type FontStyle, type Look, type Settings as SettingsT, type TextSize, type Theme, actions, getState, useStore } from '../lib/store';
@@ -79,7 +80,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   const [showLogout, setShowLogout] = useState(false);
   const [showLock, setShowLock] = useState(false);
   const [showRamadan, setShowRamadan] = useState(false);
-  const ramadan = parseRamadan(settings.ramadan);
+  const ramadan = currentRamadan(settings.ramadan, today());
 
   useEffect(() => {
     // Izinnya diubah di luar aplikasi: periksa lagi begitu aplikasi terlihat.
@@ -118,7 +119,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
     : update.status === 'downloading' ? `Mengunduh versi ${update.info.version} · ${update.progress}%`
     : update.status === 'ready' ? `Versi ${update.info.version} siap. ${update.auto ? 'Dipasang sendiri saat aplikasi tidak dipakai.' : 'Tekan Pasang untuk memperbarui.'}`
     : update.status === 'installing' ? `Memasang versi ${update.info.version}…`
-    : update.status === 'current' ? `Sudah versi terbaru · dicek ${new Date(update.checkedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`
+    : update.status === 'current' ? `Sudah versi terbaru · dicek ${new Date(update.checkedAt).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}`
     : update.status === 'error' ? `Gagal memeriksa: ${update.message}`
     : update.status === 'unavailable' ? (DEMO ? 'Tidak tersedia di prototipe' : 'Atur alamat server di tab Akun untuk memeriksa pembaruan')
     : 'Belum diperiksa';
@@ -219,7 +220,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
                 {sync.status === 'syncing' ? 'Menyinkronkan…'
                   : sync.status === 'offline' ? 'Offline, perubahan akan dikirim saat online'
                   : sync.status === 'error' ? `Gagal: ${sync.error}`
-                  : sync.lastSyncAt ? `Tersinkron ${new Date(sync.lastSyncAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}` : 'Belum sinkron'}
+                  : sync.lastSyncAt ? `Tersinkron ${new Date(sync.lastSyncAt).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}` : 'Belum sinkron'}
                 {pending > 0 && <span className="pill small">{pending} menunggu</span>}
               </p>
               <div className="btn-row">

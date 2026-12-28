@@ -13,7 +13,10 @@ const ICON_WORDS: [RegExp, string][] = [
   [/gigi|floss|teeth|dental/i, 'dental'], [/sepeda|bike|cycl/i, 'bike'], [/teh|tea|kopi|coffee/i, 'tea'], [/kode|code|program/i, 'code'],
   [/bahasa|language|duolingo|english|inggris/i, 'language'], [/gambar|draw|art|lukis|paint/i, 'art'], [/renang|swim/i, 'swim'],
 ];
-export const guessIcon = (name: string) => ICON_WORDS.find(([re]) => re.test(name))?.[1] ?? 'target';
+// Kata ini harus berdiri sendiri: "art" bukan bagian dari "start", "air" bukan bagian dari "chair".
+const ALONE = /(?<=^|\|)(air|run|eat|hp|art|tea|teh)(?=\||$)/g;
+const WHOLE = ICON_WORDS.map(([re, icon]) => [new RegExp(re.source.replace(ALONE, '\\b$1(?:s|n?ing)?\\b'), 'i'), icon] as const);
+export const guessIcon = (name: string) => WHOLE.find(([re]) => re.test(name))?.[1] ?? 'target';
 
 /** Baca file impor: ZIP cadangan Loop Habit Tracker, CSV (Loop/umum/ekspor kita). */
 export async function readImportFile(file: File): Promise<ImportResult> {

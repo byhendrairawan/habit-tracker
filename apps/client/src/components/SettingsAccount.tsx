@@ -1,6 +1,7 @@
 import { registerPlugin } from '@capacitor/core';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { ApiError, type Session, api } from '../lib/api';
+import { LOCALE } from '../lib/format';
 import { saveFile } from '../lib/files';
 import { isElectron, isNative } from '../lib/platform';
 import { DEFAULT_SERVER, actions, setState, useStore } from '../lib/store';
@@ -18,7 +19,7 @@ const ago = (t: number) => {
   const h = Math.round(m / 60);
   if (h < 24) return `${h} jam lalu`;
   const d = Math.round(h / 24);
-  return d < 30 ? `${d} hari lalu` : new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d < 30 ? `${d} hari lalu` : new Date(t).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
 /** Isi QR pemasangan: URL server + kode. Versi web membuka URL ini dan langsung masuk. */
@@ -296,7 +297,7 @@ function DevicesDialog({ onClose }: { onClose: () => void }) {
             <span className="dev-ic"><Icon name={PLATFORM_ICON[s.platform] ?? 'laptop'} size={20} /></span>
             <span className="grow">
               <strong>{s.name}</strong>
-              <span className="muted small">{s.current ? 'Perangkat ini' : ago(s.lastSeen)} · masuk {new Date(s.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</span>
+              <span className="muted small">{s.current ? 'Perangkat ini' : ago(s.lastSeen)} · masuk {new Date(s.createdAt).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })}</span>
             </span>
             {s.current ? <span className="pill small">Ini</span> : <button className="btn ghost small danger-text" onClick={() => void revoke(s)} aria-label={`Keluarkan ${s.name}`}>Keluarkan</button>}
           </li>
@@ -355,7 +356,15 @@ function RecoveryDialog({ onClose }: { onClose: () => void }) {
   const [codes, setCodes] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { void api.recoveryStatus(auth.server, auth.token).then((r) => setRemaining(r.remaining)).catch(() => setRemaining(-1)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const text = useMemo(() => (codes ? `Kode pemulihan Habitku\nAkun: ${auth.email}\nDibuat: ${new Date().toLocaleString('id-ID')}\n\n${codes.join('\n')}\n\nSetiap kode hanya bisa dipakai sekali.\n` : ''), [codes, auth.email]);
+  const text = useMemo(() => (codes ? `Kode pemulihan Habitku\nAkun: ${auth.email}\nDibuat: ${new Date().toLocaleString(LOCALE)}\n\n${codes.join('\n')}\n\nSetiap kode hanya bisa dipakai sekali.\n` : ''), [codes, auth.email]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: 'Disalin', icon: 'check' });
+    } catch {
+      toast({ title: 'Tidak bisa menyalin', body: 'Tulis kodenya secara manual.', icon: 'alert', tone: 'red' });
+    }
+  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     try {
@@ -372,7 +381,7 @@ function RecoveryDialog({ onClose }: { onClose: () => void }) {
           <p>Simpan kode ini di tempat aman (pengelola kata sandi atau dicetak). Kode lama sudah tidak berlaku.</p>
           <ul className="codes">{codes.map((c) => <li key={c}><code>{c}</code></li>)}</ul>
           <div className="btn-row">
-            <button className="btn ghost" onClick={() => void navigator.clipboard?.writeText(text).then(() => toast({ title: 'Disalin', icon: 'check' }))}><Icon name="copy" size={16} /> Salin</button>
+            <button className="btn ghost" onClick={() => void copy()}><Icon name="copy" size={16} /> Salin</button>
             <button className="btn ghost" onClick={() => void saveFile('habitku-kode-pemulihan.txt', new Blob([text], { type: 'text/plain' }), { title: 'Kode pemulihan' }).catch(() => toast({ title: 'File gagal disimpan', body: 'Salin kodenya sebagai gantinya.', icon: 'alert', tone: 'red' }))}><Icon name="download" size={16} /> Simpan file</button>
             <button className="btn primary" onClick={onClose}>Sudah saya simpan</button>
           </div>

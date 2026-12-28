@@ -1,4 +1,4 @@
-import { type CheckInIndex, type Habit, addDays, dayScore, habitStreak, isAvoid, rateToDate } from '@habit/core';
+import { type CheckInIndex, type Habit, addDays, dayScore, habitStreak, isAvoid, rateToDate, streakDays } from '@habit/core';
 import { MONTHS, shortDate } from './format';
 
 export type RecapRange = 7 | 30;
@@ -30,7 +30,7 @@ export function buildRecap(habits: Habit[], idx: CheckInIndex, todayKey: string,
   const top = live
     .map((h) => ({ h, s: habitStreak(h, idx, todayKey) }))
     .filter((x) => x.s.current > 0)
-    .sort((a, b) => b.s.current - a.s.current)
+    .sort((a, b) => streakDays(b.s) - streakDays(a.s))
     .slice(0, 3)
     .map(({ h, s }) => ({ name: h.name, color: h.color, streak: s.current, unit: s.unit === 'days' ? 'hari' : s.unit === 'weeks' ? 'minggu' : 'bulan' }));
   return { range, from, to: todayKey, rate: rateToDate(live, idx, from, todayKey), doneTotal, activeDays, days, top, name };

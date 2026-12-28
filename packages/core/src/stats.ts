@@ -11,6 +11,9 @@ export interface Streak {
   unit: 'days' | 'weeks' | 'months';
 }
 
+/** Panjang streak dalam hari, untuk membandingkan streak harian, mingguan, dan bulanan. */
+export const streakDays = (s: Streak) => s.current * { days: 1, weeks: 7, months: 30 }[s.unit];
+
 const nextPeriod = (unit: 'weeks' | 'months', start: DateKey, end: (d: DateKey) => DateKey) => (unit === 'weeks' ? addDays(start, 7) : addDays(end(start), 1));
 const prevPeriod = (unit: 'weeks' | 'months', start: DateKey, startOf: (d: DateKey) => DateKey) => (unit === 'weeks' ? addDays(start, -7) : startOf(addDays(start, -1)));
 
@@ -177,22 +180,51 @@ export function rateToDate(habits: Habit[], idx: CheckInIndex, from: DateKey, to
   }));
 }
 
-/** Hari berturut-turut di mana semua habit terjadwal selesai. */
-export function perfectDayStreak(habits: Habit[], idx: CheckInIndex, todayKey: DateKey): number {
-  let k = todayKey;
-  const t = dayScore(habits, idx, k, todayKey);
-  if (t.done < t.due) k = addDays(k, -1);
-  let n = 0;
-  for (let i = 0; i < MAX_LOOKBACK_DAYS; i++, k = addDays(k, -1)) {
-    const s = dayScore(habits, idx, k, todayKey);
-    if (s.due === 0) {
-      if (habits.every((h) => h.startDate > k)) break;
-      continue;
+/** Status satu kebiasaan per hari, mundur dari hari ini: 0 = tidak dihitung, 1 = terjadwal, 2 = selesai. Aturannya sama dengan dayScore. */
+const dayCodes = perHabit((h: Habit, idx: CheckInIndex, todayKey: DateKey): Uint8Array => {
+  const n = h.deleted || h.archived ? 0 : Math.min(MAX_LOOKBACK_DAYS, diffDays(todayKey, h.startDate)) + 1;
+  const out = new Uint8Array(Math.max(0, n));
+  const only = [h];
+  for (let i = 0, k = todayKey; i < n; i++, k = addDays(k, -1)) {
+    const s = dayScore(only, idx, k, todayKey);
+    out[i] = s.done ? 2 : s.due;
+  }
+  return out;
+});
+
+/**
+ * dayScore untuk seluruh riwayat sekaligus, mundur dari hari ini. Mencentang satu kebiasaan hanya menghitung ulang
+ * kebiasaan itu; sisanya tinggal dijumlahkan, jadi riwayat bertahun-tahun tidak membuat layar tersendat.
+ */
+function history(habits: Habit[], idx: CheckInIndex, todayKey: DateKey) {
+  const all = habits.map((h) => dayCodes(h, idx, todayKey));
+  const len = all.reduce((m, c) => Math.max(m, c.length), 0);
+  const due = new Uint16Array(len);
+  const done = new Uint16Array(len);
+  for (const c of all) {
+    for (let i = 0; i < c.length; i++) {
+      if (!c[i]) continue;
+      due[i]!++;
+      if (c[i] === 2) done[i]!++;
     }
-    if (s.done < s.due) break;
+  }
+  return { len, due, done };
+}
+
+/** Hari berturut-turut sampai hari ini yang memenuhi `ok`; hari tanpa jadwal dilompati, hari ini yang belum selesai tidak memutus. */
+function runBack({ len, due, done }: ReturnType<typeof history>, ok: (done: number, due: number) => boolean): number {
+  let n = 0;
+  for (let i = len && due[0]! > 0 && !ok(done[0]!, due[0]!) ? 1 : 0; i < len; i++) {
+    if (!due[i]) continue;
+    if (!ok(done[i]!, due[i]!)) break;
     n++;
   }
   return n;
+}
+
+/** Hari berturut-turut di mana semua habit terjadwal selesai. */
+export function perfectDayStreak(habits: Habit[], idx: CheckInIndex, todayKey: DateKey): number {
+  return runBack(history(habits, idx, todayKey), (done, due) => done >= due);
 }
 
 /**
@@ -200,36 +232,18 @@ export function perfectDayStreak(habits: Habit[], idx: CheckInIndex, todayKey: D
  * Lebih ramah daripada hari sempurna; hari ini yang belum mencapai ambang tidak memutus streak.
  */
 export function activeDayStreak(habits: Habit[], idx: CheckInIndex, todayKey: DateKey, threshold = 0.75): number {
-  const ok = (s: DayScore) => s.done / s.due >= threshold - 1e-9;
-  let k = todayKey;
-  const t = dayScore(habits, idx, k, todayKey);
-  if (t.due > 0 && !ok(t)) k = addDays(k, -1);
-  let n = 0;
-  for (let i = 0; i < MAX_LOOKBACK_DAYS; i++, k = addDays(k, -1)) {
-    const s = dayScore(habits, idx, k, todayKey);
-    if (s.due === 0) {
-      if (habits.every((h) => h.startDate > k)) break;
-      continue;
-    }
-    if (!ok(s)) break;
-    n++;
-  }
-  return n;
+  return runBack(history(habits, idx, todayKey), (done, due) => done / due >= threshold - 1e-9);
 }
 
 /** Streak hari aktif terpanjang sepanjang riwayat. */
 export function bestActiveDayStreak(habits: Habit[], idx: CheckInIndex, todayKey: DateKey, threshold = 0.75): number {
-  const live = habits.filter((h) => !h.deleted && !h.archived);
-  if (!live.length) return 0;
-  let from = live.reduce((m, h) => (h.startDate < m ? h.startDate : m), todayKey);
-  if (from < addDays(todayKey, -MAX_LOOKBACK_DAYS)) from = addDays(todayKey, -MAX_LOOKBACK_DAYS);
+  const { len, due, done } = history(habits, idx, todayKey);
   let best = 0;
   let run = 0;
-  for (let k = from; k <= todayKey; k = addDays(k, 1)) {
-    const s = dayScore(habits, idx, k, todayKey);
-    if (s.due === 0) continue;
-    if (s.done / s.due >= threshold - 1e-9) best = Math.max(best, ++run);
-    else if (k !== todayKey) run = 0;
+  for (let i = len - 1; i >= 0; i--) {
+    if (!due[i]) continue;
+    if (done[i]! / due[i]! >= threshold - 1e-9) best = Math.max(best, ++run);
+    else if (i) run = 0;
   }
   return best;
 }
@@ -289,7 +303,7 @@ export function insights(habits: Habit[], idx: CheckInIndex, todayKey: DateKey):
   let top: Insight | null = null;
   for (const h of active) {
     const s = habitStreak(h, idx, todayKey);
-    if (s.current > 0 && (!top || (top.kind === 'topStreak' && s.current > top.streak.current)))
+    if (s.current > 0 && (!top || (top.kind === 'topStreak' && streakDays(s) > streakDays(top.streak))))
       top = { kind: 'topStreak', habitId: h.id, name: h.name, streak: s };
   }
   if (top) out.push(top);
@@ -380,12 +394,8 @@ export function badges(habits: Habit[], idx: CheckInIndex, todayKey: DateKey): B
   }
   const activeBest = bestActiveDayStreak(active, idx, todayKey);
   let perfect = 0;
-  const from = active.reduce((m, h) => (h.startDate < m ? h.startDate : m), todayKey);
-  const lookFrom = from < addDays(todayKey, -MAX_LOOKBACK_DAYS) ? addDays(todayKey, -MAX_LOOKBACK_DAYS) : from;
-  for (let k = lookFrom; k <= todayKey; k = addDays(k, 1)) {
-    const s = dayScore(active, idx, k, todayKey);
-    if (s.due > 0 && s.done >= s.due) perfect++;
-  }
+  const past = history(active, idx, todayKey);
+  for (let i = 0; i < past.len; i++) if (past.due[i] && past.done[i]! >= past.due[i]!) perfect++;
   const challenges = live.filter((h) => challengeOf(h, idx, todayKey)?.status === 'won').length;
   const b = (id: string, title: string, desc: string, icon: string, have: number, need: number): Badge => ({
     id, title, desc, icon, earned: have >= need, progress: Math.min(1, have / need),

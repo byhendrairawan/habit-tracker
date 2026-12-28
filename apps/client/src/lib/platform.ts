@@ -402,7 +402,7 @@ export function prayerReminders(habits: Habit[], idx: CheckInIndex, T: string, s
         if (!prayerName(k) || hasTick(ticks, k)) continue;
         const ref = stepRef(h.id, k);
         out.push({
-          id: notifId(h.id, k, 10 + i), ref, tag: ref, date: d, when: prayerAt(t, k) - s.salatLead * 60_000,
+          id: notifId(h.id, k, 30 + i), ref, tag: ref, date: d, when: prayerAt(t, k) - s.salatLead * 60_000,
           title: `${text}, ${clock(prayerAt(t, k))}`, body: s.salatLead > 0 ? `${s.salatLead} menit lagi di ${t.place.name}.` : `Sudah masuk waktunya di ${t.place.name}.`,
           open: (st) => needsReminder(st, ref, d),
         });
