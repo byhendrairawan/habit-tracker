@@ -69,6 +69,7 @@ export const HABIT_GLYPHS: Record<string, G> = {
 /** Ikon antarmuka (navigasi, lencana, notifikasi) dengan gaya yang sama. */
 export const UI_GLYPHS: Record<string, G> = {
   today: { label: 'Hari ini', f: 'M4 8.5h16v9A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5z', s: 'M6.5 4.5h11A2.5 2.5 0 0 1 20 7v10.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5V7a2.5 2.5 0 0 1 2.5-2.5zM4 9h16M8.5 3v3M15.5 3v3M9 14.2l2 2 4-4.2' },
+  month: { label: 'Bulan', f: 'M3.5 9.5h17V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19z', s: 'M5 4.5h14A1.5 1.5 0 0 1 20.5 6v13a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V6A1.5 1.5 0 0 1 5 4.5zM3.500 9.500h17M8 2.800v3.400M16 2.800v3.400M8 13.500h.01M12 13.500h.01M16 13.500h.01M8 17h.01M12 17h.01' },
   habits: { label: 'Kebiasaan', f: 'M12 3.5l8.5 4.3-8.5 4.3-8.5-4.3z', s: 'M12 3.5l8.5 4.3-8.5 4.3-8.5-4.3zM3.5 12l8.5 4.3 8.5-4.3M3.5 16.2l8.5 4.3 8.5-4.3' },
   progress: { label: 'Progres', f: 'M4 20V14h4v6zM10 20V9h4v11zM16 20V5h4v15z', s: 'M5.5 13.5h1a1 1 0 0 1 1 1V20h-3v-5.5a1 1 0 0 1 1-1zM11.5 8.5h1a1 1 0 0 1 1 1V20h-3V9.5a1 1 0 0 1 1-1zM17.5 4.5h1a1 1 0 0 1 1 1V20h-3V5.5a1 1 0 0 1 1-1zM3 20h18' },
   settings: { label: 'Pengaturan', f: 'M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', s: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z' },

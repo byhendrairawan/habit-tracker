@@ -31,15 +31,15 @@ export function CatTile({ cat, size = 32 }: { cat: Pick<Category, 'icon' | 'colo
 }
 
 /** Baris chip filter: Semua + kategori yang dipakai. */
-export function CatFilter({ cats, value, onChange }: { cats: Category[]; value: string; onChange: (v: string) => void }) {
+export function CatFilter({ cats, value, onChange, count }: { /** Berapa kebiasaan di kategori ini ('' = semua). */ count?: (name: string) => number; cats: Category[]; value: string; onChange: (v: string) => void }) {
   if (!cats.length) return null;
   return (
     <div className="filter-row" role="group" aria-label="Kategori">
-      <button className={`chip${!value ? ' on' : ''}`} aria-pressed={!value} onClick={() => onChange('')}>Semua</button>
+      <button className={`chip${!value ? ' on' : ''}`} aria-pressed={!value} onClick={() => onChange('')}><Glyph name="habits" size={17} /> <span>Semua</span>{count && <span className="k num">{count('')}</span>}</button>
       {cats.map((c) => (
         <button key={c.id} className={`chip cat-filter${catKey(value) === catKey(c.name) ? ' on' : ''}`} style={{ ['--cat' as string]: c.color }}
           aria-pressed={catKey(value) === catKey(c.name)} onClick={() => onChange(c.name)}>
-          <Glyph name={c.icon} size={16} solid /> {c.name}
+          <Glyph name={c.icon} size={17} /> <span>{c.name}</span>{count && <span className="k num">{count(c.name)}</span>}
         </button>
       ))}
     </div>

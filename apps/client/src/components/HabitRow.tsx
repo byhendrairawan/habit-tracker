@@ -9,14 +9,14 @@ import { celebrate, haptic } from '../lib/platform';
 import { clock, prayerName, timesFor } from '../lib/salat';
 import { actions, getState, useStore } from '../lib/store';
 import type { CheckIn } from '@habit/core';
-import { HabitTile } from './Glyph';
 import { StepList, StepsButton } from './HabitSteps';
 import { Icon } from './Icon';
-import { Menu } from './Menu';
+import { Menu, type MenuItem } from './Menu';
 import { ReminderTime } from './ReminderOff';
 import { PauseDialog, pauseItem } from './PauseDialog';
 import { ValueDialog } from './ValueDialog';
-import { ProgressRing } from './ProgressRing';
+import { HabitRing } from './Ring';
+import { useShell } from '../lib/shell';
 
 const TimerDialog = lazyPart(() => import('./TimerDialog').then((m) => m.TimerDialog));
 
@@ -44,12 +44,14 @@ function weekCheckins(all: Record<string, CheckIn>, habitId: string, date: strin
   return out;
 }
 
-export const HabitRow = memo(function HabitRow({ habit: current, value, done: dayDone, mini, skipped, flexible, missed, date, locked, onEdit }: {
-  habit: Habit; value: number; done: boolean; mini?: boolean; skipped?: boolean; /** Kuota per minggu atau bulan yang belum diisi: tidak wajib hari ini. */ flexible?: boolean; /** Jadwal sebelumnya baru terlewat sekali: tandai, dan tawarkan versi kecil di bawah baris. */ missed?: string; date: string; locked?: boolean; onEdit: (h: Habit) => void;
-}) {
+interface DayProps {
+  habit: Habit; value: number; done: boolean; mini?: boolean; skipped?: boolean; date: string; locked?: boolean; onEdit: (h: Habit) => void;
+}
+
+/** Semua yang bisa dilakukan pada satu kebiasaan di satu hari: dipakai kartu Hari Ini dan halaman rincian. */
+export function useHabitDay({ habit: current, value, done: dayDone, mini, skipped, date, locked, onEdit }: DayProps) {
   const habit = habitOn(current, date); // tanggal lama memakai target saat itu
   const avoid = isAvoid(habit);
-  const context = whereLabel(habit) || pairLabel(habit);
   const weekly = habit.frequency.kind === 'weeklyTotal';
   const checkin = useStore((s) => s.checkins[checkInId(habit.id, date)]);
   const note = checkin && !checkin.deleted ? checkin.note : undefined;
@@ -64,10 +66,6 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
   const stepped = !avoid && !weekly && hasSteps(habit) && habit.steps!.length === habit.target;
   const upNext = stepped && !done && !skipped ? nextStep(habit, ticksOf(habit, checkin)) : null;
   const upTime = useStore((s) => (upNext && habit.salat && prayerName(upNext.k) ? timesFor(s.settings, date) : null)?.[PRAYERS[upNext?.k ?? 0]!] ?? 0);
-  const [openSteps, setOpenSteps] = useState(false);
-  // Di samping jumlah atau jam pengingat, rencananya akan terpotong di HP: beri baris sendiri.
-  const late = !done && !skipped ? missed : undefined;
-  const ownLine = !!context && !done && !skipped && (multi || !!habit.reminder);
   const step = stepFor(habit);
   const when = date === today() ? 'hari ini' : 'hari itu';
   const [askValue, setAskValue] = useState(false);
@@ -163,97 +161,31 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
   // Haid, sakit, atau bepergian bisa lebih dari dua hari; hari puasa yang dilewati menjadi utang.
   const fasting = habit.role === 'puasa';
   const skipsLeft = canSkip && !skipped ? fasting ? 1 : MAX_SKIPS_PER_WEEK - skipsThisWeek(habit.id, date) : 0;
+  const skip = () => (skipped
+    ? commit(habit, date, 0, `${habit.name} tidak lagi dilewati`, 'undo')
+    : commit(habit, date, SKIP_VALUE, `${habit.name} dilewati`, 'skip'));
   const debt = useStore((s) => (habit.role === 'qadha' ? fastDebt(Object.values(s.habits), indexOf(s.checkins), today(), s.settings.fastBefore).left : null));
 
-  return (
+  const menu: (MenuItem | false | null | undefined)[] = [
+    canMini && { label: `Versi kecil: ${clip(habit.mini!, 28)}`, hint: habit.mini, icon: <Icon name="check" size={16} />, run: () => commitMini(habit, date) },
+    ((multi && !done) || mini) && !locked && { label: mini ? 'Selesaikan penuh' : 'Tandai selesai', icon: <Icon name="check" size={16} />, run: complete },
+    isTimed(habit) && (!done || mini) && !locked && !skipped && { label: 'Mulai timer', icon: <Icon name="timer" size={16} />, run: () => setTimerOpen(true) },
+    multi && !stepped && value > 0 && !done && !locked && { label: `Kurangi ${fmtNum(step)} ${habit.unit}`, icon: <Icon name="minus" size={16} />, run: () => actions.setValue(habit.id, date, Math.max(0, value - step)) },
+    avoid && slips > 0 && !locked && { label: 'Hapus catatan kejadian', icon: <Icon name="undo" size={16} />, run: () => commit(habit, date, 0, `${habit.name}: kembali bersih`, 'undo') },
+    !locked && { label: note || mood || photo ? 'Ubah catatan…' : 'Catatan, foto, suasana hati…', icon: <Icon name="note" size={16} />, run: () => setAskNote(true) },
+    multi && !stepped && !locked && { label: 'Atur jumlah…', icon: <Icon name="hash" size={16} />, run: () => setAskValue(true) },
+    canSkip && !done && !isPaused(habit, date) && (skipped
+      ? { label: 'Batalkan lewati', icon: <Icon name="undo" size={16} />, run: skip }
+      : {
+          label: `Lewati ${when}`, icon: <Icon name="skip" size={16} />, disabled: skipsLeft <= 0,
+          hint: skipsLeft <= 0 ? `Maksimal ${MAX_SKIPS_PER_WEEK}× per minggu` : fasting ? 'Dihitung sebagai utang puasa' : 'Tidak memutus streak',
+          run: skip,
+        }),
+    !avoid && !locked && pauseItem(current, () => setAskPause(true)),
+    { label: 'Ubah kebiasaan', icon: <Icon name="edit" size={16} />, run: () => onEdit(current) },
+  ];
+  const dialogs = (
     <>
-    <li className={`habit-row${done && !avoid ? ' is-done' : ''}${avoid ? ' is-avoid' : ''}${slips ? ' slipped' : ''}${flash ? ' flash' : ''}${skipped ? ' is-skipped' : ''}${extra ? ' has-extra' : ''}${stepped && !skipped ? ' stepped' : ''}${openSteps && stepped ? ' is-open' : ''}`} style={{ ['--habit' as string]: habit.color }}>
-      <div className="habit-line">
-      <button
-        className="habit-main"
-        onClick={onMain}
-        onPointerDown={onPointerDown}
-        onPointerUp={clearTimer}
-        onPointerLeave={clearTimer}
-        onPointerCancel={clearTimer}
-        onContextMenu={(e) => multi && e.preventDefault()}
-        aria-disabled={locked || undefined}
-        aria-pressed={done}
-        aria-label={mainLabel}
-        title={locked ? 'Tidak bisa mengisi tanggal mendatang' : multi && !done ? `${mainLabel} · tekan lama untuk langsung selesai` : mainLabel}
-      >
-        <HabitTile icon={habit.icon} color={habit.color} />
-        <span className="habit-text">
-          <span className="habit-name">{habit.name}</span>
-          <span className={`habit-sub${multi ? ' counted' : ''}`}>
-            {skipped ? (
-              <span className="lbl">{isPaused(habit, date) ? `Dijeda sampai ${shortDate(habit.pausedUntil!)}` : `Dilewati ${when}`}</span>
-            ) : (
-              <>
-                <span className="lbl">{avoid
-                  ? (slips ? `Terjadi ${fmtNum(slips)}× ${when}` : locked ? 'Dihindari' : `Bersih ${when}`)
-                  : mini ? `Versi kecil${habit.mini ? `: ${habit.mini}` : ''}`
-                  : debt !== null ? (debt ? `Sisa ${debt} hari` : 'Lunas')
-                  : upNext ? `Berikutnya ${upNext.text}${upTime ? `, ${clock(upTime)}` : ''}`
-                  : multi ? progressLabel(habit, shownValue) : late ? <span className="late">{late}</span> : (ownLine ? '' : context) || habitScheduleLabel(habit)}{flexible && !done && !mini && ', fleksibel'}</span>
-              </>
-            )}
-            {(note || mood || photo) && <span className="note-tag" title={note ?? 'Suasana hati'}>{mood ? MOODS[mood - 1]!.face : <Icon name="note" size={12} />}</span>}
-            {habit.reminder && !skipped && !done && <ReminderTime time={habit.reminder} />}
-          </span>
-          {multi && late && <span className="habit-ctx late">{late}</span>}
-          {ownLine && <span className="habit-ctx">{context}</span>}
-        </span>
-        <span className={`check-btn${done && !avoid ? ' on' : ''}${avoid ? (slips ? ' slip' : date >= today() ? ' clean open' : ' clean') : ''}${skipped ? ' skip' : ''}`} aria-hidden="true">
-          {skipped ? (
-            <Icon name="skip" size={16} />
-          ) : avoid ? (
-            slips ? <span className="slip-count">{slips > 99 ? '99+' : `${slips}×`}</span> : <Icon name="shield" size={20} />
-          ) : multi && !done ? (
-            <ProgressRing value={shownValue / habit.target} size={40} stroke={3} color="var(--habit)" track="var(--ring-track)">
-              <Icon name="plus" size={16} />
-            </ProgressRing>
-          ) : (
-            <Icon name="check" size={20} strokeWidth={2.4} />
-          )}
-        </span>
-      </button>
-      <div className="habit-actions">
-        {stepped && !skipped && <StepsButton habit={habit} value={value} open={openSteps} onClick={() => setOpenSteps(!openSteps)} />}
-        {extra && timed && (
-          <button className="icon-btn small row-extra" onClick={() => setTimerOpen(true)} aria-label={`Mulai timer ${habit.name}`} title="Mulai timer">
-            <Icon name="play" size={15} />
-          </button>
-        )}
-        {extra && !timed && (
-          <button className="icon-btn small row-extra minus-btn" onClick={() => { actions.setValue(habit.id, date, Math.max(0, value - step)); haptic(); }} aria-label={`Kurangi ${fmtNum(step)} ${habit.unit}`}>
-            <Icon name="minus" size={16} />
-          </button>
-        )}
-        <Menu
-          label={`Pilihan untuk ${habit.name}`}
-          items={[
-            canMini && { label: `Versi kecil: ${clip(habit.mini!, 28)}`, hint: habit.mini, icon: <Icon name="check" size={16} />, run: () => commitMini(habit, date) },
-            ((multi && !done) || mini) && !locked && { label: mini ? 'Selesaikan penuh' : 'Tandai selesai', icon: <Icon name="check" size={16} />, run: complete },
-            isTimed(habit) && (!done || mini) && !locked && !skipped && { label: 'Mulai timer', icon: <Icon name="timer" size={16} />, run: () => setTimerOpen(true) },
-            multi && !stepped && value > 0 && !done && !locked && { label: `Kurangi ${fmtNum(step)} ${habit.unit}`, icon: <Icon name="minus" size={16} />, run: () => actions.setValue(habit.id, date, Math.max(0, value - step)) },
-            avoid && slips > 0 && !locked && { label: 'Hapus catatan kejadian', icon: <Icon name="undo" size={16} />, run: () => commit(habit, date, 0, `${habit.name}: kembali bersih`, 'undo') },
-            !locked && { label: note || mood || photo ? 'Ubah catatan…' : 'Catatan, foto, suasana hati…', icon: <Icon name="note" size={16} />, run: () => setAskNote(true) },
-            multi && !stepped && !locked && { label: 'Atur jumlah…', icon: <Icon name="hash" size={16} />, run: () => setAskValue(true) },
-            canSkip && !done && !isPaused(habit, date) && (skipped
-              ? { label: 'Batalkan lewati', icon: <Icon name="undo" size={16} />, run: () => commit(habit, date, 0, `${habit.name} tidak lagi dilewati`, 'undo') }
-              : {
-                  label: `Lewati ${when}`, icon: <Icon name="skip" size={16} />, disabled: skipsLeft <= 0,
-                  hint: skipsLeft <= 0 ? `Maksimal ${MAX_SKIPS_PER_WEEK}× per minggu` : fasting ? 'Dihitung sebagai utang puasa' : 'Tidak memutus streak',
-                  run: () => commit(habit, date, SKIP_VALUE, `${habit.name} dilewati`, 'skip'),
-                }),
-            !avoid && !locked && pauseItem(current, () => setAskPause(true)),
-            { label: 'Ubah kebiasaan', icon: <Icon name="edit" size={16} />, run: () => onEdit(current) },
-          ]}
-        />
-      </div>
-      </div>
-      {stepped && openSteps && !skipped && <StepList habit={habit} date={date} locked={locked} />}
       {askNote && <NoteDialog habit={habit} date={date} note={note ?? ''} mood={mood ?? null} photo={photo ?? null} onClose={() => setAskNote(false)} />}
       {askPause && <PauseDialog habit={current} onClose={() => setAskPause(false)} />}
       {timer && <TimerDialog habit={habit} already={shownValue} onClose={() => setTimerOpen(false)} onSave={(minutes) => {
@@ -277,6 +209,92 @@ export const HabitRow = memo(function HabitRow({ habit: current, value, done: da
         }
         commit(habit, date, v, `${habit.name}: ${progressLabel(habit, weekly ? weekTotal - value + v : v)}`);
       }} />}
+    </>
+  );
+  const pressing = { onClick: onMain, onPointerDown, onPointerUp: clearTimer, onPointerLeave: clearTimer, onPointerCancel: clearTimer };
+  const ratio = skipped ? 0 : avoid ? (slips || date >= today() ? 0 : 1) : done ? 1 : Math.min(1, shownValue / habit.target);
+  return { habit, avoid, weekly, multi, done, stepped, upNext, upTime, note, mood, photo, shownValue, step, slips, timed, extra, flash, debt, when, mainLabel, canMini, canSkip, skipsLeft, skip, setTimerOpen, setAskNote, press: pressing, menu, dialogs, ratio };
+}
+
+/** Kartu satu kebiasaan: mengetuk kartunya membuka rincian, mengetuk lingkarannya mencatat. */
+export const HabitRow = memo(function HabitRow({ flexible, missed, ...day }: DayProps & {
+  /** Kuota per minggu atau bulan yang belum diisi: tidak wajib hari ini. */ flexible?: boolean; /** Jadwal sebelumnya baru terlewat sekali: tandai, dan tawarkan versi kecil di bawah baris. */ missed?: string;
+}) {
+  const { habit: current, value, mini, skipped, date, locked } = day;
+  const { habit, avoid, multi, done, stepped, upNext, upTime, note, mood, photo, shownValue, step, slips, timed, extra, flash, debt, when, mainLabel, canMini, setTimerOpen, press, menu, dialogs, ratio } = useHabitDay(day);
+  const { openHabit, picked } = useShell();
+  const [openSteps, setOpenSteps] = useState(false);
+  const context = whereLabel(habit) || pairLabel(habit);
+  // Di samping jumlah atau jam pengingat, rencananya akan terpotong di HP: beri baris sendiri.
+  const late = !done && !skipped ? missed : undefined;
+  const ownLine = !!context && !done && !skipped && (multi || !!habit.reminder);
+
+  return (
+    <>
+    <li className={`habit-row${done && !avoid ? ' is-done' : ''}${avoid ? ' is-avoid' : ''}${slips ? ' slipped' : ''}${flash ? ' flash' : ''}${skipped ? ' is-skipped' : ''}${extra ? ' has-extra' : ''}${stepped && !skipped ? ' stepped' : ''}${openSteps && stepped ? ' is-open' : ''}${picked === habit.id ? ' picked' : ''}`} data-id={habit.id} style={{ ['--habit' as string]: habit.color }}>
+      <div className="habit-line">
+      <button className="habit-main" onClick={(e) => openHabit(current.id, e.currentTarget.closest('.habit-row'))} aria-label={`Rincian ${habit.name}`}>
+        <HabitRing icon={habit.icon} color={habit.color} value={ratio} />
+        <span className="habit-text">
+          <span className="habit-name">{habit.name}</span>
+          <span className={`habit-sub${multi ? ' counted' : ''}`}>
+            {skipped ? (
+              <span className="lbl">{isPaused(habit, date) ? `Dijeda sampai ${shortDate(habit.pausedUntil!)}` : `Dilewati ${when}`}</span>
+            ) : (
+              <>
+                <span className="lbl">{avoid
+                  ? (slips ? `Terjadi ${fmtNum(slips)}× ${when}` : locked ? 'Dihindari' : `Bersih ${when}`)
+                  : mini ? `Versi kecil${habit.mini ? `: ${habit.mini}` : ''}`
+                  : debt !== null ? (debt ? `Sisa ${debt} hari` : 'Lunas')
+                  : upNext ? `Berikutnya ${upNext.text}${upTime ? `, ${clock(upTime)}` : ''}`
+                  : multi ? progressLabel(habit, shownValue) : late ? <span className="late">{late}</span> : (ownLine ? '' : context) || habitScheduleLabel(habit)}{flexible && !done && !mini && ', fleksibel'}</span>
+              </>
+            )}
+            {(note || mood || photo) && <span className="note-tag" title={note ?? 'Suasana hati'}>{mood ? MOODS[mood - 1]!.face : <Icon name="note" size={12} />}</span>}
+            {habit.reminder && !skipped && !done && <ReminderTime time={habit.reminder} />}
+          </span>
+          {multi && late && <span className="habit-ctx late">{late}</span>}
+          {ownLine && <span className="habit-ctx">{context}</span>}
+        </span>
+      </button>
+      <div className="habit-actions">
+        {stepped && !skipped && <StepsButton habit={habit} value={value} open={openSteps} onClick={() => setOpenSteps(!openSteps)} />}
+        {extra && timed && (
+          <button className="icon-btn small row-extra" onClick={() => setTimerOpen(true)} aria-label={`Mulai timer ${habit.name}`} title="Mulai timer">
+            <Icon name="play" size={15} />
+          </button>
+        )}
+        {extra && !timed && (
+          <button className="icon-btn small row-extra minus-btn" onClick={() => { actions.setValue(habit.id, date, Math.max(0, value - step)); haptic(); }} aria-label={`Kurangi ${fmtNum(step)} ${habit.unit}`}>
+            <Icon name="minus" size={16} />
+          </button>
+        )}
+        <Menu label={`Pilihan untuk ${habit.name}`} items={menu} />
+      </div>
+      <button
+        className="check-hit"
+        {...press}
+        onContextMenu={(e) => multi && e.preventDefault()}
+        aria-disabled={locked || undefined}
+        aria-pressed={done}
+        aria-label={mainLabel}
+        title={locked ? 'Tidak bisa mengisi tanggal mendatang' : multi && !done ? `${mainLabel} · tekan lama untuk langsung selesai` : mainLabel}
+      >
+        <span className={`check-btn${done && !avoid ? ' on' : ''}${avoid ? (slips ? ' slip' : date >= today() ? ' clean open' : ' clean') : ''}${skipped ? ' skip' : ''}${multi && !done && !skipped ? ' add' : ''}`} aria-hidden="true">
+          {skipped ? (
+            <Icon name="skip" size={16} />
+          ) : avoid ? (
+            slips ? <span className="slip-count">{slips > 99 ? '99+' : `${slips}×`}</span> : <Icon name="shield" size={20} />
+          ) : multi && !done ? (
+            <Icon name="plus" size={17} strokeWidth={2.4} />
+          ) : (
+            <Icon name="check" size={20} strokeWidth={2.4} />
+          )}
+        </span>
+      </button>
+      </div>
+      {stepped && openSteps && !skipped && <StepList habit={habit} date={date} locked={locked} />}
+      {dialogs}
     </li>
     {late && canMini && (
       <li className="mini-line"><button className="chip" onClick={() => commitMini(habit, date)}><span className="muted">Versi kecil:</span> {habit.mini}</button></li>

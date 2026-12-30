@@ -18,7 +18,7 @@ const PackDialog = lazyPart(() => import('./PackDialog').then((m) => m.PackDialo
  * Pustaka kegiatan: cari atau saring per kategori. Tombol + langsung menambahkan,
  * mengetuk barisnya membuka formulir yang sudah terisi untuk disesuaikan dulu.
  */
-export function ExploreDialog({ onClose }: { /** `added`: berapa yang jadi ditambahkan selama terbuka. */ onClose: (added: number) => void }) {
+export function ExploreDialog({ onClose, onTask }: { /** Pindah ke tugas sekali jadi. */ onTask?: () => void; /** `added`: berapa yang jadi ditambahkan selama terbuka. */ onClose: (added: number) => void }) {
   const catsMap = useStore((s) => s.categories);
   const habits = useStore((s) => s.habits);
   const cats = useMemo(() => liveCategories(catsMap).filter((c) => IDEAS[c.id]), [catsMap]);
@@ -45,8 +45,8 @@ export function ExploreDialog({ onClose }: { /** `added`: berapa yang jadi ditam
   };
 
   return (
-    <Modal title="Jelajahi kebiasaan" wide onClose={() => onClose(added)}
-      footer={<><span className="muted small" role="status">{added > 0 ? `${added} ditambahkan` : ''}</span><span className="spacer" /><button className="btn primary" onClick={() => onClose(added)}>Selesai</button></>}>
+    <Modal title="Tambah kebiasaan" wide onClose={() => onClose(added)}
+      footer={<>{added > 0 ? <span className="muted small" role="status">{`${added} ditambahkan`}</span> : <span role="status" />}<button className="btn" onClick={() => setPreset({ name: q.trim() })}>Buat sendiri</button>{onTask && added === 0 && <button className="btn ghost" onClick={onTask}>Tugas sekali</button>}<button className="btn primary foot-done" onClick={() => onClose(added)}>Selesai</button></>}>
       <div className="explore-tools">
         <div className="search-field wide">
           <Icon name="search" size={18} />

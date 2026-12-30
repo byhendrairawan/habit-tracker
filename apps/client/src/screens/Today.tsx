@@ -1,10 +1,15 @@
-import { type Habit, type Task, TIME_OF_DAY_ORDER, activeDayStreak, addDays, completionRate, countsOn, dayItems, dayScore, lastWeekStart, missedOnce, rateToDate, recapYear, reviewMonth, suggestTime, weekStart, weekday } from '@habit/core';
-import { useMemo, useState } from 'react';
+import { type Habit, type Task, TIME_OF_DAY_ORDER, activeDayStreak, addDays, bestActiveDayStreak, completionRate, countsOn, dayItems, dayScore, isAvoid, lastWeekStart, missedOnce, monthStart, rateToDate, recapYear, suggestTime, weekStart, weekday } from '@habit/core';
+import { Children, type ReactNode, useMemo, useRef, useState } from 'react';
 import { HolidayDialog, HolidayStrip, useHoliday } from '../components/HolidayDialog';
-import { endHoliday, unfilledOn } from '../lib/checkin';
+import { endHoliday } from '../lib/checkin';
 import { Menu } from '../components/Menu';
 import { CheerStrip } from '../components/Buddies';
-import { DatePick, DateStrip } from '../components/DateStrip';
+import { DateStrip, useDatePick } from '../components/DateStrip';
+import { DateTitle, Head } from '../components/Head';
+import { HabitDetail } from '../components/HabitDetail';
+import { MiniMonth } from '../components/MiniMonth';
+import { CardHead, Ring, TIME_ICON } from '../components/Ring';
+import { Squares, useFill } from '../components/Squares';
 import { DayNoteCard } from '../components/DayNote';
 import { MetricRow } from '../components/Metrics';
 import { TaskGroup } from '../components/Tasks';
@@ -13,33 +18,29 @@ import { HabitRow } from '../components/HabitRow';
 import { RamadanStrip, useRamadan } from '../components/Ramadan';
 import { TimeStrip } from '../components/TimeCard';
 import { SalatStrip, useSalatOffer } from '../components/Salat';
-import { RemindersOffLine } from '../components/ReminderOff';
 import { ALL_IDEAS } from '../lib/ideas';
 import { TEMPLATES } from '../lib/templates';
-import { HabitTile } from '../components/Glyph';
+import { Glyph, HabitTile } from '../components/Glyph';
 import { Icon } from '../components/Icon';
-import { ProgressRing } from '../components/ProgressRing';
-import { TIME_LABEL, dayTitle, dayTitleShort, nextLine } from '../lib/format';
-import { SHORT_SCREEN, useData, useMedia, useToday } from '../lib/hooks';
+import { DAY_SHORT, TIME_LABEL, dayTitle, dayTitleShort, nextLine, pct } from '../lib/format';
+import { SHORT_SCREEN, SIDE_PANE, useData, useMedia, useToday } from '../lib/hooks';
+import { useSlide, useSwipe } from '../lib/motion';
+import { Shell, useShell } from '../lib/shell';
 import { actions, setState, useStore } from '../lib/store';
 import { QuoteCard } from '../components/QuoteCard';
 import { InsightList } from '../components/Insights';
 import { DEMO, loadDemo } from '../lib/demo';
-import { lang } from '../lib/i18n';
 import { CountUp } from '../components/Flame';
 import { Sticker } from '../components/Sticker';
 import { Garden } from '../components/Garden';
-import { markRecapSeen, markYearSeen, monthLabel, recapRange, recapSeen, useReviewOffer, yearSeason, yearSeen } from '../lib/offers';
 import { lazyPart } from '../lib/parts';
 import { useSky } from '../lib/sky';
 import { CatTile, useCategories } from '../components/Categories';
 import { type Category, catKey, categoryOf } from '@habit/core';
-import type { GroupBy, TodayView } from '../lib/store';
+import type { GroupBy } from '../lib/store';
 import { EmptyGarden } from '../components/EmptyGarden';
 
-const MonthView = lazyPart(() => import('../components/MonthView').then((m) => m.MonthView));
 const RecapStory = lazyPart(() => import('../components/Recap').then((m) => m.RecapStory));
-const ReviewDialog = lazyPart(() => import('../components/Review').then((m) => m.ReviewDialog));
 const Routine = lazyPart(() => import('../components/Routine').then((m) => m.Routine));
 const RamadanDialog = lazyPart(() => import('../components/Ramadan').then((m) => m.RamadanDialog));
 const SalatDialog = lazyPart(() => import('../components/Salat').then((m) => m.SalatDialog));
@@ -50,12 +51,14 @@ const YearStory = lazyPart(() => import('../components/YearRecap').then((m) => m
 /** Baris yang boleh dilipat saat hari sempurna: bukan "hindari", bukan yang fleksibel dan belum diisi, dan bukan target total mingguan (masih bisa ditambah). */
 const foldable = ({ habit: h, flexible }: DayItem) => !flexible && h.kind !== 'avoid' && h.frequency.kind !== 'weeklyTotal';
 
-export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: () => void; onExplore: () => void; onEdit: (h: Habit) => void; onSearch: () => void; onTask: (t: Task | 'new') => void }) {
+export function Today({ onAdd, onExplore, onEdit, onTask }: { onAdd: () => void; onExplore: () => void; onEdit: (h: Habit) => void; onTask: (t: Task | 'new') => void }) {
   const { habits, idx } = useData();
   const todayKey = useToday();
   const selected = useStore((s) => s.selectedDate);
   const groupBy = useStore((s) => s.settings.groupBy);
-  const view = useStore((s) => s.settings.todayView);
+  const shell = useShell();
+  // Tampilan bulan pindah ke layar Bulan; pilihan lama yang tersimpan dibaca sebagai harian.
+  const view = useStore((s) => s.settings.todayView) === 'week' ? 'week' : 'day';
   const quotes = useStore((s) => s.settings.quotes);
   const ceria = useStore((s) => s.settings.look) === 'ceria';
   const cats = useCategories();
@@ -72,39 +75,22 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   const week = useMemo(() => rateToDate(live, idx, weekStart(todayKey), todayKey), [live, idx, todayKey]);
   const [showDone, setShowDone] = useState(false);
   const sky = useSky();
-  // Rekap minggu lalu ditawarkan Senin–Rabu, sekali per minggu, bila minggu itu punya jadwal.
   const recapFrom = lastWeekStart(todayKey);
   const [recapOpen, setRecapOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
-  // Diingat per minggu dan per tahun: aplikasi yang dibiarkan terbuka tetap menawarkan rekap berikutnya.
-  const [recapDone, setRecapDone] = useState('');
-  const recapHidden = useMemo(() => recapDone === recapFrom || recapSeen(recapFrom), [recapDone, recapFrom]);
-  const offerRecap = useMemo(
-    () => !recapHidden && [1, 2, 3].includes(weekday(todayKey)) && completionRate(habits.filter((h) => !h.archived), idx, recapFrom, addDays(recapFrom, 6)) !== null,
-    [recapHidden, todayKey, habits, idx, recapFrom],
-  );
-  // Rekap tahun: 15 Desember sampai 10 Januari, sekali per tahun.
   const year = recapYear(todayKey);
   const [yearOpen, setYearOpen] = useState(false);
-  const [yearDone, setYearDone] = useState(0);
-  const yearHidden = useMemo(() => yearDone === year || yearSeen(year), [yearDone, year]);
   const hasYear = habits.some((h) => h.startDate <= `${year}-12-01` && (idx.get(h.id)?.size ?? 0) > 0);
-  // Tinjauan bulanan: akhir bulan dan minggu pertama bulan berikutnya, bila bulan itu cukup terisi.
-  const monthly = reviewMonth(todayKey);
-  const review = useReviewOffer(monthly && habits.some((h) => h.startDate <= `${monthly}-15`) ? monthly : null);
-  const [reviewing, setReviewing] = useState<string | null>(null);
   const [routine, setRoutine] = useState<{ title: string; habits: Habit[] } | null>(null);
-  // Yang belum terisi kemarin: lupa mencentang lebih sering terjadi daripada benar-benar terlewat.
   const yesterday = addDays(todayKey, -1);
-  const missed = useMemo(() => unfilledOn(yesterday).length, [yesterday, habits, idx]); // eslint-disable-line react-hooks/exhaustive-deps
   // Satu saran jam pengingat sekaligus, supaya tidak menjadi daftar tugas.
   const retime = useMemo(() => { for (const h of live) { const s = suggestTime(h, idx, todayKey); if (s) return { h, s }; } return null; }, [live, idx, todayKey]);
   const ratio = day.total ? day.done / day.total : 0;
   const isToday = selected === todayKey;
-  // Di layar lebar, kartu kemajuan dan rekap duduk di kolom kanan supaya daftar mulai lebih atas.
-  // HP yang dimiringkan juga memakai kolom kanan: tingginya hanya cukup untuk daftar.
+  // Layar lebar: kalender dan rincian di kolom kanan. HP yang dimiringkan memakai kolom itu untuk ringkasan,
+  // karena tingginya hanya cukup untuk daftar.
   const short = useMedia(SHORT_SCREEN);
-  const wide = useMedia('(min-width: 1100px)') || short;
+  const pane = useMedia(SIDE_PANE) && !short;
   const narrow = useMedia('(max-width: 759px)');
   // Judul tanggal disingkat bila bentuk panjangnya akan pecah menjadi dua baris.
   const small = useMedia('(max-width: 379px)');
@@ -126,63 +112,49 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
   const full = new Map(groups(groupBy, day.items, cats).map((g) => [g.key, todo(g.items)]));
   const select = (d: string) => setState({ selectedDate: d }, false);
 
-  const hero = view !== 'month' && (
-    <section className="hero" data-sky={isToday ? sky : undefined} aria-label={isToday ? 'Ringkasan hari ini' : 'Ringkasan hari'}>
+  const title = perfect ? 'Hari sempurna' : !day.total ? (day.items.length ? 'Tidak ada yang wajib' : 'Tidak ada jadwal') : null;
+  const sub = future ? 'Tanggal mendatang, belum bisa diisi.' : isToday && day.total && !pane && (week !== null || streak > 0) ? <><span title="Persentase kebiasaan selesai sejak Senin. Hari ini dihitung setelah dicentang.">{week === null ? '' : `${Math.round(week * 100)}% minggu ini${streak > 0 && !ceria ? ', ' : ''}`}</span>{streak > 0 && !ceria && <span title="Hari berturut-turut dengan minimal 75% kebiasaan selesai">{streak} hari beruntun</span>}</> : !day.total && day.items.some((i) => i.flexible) ? 'Yang fleksibel boleh diisi hari lain.' : !day.total && day.items.length ? 'Yang dilewati atau dihindari tidak dihitung.' : nextLine(next, day.total);
+  const date = useDatePick(selected, select);
+  const menu = (
+    <Menu label="Pilihan layar Hari Ini" items={[
+      { label: 'Cari', icon: <Icon name="search" size={16} />, run: shell.openSearch },
+      { label: 'Pilih tanggal…', icon: <Icon name="today" size={16} />, run: date.open },
+      { label: view === 'week' ? 'Lihat harian' : 'Lihat seminggu', icon: <Icon name={view === 'week' ? 'today' : 'calendar'} size={16} />, run: () => setView(view === 'week' ? 'day' : 'week') },
+      view === 'day' && (groupBy === 'category' || habits.some((h) => !!h.category)) && { label: groupBy === 'category' ? 'Susun menurut waktu' : 'Susun menurut kategori', icon: <Icon name={groupBy === 'category' ? 'timer' : 'tag'} size={16} />, run: () => actions.setSettings({ groupBy: groupBy === 'category' ? 'time' : 'category' }) },
+      holiday ? { label: 'Akhiri libur', icon: <Icon name="undo" size={16} />, run: () => endHoliday() } : { label: 'Mulai libur…', icon: <Icon name="holiday" size={16} />, run: () => setAskHoliday(true) },
+      habits.some((h) => h.startDate <= addDays(recapFrom, 6)) && { label: 'Rekap minggu lalu', icon: <Icon name="book" size={16} />, run: () => setRecapOpen(true) },
+      hasYear && { label: `Rekap ${year}`, icon: <Icon name="recap" size={16} />, run: () => setYearOpen(true) },
+      { label: 'Bagikan progres', icon: <Icon name="share" size={16} />, run: () => setSharing(true) },
+    ]} />
+  );
+  const hero = (
+    <section className={`hero${narrow ? ' tools' : ''}`} aria-label={isToday ? 'Ringkasan hari ini' : 'Ringkasan hari'}>
       <div className="hero-scene">
         {perfect && <span className="confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ ['--i' as string]: i, ['--petal' as string]: day.items[i % day.items.length]!.habit.color }} />)}</span>}
         <div className="hero-head">
-          <ProgressRing value={ratio} size={56} stroke={5} color="var(--ring)" track="var(--ring-bg)">
+          <Ring value={ratio} size={pane ? 52 : 60} color="var(--primary)" className="ink">
             {perfect ? <Icon name="check" size={26} strokeWidth={2.2} /> : <strong className="num">{day.total ? <CountUp value={Math.round(ratio * 100)} suffix="%" /> : '–'}</strong>}
-          </ProgressRing>
+          </Ring>
           <div>
-            {perfect
-              ? <h2 className="hero-title">Hari sempurna</h2>
-              : !day.total ? <h2 className="hero-title">{day.items.length ? 'Tidak ada yang wajib' : 'Tidak ada jadwal'}</h2>
-              : <h2 className="hero-title"><span className="hero-num">{day.done}</span> dari <span className="hero-num">{day.total}</span> kebiasaan</h2>}
-            <p className="hero-sub">{future ? 'Tanggal mendatang, belum bisa diisi.' : isToday && day.total && (week !== null || streak > 0) ? <><span title="Persentase kebiasaan selesai sejak Senin. Hari ini dihitung setelah dicentang.">{week === null ? '' : `${Math.round(week * 100)}% minggu ini${streak > 0 && !ceria ? ', ' : ''}`}</span>{streak > 0 && !ceria && <span title="Hari berturut-turut dengan minimal 75% kebiasaan selesai">{streak} hari beruntun</span>}</> : !day.total && day.items.some((i) => i.flexible) ? 'Yang fleksibel boleh diisi hari lain.' : !day.total && day.items.length ? 'Yang dilewati atau dihindari tidak dihitung.' : nextLine(next, day.total)}</p>
+            <h2 className="hero-title">{title ?? <><span className="hero-num">{day.done}</span> dari <span className="hero-num">{day.total}</span> kebiasaan</>}</h2>
+            <p className="hero-sub">{sub}</p>
           </div>
         </div>
       </div>
-      {ceria && isToday && streak > 0 && <Sticker value={String(streak)} tone="peach">hari beruntun</Sticker>}
+      {narrow && <div className="hero-tools">{menu}</div>}
+      {ceria && !pane && isToday && streak > 0 && <Sticker value={String(streak)} tone="peach">hari beruntun</Sticker>}
     </section>
   );
-  const viewRow = (
-    <div className="view-row">
-      <ViewBar view={view} />
-      {isToday && !holiday && missed > 0 && <button className="btn small" onClick={() => { select(yesterday); actions.setSettings({ todayView: 'day' }); }}>Kemarin: {missed} belum diisi</button>}
-    </div>
-  );
-  const remindersOff = view === 'day' && isToday && <RemindersOffLine />;
-  // Yang perlu ditindak tetap di atas daftar. Rekap hanya bacaan: di layar lebar ada di kolom kanan, di HP lewat menu dan Progres.
-  const action = holiday ? <HolidayStrip holiday={holiday} /> : isToday && exact.offer ? <ExactStrip {...exact} /> : isToday && monthly && review.offer ? (
-      <div className="strip">
-        <Icon name="note" size={18} />
-        <span className="grow"><strong>Tinjauan {monthLabel(monthly)}</strong> tiga pertanyaan singkat</span>
-        <button className="btn small" onClick={() => setReviewing(monthly)}>Tulis</button>
-        <button className="icon-btn small" onClick={review.hide} aria-label="Sembunyikan tinjauan bulanan"><Icon name="close" size={16} /></button>
-      </div>
-    ) : isToday && salatOf ? <SalatStrip onOpen={() => setPerPrayer(salatOf)} onHide={hideSalat} /> : isToday && retime ? <TimeStrip habit={retime.h} s={retime.s} today={todayKey} /> : null;
+  // Yang menyangkut daftar hari ini tetap di atasnya; yang bisa menunggu ada di lonceng "Perlu perhatian".
+  const action = holiday ? <HolidayStrip holiday={holiday} /> : isToday && exact.offer ? <ExactStrip {...exact} /> : isToday && salatOf ? <SalatStrip onOpen={() => setPerPrayer(salatOf)} onHide={hideSalat} /> : isToday && retime ? <TimeStrip habit={retime.h} s={retime.s} today={todayKey} /> : null;
   const fasting = isToday && ramadan && <RamadanStrip {...ramadan} onOpen={() => setRamadanOpen(true)} />;
-  const recap = wide && !action && (isToday && hasYear && !yearHidden && yearSeason(todayKey) ? (
-      <div className="strip">
-        <Icon name="recap" size={18} />
-        <span className="grow"><strong>Rekap {year}</strong> sudah bisa dilihat</span>
-        <button className="btn small" onClick={() => setYearOpen(true)}>Lihat</button>
-        <button className="icon-btn small" onClick={() => { markYearSeen(year); setYearDone(year); }} aria-label="Sembunyikan rekap tahun"><Icon name="close" size={16} /></button>
-      </div>
-    ) : offerRecap && (
-      <div className="strip">
-        <Icon name="book" size={18} />
-        <span className="grow"><strong>Rekap minggu lalu</strong> {recapRange({ from: recapFrom, to: addDays(recapFrom, 6) })}</span>
-        <button className="btn small" onClick={() => setRecapOpen(true)}>Lihat</button>
-        <button className="icon-btn small" onClick={() => { markRecapSeen(recapFrom); setRecapDone(recapFrom); }} aria-label="Sembunyikan rekap"><Icon name="close" size={16} /></button>
-      </div>
-    ));
+  const chosen = live.find((h) => h.id === shell.picked) ?? next ?? day.items[0]?.habit ?? live[0];
+  const setView = (v: 'day' | 'week') => actions.setSettings({ todayView: v });
 
   if (habits.length === 0) {
     return (
       <section className="screen today">
-        <header className="screen-head"><h1 className="title">{heading}</h1></header>
+        <Head title={<DateTitle text={heading} />} />
         <div className="empty card">
           <EmptyGarden />
           <h2>Mulai dari satu kebiasaan kecil</h2>
@@ -206,37 +178,28 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
 
   return (
     <section className="screen today">
-      <header className="screen-head">
-        <h1 className="title">{view === 'month' ? monthLabel(selected.slice(0, 7)) : heading}</h1>
-        <div className="head-actions tight">
-          <DatePick selected={selected} onSelect={select} />
-          <Menu label="Pilihan layar Hari Ini" items={[
-            { label: 'Cari', icon: <Icon name="search" size={16} />, run: onSearch },
-            holiday ? { label: 'Akhiri libur', icon: <Icon name="undo" size={16} />, run: () => endHoliday() } : { label: 'Mulai libur…', icon: <Icon name="holiday" size={16} />, run: () => setAskHoliday(true) },
-            habits.some((h) => h.startDate <= addDays(recapFrom, 6)) && { label: 'Rekap minggu lalu', icon: <Icon name="book" size={16} />, run: () => setRecapOpen(true) },
-            hasYear && { label: `Rekap ${year}`, icon: <Icon name="recap" size={16} />, run: () => setYearOpen(true) },
-            view === 'day' && (groupBy === 'category' || habits.some((h) => !!h.category)) && { label: groupBy === 'category' ? 'Susun menurut waktu' : 'Susun menurut kategori', icon: <Icon name={groupBy === 'category' ? 'timer' : 'tag'} size={16} />, run: () => actions.setSettings({ groupBy: groupBy === 'category' ? 'time' : 'category' }) },
-            { label: 'Bagikan progres', icon: <Icon name="share" size={16} />, run: () => setSharing(true) },
-          ]} />
-        </div>
-      </header>
-      <div className="today-grid">
-        <div className="today-main">
-          {view !== 'month' && <DateStrip selected={selected} todayKey={todayKey} ratioFor={ratioFor} onSelect={select} />}
+      <Head title={<DateTitle text={heading} />} nav={<>
+        <button className="icon-btn" onClick={() => select(addDays(selected, view === 'week' ? -7 : -1))} aria-label={view === 'week' ? 'Ke minggu sebelumnya' : 'Hari sebelumnya'}><Icon name="left" size={21} /></button>
+        <button className="icon-btn" onClick={() => select(addDays(selected, view === 'week' ? 7 : 1))} aria-label={view === 'week' ? 'Ke minggu berikutnya' : 'Hari berikutnya'}><Icon name="right" size={21} /></button>
+      </>}>
+        <span className="date-pick">{date.input}</span>
+        {!narrow && menu}
+      </Head>
+      <Shell.Provider value={pane ? { ...shell, picked: chosen?.id ?? null } : shell}>
+      <div className={`cols${short ? ' short' : ''}`}>
+        <div className="col today-main">
+          {!pane && <DateStrip selected={selected} todayKey={todayKey} ratioFor={ratioFor} onSelect={select} />}
           {selected !== todayKey && (
             <button className="back-today" onClick={() => select(todayKey)}>
               <Icon name="today" size={16} /> Kembali ke hari ini
             </button>
           )}
-          {!wide && hero}
+          {pane ? <div className="glance">{hero}<Glance habits={live} todayKey={todayKey} streak={streak} week={week} /></div> : !short && hero}
           {isToday && <CheerStrip />}
           {fasting}
           {action}
-          {!short && viewRow}
-          {view === 'week' && <WeekView habits={habits} selected={selected} todayKey={todayKey} onSelect={(d) => { select(d); actions.setSettings({ todayView: 'day' }); }} />}
-          {view === 'month' && <MonthView habits={live} idx={idx} selected={selected} todayKey={todayKey} onMove={select} onSelect={(d) => { select(d); actions.setSettings({ todayView: 'day' }); }} />}
+          {view === 'week' && <WeekView habits={habits} selected={selected} todayKey={todayKey} onSelect={(d) => { select(d); setView('day'); }} />}
           {view === 'day' && <>
-          {!short && remindersOff}
           {day.items.length === 0 && <p className="muted center pad">Tidak ada kebiasaan terjadwal pada tanggal ini.</p>}
           {collapse && (
             <button className="done-fold" onClick={() => setShowDone(true)}>
@@ -246,15 +209,16 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
           {perfect && showDone && (
             <button className="done-fold" onClick={() => setShowDone(false)}>Sembunyikan yang selesai</button>
           )}
+          <DaySlide day={selected} onMove={(d) => select(addDays(selected, d))}>
           {list.filter((g) => g.items.length).map((g) => {
             const routineOf = full.get(g.key) ?? [];
             return (
-            <div className="group" key={g.key} style={g.cat ? { ['--cat' as string]: g.cat.color } : undefined}>
+            <section className={`group pn${g.cat ? ' cat' : ''}`} data-time={g.key} key={g.key} aria-label={g.label} style={g.cat ? { ['--cat' as string]: g.cat.color } : undefined}>
               <h3 className={`group-title${g.cat ? ' by-cat' : ''}`}>
-                {g.cat && <CatTile cat={g.cat} size={24} />} {g.label}
+                {g.cat ? <CatTile cat={g.cat} size={36} /> : <span className="tl"><Glyph name={TIME_ICON[g.key] ?? 'tag'} size={20} strokeWidth={1.7} /></span>} <span className="n">{g.label}</span>
                 {isToday && routineOf.length >= 2 && (
                   <button className="link-btn" onClick={() => setRoutine({ title: g.key === 'anytime' ? 'Rutinitas' : `Rutinitas ${g.label.toLowerCase()}`, habits: routineOf })} aria-label={`Mulai rutinitas ${g.label.toLowerCase()}`}>
-                    <Icon name="play" size={14} /> Mulai
+                    <Icon name="play" size={14} /> <span>Mulai</span>
                   </button>
                 )}
                 {g.items.some((i) => i.habit.kind !== 'avoid') && (() => {
@@ -273,44 +237,47 @@ export function Today({ onAdd, onExplore, onEdit, onSearch, onTask }: { onAdd: (
                   <HabitRow key={i.habit.id} habit={i.habit} value={i.value} done={i.done} mini={i.mini} skipped={i.skipped} flexible={i.flexible} missed={!slipped.has(i.habit.id) ? undefined : countsOn(i.habit, idx, yesterday) ? 'Terlewat kemarin' : 'Terlewat jadwal lalu'} date={selected} locked={future} onEdit={onEdit} />
                 ))}
               </ul>
-            </div>
+            </section>
             );
           })}
+          </DaySlide>
           </>}
-          {view !== 'month' && <TaskGroup date={selected} onEdit={onTask} />}
-          {view !== 'month' && !future && <MetricRow date={selected} />}
-          {view !== 'month' && !future && <DayNoteCard date={selected} />}
-          {isToday && view === 'day' && (
-            <div className="card garden-card">
-              <h2 className="card-title">Kebun</h2>
-              <Garden />
-            </div>
-          )}
+          <TaskGroup date={selected} onEdit={onTask} />
+          {pane && view === 'day' && <Track habits={live} todayKey={todayKey} />}
+          <div className="extras">
+            {!future && <MetricRow date={selected} />}
+            {!future && <DayNoteCard date={selected} />}
+            {/* Di HP cukup di Progres, supaya layar ini tidak terlalu panjang. */}
+            {!narrow && !short && (
+              <div className="card">
+                <h2 className="card-title">Catatan minggu ini</h2>
+                <InsightList />
+              </div>
+            )}
+            {isToday && view === 'day' && (
+              <div className="card garden-card">
+                <h2 className="card-title">Kebun</h2>
+                <Garden />
+              </div>
+            )}
+            {quotes && <QuoteCard />}
+          </div>
         </div>
-        <aside className="today-side">
-          {wide && hero}
-          {short && viewRow}
-          {short && remindersOff}
-          {recap}
-          {!wide && quotes && <QuoteCard />}
-          {/* Di HP cukup di Progres, supaya layar ini tidak terlalu panjang. */}
-          {!narrow && !short && (
-            <div className="card">
-              <h2 className="card-title">Catatan minggu ini</h2>
-              <InsightList />
-            </div>
-          )}
-          {wide && quotes && <QuoteCard />}
-          <p className="muted small kbd-hint desktop-only"><kbd>←</kbd> <kbd>→</kbd> geser tanggal, <kbd>?</kbd> semua pintasan</p>
-        </aside>
+        {short && <aside className="today-side">{hero}</aside>}
+        {pane && (
+          <aside className="col side" aria-label="Kalender dan rincian">
+            <MiniMonth habits={live} selected={selected} todayKey={todayKey} onSelect={select} />
+            {chosen && <HabitDetail habit={chosen} date={selected} />}
+          </aside>
+        )}
       </div>
+      </Shell.Provider>
       {ramadanOpen && <RamadanDialog onClose={() => setRamadanOpen(false)} />}
       {perPrayer && <SalatDialog habit={perPrayer} onClose={() => { setPerPrayer(null); hideSalat(); }} />}
       {askHoliday && <HolidayDialog onClose={() => setAskHoliday(false)} />}
-      {reviewing && <ReviewDialog month={reviewing} onClose={() => setReviewing(null)} />}
-      {recapOpen && <RecapStory from={recapFrom} onClose={() => { setRecapOpen(false); setRecapDone(recapFrom); }} onShare={() => setSharing(true)} />}
+      {recapOpen && <RecapStory from={recapFrom} onClose={() => setRecapOpen(false)} onShare={() => setSharing(true)} />}
       {routine && <Routine {...routine} onClose={() => setRoutine(null)} />}
-      {yearOpen && <YearStory year={year} onClose={() => { setYearOpen(false); setYearDone(year); }} onShare={() => setSharing(true)} />}
+      {yearOpen && <YearStory year={year} onClose={() => setYearOpen(false)} onShare={() => setSharing(true)} />}
       {sharing && <ShareDialog onClose={() => setSharing(false)} />}
     </section>
   );
@@ -336,13 +303,61 @@ function groups(by: GroupBy, items: DayItem[], cats: Category[]): { key: string;
   return TIME_OF_DAY_ORDER.map((t) => ({ key: t, label: TIME_LABEL[t], cat: null as Category | null, items: items.filter((i) => i.habit.timeOfDay === t) })).filter((g) => g.items.length);
 }
 
-/** Hari, minggu, atau bulan. Susunan menurut waktu atau kategori ada di menu layar. */
-function ViewBar({ view }: { view: TodayView }) {
+/** Daftar satu hari: digeser ke samping di HP untuk pindah hari, dan masuk dari arah perpindahannya. */
+function DaySlide({ day, onMove, children }: { day: string; onMove: (dir: -1 | 1) => void; children: ReactNode }) {
+  const outer = useRef<HTMLDivElement>(null);
+  const inner = useSlide<HTMLDivElement>(day);
+  useSwipe(outer, onMove);
+  return <div className="day-slide" ref={outer}><div className="panels" ref={inner} style={{ ['--pn' as string]: Math.min(3, Children.toArray(children).length) }}>{children}</div></div>;
+}
+
+/** Tiga angka di samping ringkasan hari ini, masing-masing dengan pembandingnya. */
+function Glance({ habits, todayKey, streak, week }: { habits: Habit[]; todayKey: string; streak: number; week: number | null }) {
+  const { idx } = useData();
+  const d = useMemo(() => {
+    const m0 = monthStart(todayKey);
+    const before = addDays(weekStart(todayKey), -7);
+    let perfect = 0, days = 0;
+    for (let k = m0; k <= todayKey; k = addDays(k, 1)) {
+      const s = dayScore(habits, idx, k);
+      if (!s.due) continue;
+      if (k < todayKey || s.done >= s.due) days++;
+      if (s.done >= s.due) perfect++;
+    }
+    return { lastWeek: completionRate(habits, idx, before, addDays(before, 6)), best: bestActiveDayStreak(habits, idx, todayKey), perfect, days };
+  }, [habits, idx, todayKey]);
   return (
-    <div className="segmented small view-bar" role="group" aria-label="Tampilan">
-      {([['day', 'Hari'], ['week', lang === 'en' ? 'Week' : 'Minggu'], ['month', 'Bulan']] as [TodayView, string][]).map(([v, l]) => (
-        <button key={v} className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => actions.setSettings({ todayView: v })}>{l}</button>
+    <>
+      <Tile value={week ?? 0} color="#d3a63a" text={pct(week)} label="Minggu ini" sub={d.lastWeek === null ? 'Sejak Senin' : `Minggu lalu ${pct(d.lastWeek)}`} />
+      <Tile value={d.best ? streak / d.best : 0} color="#d8897d" text={String(streak)} label="Hari beruntun" sub={`Terpanjang ${d.best} hari`} />
+      <Tile value={d.days ? d.perfect / d.days : 0} color="#6a9fb6" text={String(d.perfect)} label="Hari sempurna" sub={`Dari ${d.days} hari bulan ini`} />
+    </>
+  );
+}
+
+const Tile = ({ value, color, text, label, sub }: { value: number; color: string; text: string; label: string; sub: string }) => (
+  <div className="card gl"><Ring value={value} size={52} color={color} className="ink"><strong className="num">{text}</strong></Ring><span><strong>{label}</strong><span className="muted small">{sub}</span></span></div>
+);
+
+/** Dua minggu terakhir tiap kebiasaan, bisa diisi langsung dari kotaknya. */
+function Track({ habits, todayKey }: { habits: Habit[]; todayKey: string }) {
+  const { idx } = useData();
+  const { openHabit, go } = useShell();
+  const { pick, dialog } = useFill();
+  const from = addDays(todayKey, -13);
+  const days = Array.from({ length: 14 }, (_, i) => addDays(from, i));
+  return (
+    <section className="card track" aria-label="14 hari terakhir">
+      <CardHead icon="habits" title="14 hari terakhir" sub="Klik kotak untuk mengisi hari itu" right={<button className="link" onClick={() => go('month')}>Lihat sebulan</button>} />
+      <div className="tk head" aria-hidden="true"><span />{days.map((d) => <span key={d} className={`md num${d === todayKey ? ' now' : ''}`}>{DAY_SHORT[weekday(d)]}<b>{Number(d.slice(8))}</b></span>)}<span className="sv">30 hari</span></div>
+      {habits.map((h) => (
+        <div className="tk" key={h.id} style={{ ['--habit' as string]: isAvoid(h) ? 'var(--primary)' : h.color }}>
+          <button className="mn" onClick={() => openHabit(h.id)}><Glyph name={h.icon} size={19} strokeWidth={1.7} /><span>{h.name}</span></button>
+          <Squares habit={h} idx={idx} from={from} to={todayKey} today={todayKey} onPick={pick} />
+          <span className="sv num">{pct(rateToDate([h], idx, addDays(todayKey, -29), todayKey))}</span>
+        </div>
       ))}
-    </div>
+      {dialog}
+    </section>
   );
 }

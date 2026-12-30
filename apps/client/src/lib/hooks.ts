@@ -19,6 +19,9 @@ export function useData() {
 /** Lebar seperti tablet tetapi pendek: HP yang dimiringkan. Sama dengan kueri di styles.css. */
 export const SHORT_SCREEN = '(min-width: 760px) and (max-height: 500px)';
 
+/** Cukup lebar untuk panel rincian di kanan. */
+export const SIDE_PANE = '(min-width: 1100px)';
+
 export function useMedia(query: string) {
   const get = () => typeof window !== 'undefined' && !!window.matchMedia?.(query).matches;
   const [m, setM] = useState(get);

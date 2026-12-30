@@ -1,24 +1,24 @@
 import type { Habit, Task } from '@habit/core';
-import { flushSync } from 'react-dom';
-import { addDays, dayItems } from '@habit/core';
+import { addDays } from '@habit/core';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { AttentionPage, useAttention } from './components/Attention';
 import { Logo } from './components/Art';
 import { Glyph } from './components/Glyph';
 import type { HabitPreset } from './components/HabitForm';
 import { TaskDialog } from './components/Tasks';
 import { Icon } from './components/Icon';
-import { Menu } from './components/Menu';
+import { HabitPage } from './components/HabitDetail';
 import { Modal, closeTopLayer } from './components/Modal';
 import { Effects } from './components/Effects';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { ProgressRing } from './components/ProgressRing';
-import { useData, useMedia, useToday } from './lib/hooks';
+import { SIDE_PANE, useMedia, useToday } from './lib/hooks';
+import { useRise } from './lib/motion';
+import { Shell, type ShellApi } from './lib/shell';
 import { initReminderActions } from './lib/platform';
 import { startWidgetBridge } from './lib/widget';
 import { actions, getState, setState, useStore } from './lib/store';
 import { startAutoSync } from './lib/sync';
 import { dismiss, useToasts } from './lib/toast';
-import { shiftMonth } from './lib/format';
 import { applyUpdate, startUpdateChecks, useUpdate } from './lib/update';
 import { LockScreen } from './components/Lock';
 import { alsoPreload, lazyPart, preloadWhenIdle } from './lib/parts';
@@ -30,26 +30,32 @@ import { toast } from './lib/toast';
 import { Today } from './screens/Today';
 
 // Layar selain Hari Ini dimuat saat dibuka pertama kali (bundel awal lebih kecil).
+const loadMonth = () => import('./screens/Month').then((m) => ({ default: m.Month }));
 const loadHabits = () => import('./screens/Habits').then((m) => ({ default: m.Habits }));
 const loadProgress = () => import('./screens/Progress').then((m) => ({ default: m.Progress }));
 const loadSettings = () => import('./screens/Settings').then((m) => ({ default: m.Settings }));
+const Month = lazy(loadMonth);
 const Habits = lazy(loadHabits);
 const Progress = lazy(loadProgress);
 const Settings = lazy(loadSettings);
-alsoPreload(loadHabits, loadProgress, loadSettings);
+alsoPreload(loadMonth, loadHabits, loadProgress, loadSettings);
 
 const HabitForm = lazyPart(() => import('./components/HabitForm').then((m) => m.HabitForm));
 const ExploreDialog = lazyPart(() => import('./components/ExploreDialog').then((m) => m.ExploreDialog));
 const Onboarding = lazyPart(() => import('./components/Onboarding').then((m) => m.Onboarding));
 const Search = lazyPart(() => import('./components/Search').then((m) => m.Search));
 
-export type Route = 'today' | 'habits' | 'progress' | 'settings';
+export type Route = 'today' | 'month' | 'habits' | 'progress' | 'settings';
 const ROUTES: { id: Route; hash: string; label: string; icon: string }[] = [
   { id: 'today', hash: 'hari-ini', label: 'Hari Ini', icon: 'today' },
+  { id: 'month', hash: 'bulan', label: 'Bulan', icon: 'month' },
   { id: 'habits', hash: 'kebiasaan', label: 'Kebiasaan', icon: 'habits' },
   { id: 'progress', hash: 'progres', label: 'Progres', icon: 'progress' },
   { id: 'settings', hash: 'pengaturan', label: 'Pengaturan', icon: 'settings' },
 ];
+
+/** Empat layar utama; Pengaturan dibuka dari roda gigi (HP) atau kaki menu samping. */
+const MAIN = ROUTES.slice(0, 4);
 
 /** Hash sederhana (#progres) agar bisa di-bookmark di web dan aman di WebView/Electron. */
 const readRoute = (): Route => {
@@ -64,7 +70,11 @@ export function App() {
   const [form, setForm] = useState<{ habit?: Habit; preset?: HabitPreset } | null>(null);
   const [task, setTask] = useState<{ task?: Task; text?: string } | null>(null);
   const [searching, setSearching] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  // Kebiasaan yang rinciannya terbuka: halaman sendiri, atau panel kanan bila layarnya cukup lebar.
+  const [detail, setDetail] = useState<{ id: string; from: DOMRect | null } | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const wide = useMedia(SIDE_PANE);
   const selected = useStore((s) => s.selectedDate);
   const [help, setHelp] = useState(false);
   const theme = useStore((s) => s.settings.theme);
@@ -90,15 +100,7 @@ export function App() {
     } catch {
       /* frame tersandbox: navigasi tetap jalan tanpa riwayat */
     }
-    // Transisi halus antar layar bila didukung (dan pengguna tidak memilih kurangi gerak).
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<unknown>; finished: Promise<unknown> } | undefined };
-    if (doc.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      // Pindah lagi sebelum transisinya selesai membatalkan yang lama; itu bukan galat.
-      const v = doc.startViewTransition(() => flushSync(() => setRoute(r)));
-      v?.ready?.catch(() => undefined);
-      v?.finished?.catch(() => undefined);
-    }
-    else setRoute(r);
+    setRoute(r);
     document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   }, []);
@@ -198,17 +200,18 @@ export function App() {
       if (t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"]')) return;
       const k = e.key.toLowerCase();
       const idx = ['1', '2', '3', '4'].indexOf(k);
-      if (idx >= 0) return go(ROUTES[idx]!.id);
+      if (idx >= 0) return go(MAIN[idx]!.id);
+      if (k === '/') { e.preventDefault(); return setSearching(true); }
       if (k === 'n') { e.preventDefault(); return setForm({}); }
       if (k === 'g') { e.preventDefault(); return setTask({}); }
       if (k === '?') return setHelp(true);
       if (route === 'today') {
         const sel = getState().selectedDate;
         if (k === 't') setState({ selectedDate: todayKey }, false);
-        // Panah menggeser sebesar yang sedang tampil: satu hari, satu minggu, atau satu bulan.
+        // Panah menggeser sebesar yang sedang tampil: satu hari atau satu minggu.
         const dir = k === 'arrowleft' ? -1 : k === 'arrowright' ? 1 : 0;
         const view = getState().settings.todayView;
-        if (dir) setState({ selectedDate: view === 'month' ? shiftMonth(sel, dir) : addDays(sel, view === 'week' ? dir * 7 : dir) }, false);
+        if (dir) setState({ selectedDate: addDays(sel, view === 'week' ? dir * 7 : dir) }, false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -220,11 +223,21 @@ export function App() {
   const openEdit = useCallback((habit: Habit) => setForm({ habit }), []);
   const openSearch = useCallback(() => setSearching(true), []);
   const openTask = useCallback((t: Task | 'new') => setTask(t === 'new' ? {} : { task: t }), []);
-  const clearOpen = useCallback(() => setOpenId(null), []);
   const openHelp = useCallback(() => setHelp(true), []);
+  const openAlerts = useCallback(() => setAlertsOpen(true), []);
+  const pane = wide && (route === 'today' || route === 'habits');
+  const openHabit = useCallback((id: string, from?: Element | null) => {
+    if (pane) setPicked(id);
+    else setDetail({ id, from: from?.getBoundingClientRect() ?? null });
+  }, [pane]);
+  const closeDetail = useCallback(() => setDetail(null), []);
+  const attention = useAttention(todayKey, update);
+  const alerts = attention.length;
+  const shell = useMemo<ShellApi>(() => ({ openHabit, picked: pane ? picked : null, editHabit: openEdit, openAdd: openExplore, openSearch, openAlerts, alerts, go }), [openHabit, pane, picked, openEdit, openExplore, openSearch, openAlerts, alerts, go]);
+  const at = MAIN.findIndex((r) => r.id === route);
 
   return (
-    <>
+    <Shell.Provider value={shell}>
     <div className="app" inert={locked || undefined}>
       <a href="#main" className="skip-link">Lewati ke konten</a>
       <aside className="sidebar" aria-label="Navigasi utama">
@@ -232,20 +245,20 @@ export function App() {
           <Logo size={32} />
           <strong>Habitku</strong>
         </div>
-        <button className="btn primary block" onClick={openAdd}><Icon name="plus" size={18} /> <span>Kebiasaan baru</span> <kbd>N</kbd></button>
-        <button className="side-search" onClick={openSearch}><Icon name="search" size={18} /> <span>Cari</span> <kbd>Ctrl K</kbd></button>
-        <nav className="side-nav">
-          {ROUTES.map((r, i) => (
-            <button key={r.id} className={route === r.id ? 'on' : ''} aria-current={route === r.id ? 'page' : undefined} onClick={() => go(r.id)}>
-              <Glyph name={r.icon} size={20} solid={route === r.id} /> <span>{r.label}</span> <kbd>{i + 1}</kbd>
+        <nav className="side-nav" aria-label="Layar">
+          <i className={`nav-pill${at < 0 ? ' off' : ''}`} style={{ ['--at' as string]: Math.max(0, at) }} aria-hidden="true" />
+          {MAIN.map((r, i) => (
+            <button key={r.id} className={route === r.id ? 'on' : ''} aria-current={route === r.id ? 'page' : undefined} onClick={() => go(r.id)} title={r.label}>
+              <Glyph name={r.icon} size={21} strokeWidth={1.7} /> <span>{r.label}</span> <kbd>{i + 1}</kbd>
             </button>
           ))}
         </nav>
-        {route !== 'today' && <SideToday todayKey={todayKey} onClick={() => { setState({ selectedDate: todayKey }, false); go('today'); }} />}
         <div className="side-foot">
           {(update.status === 'available' || update.status === 'ready') && (
             <button className="update-badge" onClick={() => void applyUpdate(update.info)}><Glyph name="update" size={18} /> <span>{update.status === 'ready' ? `Pasang versi ${update.info.version}` : `Versi ${update.info.version} tersedia`}</span></button>
           )}
+          <button className="side-item" onClick={openAlerts} aria-label={alerts ? `Perlu perhatian, ${alerts} hal` : 'Perlu perhatian'} title="Perlu perhatian"><Glyph name="bell" size={21} strokeWidth={1.7} /> <span>Perlu perhatian</span>{alerts > 0 && <b className="badge num" aria-hidden="true">{alerts}</b>}</button>
+          <button className={`side-item${route === 'settings' ? ' on' : ''}`} aria-current={route === 'settings' ? 'page' : undefined} onClick={() => go('settings')} title="Pengaturan"><Glyph name="settings" size={21} strokeWidth={1.7} /> <span>Pengaturan</span></button>
           <SyncBadge signedIn={auth} ended={ended} status={syncStatus} onClick={() => go('settings', 'akun')} />
         </div>
       </aside>
@@ -261,30 +274,32 @@ export function App() {
         )}
         <ErrorBoundary resetKey={route}>
         <Suspense fallback={<ScreenSkeleton />}>
-          {route === 'today' && <Today onAdd={openAdd} onExplore={openExplore} onEdit={openEdit} onSearch={openSearch} onTask={openTask} />}
-          {route === 'habits' && <Habits onAdd={openAdd} onExplore={openExplore} onEdit={openEdit} openId={openId} onOpened={clearOpen} />}
+          {route === 'today' && <Today onAdd={openAdd} onExplore={openExplore} onEdit={openEdit} onTask={openTask} />}
+          {route === 'month' && <Month />}
+          {route === 'habits' && <Habits onAdd={openAdd} onExplore={openExplore} onEdit={openEdit} />}
           {route === 'progress' && <Progress onAdd={openAdd} onToday={() => go('today')} />}
           {route === 'settings' && <Settings onShortcuts={openHelp} />}
+          <Rise key={route} />
         </Suspense>
         </ErrorBoundary>
       </main>
 
       <nav className="tabbar" aria-label="Navigasi">
-        {ROUTES.slice(0, 2).map((r) => <Tab key={r.id} r={r} on={route === r.id} go={go} />)}
-        <Menu label="Tambah" className="fab-menu" button={{ className: 'tab-fab', icon: <Icon name="plus" size={22} /> }} items={[
-          { label: 'Kebiasaan', icon: <Icon name="repeat" size={18} />, run: openAdd },
-          { label: 'Tugas', icon: <Icon name="check" size={18} />, run: () => openTask('new') },
-        ]} />
-        {ROUTES.slice(2).map((r) => <Tab key={r.id} r={r} on={route === r.id} go={go} />)}
+        <i className={`nav-pill${at < 0 ? ' off' : ''}`} style={{ ['--at' as string]: at < 2 ? Math.max(0, at) : at + 1 }} aria-hidden="true" />
+        {MAIN.slice(0, 2).map((r) => <Tab key={r.id} r={r} on={route === r.id} go={go} />)}
+        <button className="tab-fab" onClick={openExplore} aria-label="Tambah"><Icon name="plus" size={24} strokeWidth={2.2} /></button>
+        {MAIN.slice(2).map((r) => <Tab key={r.id} r={r} on={route === r.id} go={go} />)}
       </nav>
 
-      {exploring && <ExploreDialog onClose={() => setExploring(false)} />}
+      {detail && <HabitPage id={detail.id} from={detail.from} onClose={closeDetail} />}
+      <AttentionPage open={alertsOpen} items={attention} onClose={() => setAlertsOpen(false)} />
+      {exploring && <ExploreDialog onClose={() => setExploring(false)} onTask={() => { setExploring(false); openTask('new'); }} />}
       {form && <HabitForm habit={form.habit} preset={form.preset} onClose={() => setForm(null)} />}
       {task && <TaskDialog task={task.task} text={task.text} date={route === 'today' ? selected : todayKey} onClose={() => setTask(null)} />}
       {searching && (
         <Search
           onClose={() => setSearching(false)}
-          onHabit={(h) => { setOpenId(h.id); go('habits'); }}
+          onHabit={(h) => openHabit(h.id)}
           onDay={(d) => { setState({ selectedDate: d }, false); actions.setSettings({ todayView: 'day' }); go('today'); }}
           onGo={go}
           onNewHabit={(name) => setForm({ preset: { name } })}
@@ -297,7 +312,7 @@ export function App() {
       {help && (
         <Modal title="Pintasan keyboard" onClose={() => setHelp(false)}>
           <dl className="shortcuts">
-            {[['N', 'Kebiasaan baru'], ['G', 'Tugas baru'], ['Ctrl K', 'Cari'], ['1 – 4', 'Pindah menu'], ['← / →', 'Hari, minggu, atau bulan sebelumnya / berikutnya'], ['T', 'Kembali ke hari ini'], ['Tab / Shift+Tab', 'Pindah fokus'], ['Enter / Spasi', 'Centang kebiasaan yang difokus'], ['Esc', 'Tutup jendela'], ['?', 'Bantuan ini']].map(([k, d]) => (
+            {[['N', 'Kebiasaan baru'], ['G', 'Tugas baru'], ['/', 'Cari'], ['Ctrl K', 'Cari, juga saat mengetik'], ['1 – 4', 'Pindah menu'], ['← / →', 'Hari, minggu, atau bulan sebelumnya / berikutnya'], ['T', 'Kembali ke hari ini'], ['Tab / Shift+Tab', 'Pindah fokus'], ['Enter / Spasi', 'Centang kebiasaan yang difokus'], ['Esc', 'Tutup jendela'], ['?', 'Bantuan ini']].map(([k, d]) => (
               <div key={k}><dt><kbd>{k}</kbd></dt><dd>{d}</dd></div>
             ))}
           </dl>
@@ -305,28 +320,19 @@ export function App() {
       )}
     </div>
     {locked && <LockScreen />}
-    </>
+    </Shell.Provider>
   );
 }
 
-/** Kemajuan hari ini di bilah samping, terlihat dari layar mana pun. */
-function SideToday({ todayKey, onClick }: { todayKey: string; onClick: () => void }) {
-  const { habits, idx } = useData();
-  const day = useMemo(() => dayItems(habits, idx, todayKey), [habits, idx, todayKey]);
-  if (!day.total) return null;
-  const next = day.items.find((i) => !i.done && !i.skipped && !i.flexible && i.habit.kind !== 'avoid');
-  return (
-    <button className="side-today" onClick={onClick}>
-      <ProgressRing value={day.done / day.total} size={40} stroke={4} />
-      <span><strong className="num">{day.done} dari {day.total}</strong><small>{next ? `Berikutnya: ${next.habit.name}` : 'Semua selesai hari ini'}</small></span>
-    </button>
-  );
+/** Gerak masuk isi layar; dipasang ulang tiap pindah layar, setelah layarnya selesai dimuat. */
+function Rise() {
+  return <span ref={useRise()} hidden />;
 }
 
 function Tab({ r, on, go }: { r: { id: Route; label: string; icon: string }; on: boolean; go: (r: Route) => void }) {
   return (
     <button className={`tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => go(r.id)}>
-      <span className="tab-ic"><Glyph name={r.icon} size={23} solid={on} /></span>
+      <span className="tab-ic"><Glyph name={r.icon} size={23} strokeWidth={1.7} /></span>
       <span>{r.label}</span>
     </button>
   );

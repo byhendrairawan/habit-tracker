@@ -13,6 +13,7 @@ import { Glyph } from '../components/Glyph';
 import { useLateAlarms } from '../components/ExactAlarm';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
+import { Head } from '../components/Head';
 import { SubTabs, useSubTab } from '../components/SubTabs';
 import { ApiError, api } from '../lib/api';
 import { currentRamadan } from '../lib/ramadan';
@@ -45,7 +46,7 @@ function Row({ title, sub, children }: { title: string; sub?: ReactNode; childre
   );
 }
 
-const FONTS: [FontStyle, string, string][] = [['modern', 'Modern', 'Plus Jakarta Sans'], ['serif', 'Serif', 'Judul Instrument Serif'], ['mudah', 'Mudah dibaca', 'Atkinson Hyperlegible']];
+const FONTS: [FontStyle, string, string][] = [['modern', 'Modern', 'Judul Cormorant, isi Figtree'], ['serif', 'Serif', 'Judul Instrument Serif'], ['mudah', 'Mudah dibaca', 'Atkinson Hyperlegible']];
 
 const LOOKS: [Look, string][] = [['tenang', 'Tenang'], ['ceria', 'Ceria']];
 
@@ -126,9 +127,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
 
   return (
     <section className="screen settings">
-      <header className="screen-head">
-        <h1 className="title">Pengaturan</h1>
-      </header>
+      <Head title="Pengaturan" plain />
       {msg && <p className="notice" role="status"><Glyph name="bell" size={18} /> <span className="grow">{msg}</span> <button className="link" onClick={() => setMsg(null)}>Tutup</button></p>}
 
       <SubTabs label="Bagian pengaturan" tabs={TABS.map((x) => ({ ...x, dot: x.id === 'lainnya' && hasUpdate }))} value={tab} onPick={setTab} />

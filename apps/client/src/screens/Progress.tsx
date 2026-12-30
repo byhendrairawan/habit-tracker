@@ -2,7 +2,7 @@ import { useStore } from '../lib/store';
 import { Sticker } from '../components/Sticker';
 import { type DayScore, activeDayStreak, addDays, badges, weekStart, bestActiveDayStreak, completionRate, weekTrend, habitStreak, identities, isAvoid, lastWeekStart, rateToDate, recapYear, series, totalCheckIns } from '@habit/core';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityCalendar, TrendLine, WeekBars } from '../components/Charts';
+import { ActivityCalendar, HeatScale, TrendLine, WeekBars, heatLevel } from '../components/Charts';
 import { AimCard } from '../components/AimCard';
 import { DayDetail } from '../components/DayDetail';
 import { EmptyState } from '../components/EmptyState';
@@ -15,8 +15,11 @@ import { FriendsProgress } from '../components/Buddies';
 import { SubTabs, useSubTab } from '../components/SubTabs';
 import { lazyPart } from '../lib/parts';
 import { toast } from '../lib/toast';
-import { HabitTile } from '../components/Glyph';
-import { fmtNum, pct } from '../lib/format';
+import { Glyph, HabitTile } from '../components/Glyph';
+import { Head } from '../components/Head';
+import { CardHead, Coins, HabitRing, Ring } from '../components/Ring';
+import { useShell } from '../lib/shell';
+import { fmtNum, pct, shortDate } from '../lib/format';
 import { Icon } from '../components/Icon';
 import { useData, useToday } from '../lib/hooks';
 import { CatFilter, CatTile, useUsedCategories } from '../components/Categories';
@@ -77,6 +80,7 @@ function useFreshBadges(earnedIds: string[], titles: Record<string, string>) {
 export function Progress({ onAdd, onToday }: { onAdd: () => void; onToday: () => void }) {
   const { habits, idx } = useData();
   const t = useToday();
+  const { openHabit } = useShell();
   const ceria = useStore((s) => s.settings.look) === 'ceria';
   const [range, setRange] = useState<30 | 90>(30);
   const [cat, setCat] = useState('');
@@ -122,13 +126,17 @@ export function Progress({ onAdd, onToday }: { onAdd: () => void; onToday: () =>
   const started = useMemo(() => totalCheckIns(habits, idx) > 0 || habits.some(isAvoid), [habits, idx]);
   const blank = tab === 'ringkasan' || tab === 'grafik' ? !started : tab === 'kebiasaan' && !habits.length;
   // Hanya tab yang terbuka yang dihitung.
-  const sum = useMemo(() => blank || tab !== 'ringkasan' ? null : {
+  const base = useMemo(() => blank || tab !== 'ringkasan' ? null : {
     rate: rateToDate(active, idx, addDays(t, -(range - 1)), t),
     activeDays: activeDayStreak(active, idx, t),
     bestActiveDays: bestActiveDayStreak(active, idx, t),
     total: totalCheckIns(activeCat ? active : habits, idx),
     week: series(active, idx, addDays(t, -6), t),
+    before: active.some((h) => h.startDate <= addDays(t, -(range + 6))) ? completionRate(active, idx, addDays(t, -(2 * range - 1)), addDays(t, -range)) : null,
+    heat: series(active, idx, weekStart(addDays(t, -7 * 15)), t),
+    rings: active.map((h) => ({ h, r: rateToDate([h], idx, addDays(t, -(range - 1)), t), best: habitStreak(h, idx, t).best })),
   }, [blank, tab, active, activeCat, habits, idx, t, range]);
+  const sum = base && { ...base, diff: Math.round((base.rate ?? 0) * 100) - Math.round((base.before ?? 0) * 100) };
   const weekDue = sum ? sum.week.reduce((n, d) => n + d.due, 0) : 0;
   const weekRate = sum && weekDue ? sum.week.reduce((n, d) => n + d.done, 0) / weekDue : null;
   const charts = useMemo(() => blank || tab !== 'grafik' ? null : {
@@ -141,13 +149,10 @@ export function Progress({ onAdd, onToday }: { onAdd: () => void; onToday: () =>
 
   return (
     <section className="screen progress">
-      <header className="screen-head">
-        <h1 className="title">Progres</h1>
-        <div className="head-actions">
-          {hasRecap && <button className="btn ghost" onClick={() => setRecap(true)}><Icon name="book" size={18} /> <span>Rekap mingguan</span></button>}
-          <button className="btn ghost" onClick={() => setSharing(true)} disabled={!habits.length}><Icon name="share" size={18} /> <span>Bagikan</span></button>
-        </div>
-      </header>
+      <Head title="Progres">
+        {hasRecap && <button className="btn ghost icon-on-phone" onClick={() => setRecap(true)}><Icon name="book" size={20} /> <span>Rekap mingguan</span></button>}
+        <button className="btn ghost icon-on-phone" onClick={() => setSharing(true)} disabled={!habits.length}><Icon name="share" size={20} /> <span>Bagikan</span></button>
+      </Head>
       <SubTabs label="Bagian progres" tabs={TABS} value={tab} onPick={setTab} />
       {!blank && ((BY_CAT.includes(tab) && cats.length > 0) || sum || charts) && (
         <div className="filter-bar">
@@ -170,13 +175,26 @@ export function Progress({ onAdd, onToday }: { onAdd: () => void; onToday: () =>
 
       {sum && (
         <section className="p-section" aria-label="Ringkasan">
-          <div className="stats-grid">
-            <Stat value={sum.rate === null ? null : Math.round(sum.rate * 100)} suffix="%" label={`Penyelesaian ${range} hari`} />
-            <Stat value={sum.activeDays} label="Hari aktif beruntun" hint="Hari berturut-turut dengan minimal 75% kebiasaan selesai" />
-            <Stat value={sum.bestActiveDays} label="Rekor hari aktif" hint="Rekor hari aktif beruntun terpanjang" />
-            <Stat value={sum.total} label="Total check-in" />
+          <div className="pn p1 overall">
+            <Ring value={sum.rate ?? 0} size={104} color="var(--primary)" className="ink"><strong className="num">{sum.rate === null ? '–' : <CountUp value={Math.round(sum.rate * 100)} suffix="%" />}</strong></Ring>
+            <div className="overall-text">
+              <h2>Penyelesaian {range} hari</h2>
+              <p className="small">{sum.before === null || sum.rate === null ? `Belum ada ${range} hari sebelumnya untuk dibandingkan.` : sum.diff === 0 ? `Sama dengan ${range} hari sebelumnya.` : `${sum.diff > 0 ? 'Naik' : 'Turun'} ${Math.abs(sum.diff)} poin dibanding ${range} hari sebelumnya (${pct(sum.before)}).`}</p>
+            </div>
+            <div className="stats-grid">
+              <Stat value={sum.activeDays} label="Hari aktif beruntun" hint="Hari berturut-turut dengan minimal 75% kebiasaan selesai" />
+              <Stat value={sum.bestActiveDays} label="Rekor hari aktif" hint="Rekor hari aktif beruntun terpanjang" />
+              <Stat value={sum.total} label="Total check-in" />
+            </div>
           </div>
           <p className="muted small stats-note">Hari aktif: minimal 75% kebiasaan hari itu selesai.</p>
+          <ul className="rgs" aria-label={`Tiap kebiasaan, ${range} hari`}>
+            {sum.rings.map(({ h, r }) => (
+              <li key={h.id} style={{ ['--habit' as string]: h.color }}>
+                <button onClick={(e) => openHabit(h.id, e.currentTarget)} aria-label={`${h.name}, ${pct(r)}`}><HabitRing icon={h.icon} color={h.color} value={r ?? 0} size={60} /><span className="n">{h.name}</span><span className="muted small num">{pct(r)}</span></button>
+              </li>
+            ))}
+          </ul>
           {hasYear && (
             <div className="strip">
               <Icon name="recap" size={18} />
@@ -190,6 +208,19 @@ export function Progress({ onAdd, onToday }: { onAdd: () => void; onToday: () =>
               <h2 className="card-title">7 hari terakhir</h2>
               <WeekBars data={sum.week} />
               {ceria && weekRate !== null && <Sticker value={`${Math.round(weekRate * 100)}%`} tone="coral">rata-rata</Sticker>}
+            </div>
+            <div className="card">
+              <CardHead icon="progress" title="16 minggu terakhir" sub={activeCat || 'Semua kebiasaan'} />
+              <div className="heat16" role="img" aria-label="Penyelesaian tiap hari selama 16 minggu">
+                {sum.heat.map((d) => <i key={d.date} className={`l${heatLevel(d)}${d.date === t ? ' now' : ''}`} title={`${shortDate(d.date)}, ${d.due ? `${d.done} dari ${d.due}` : 'tidak ada jadwal'}`} />)}
+              </div>
+              <HeatScale />
+            </div>
+            <div className="card">
+              <CardHead icon="flame" title="Lencana beruntun" sub="Untuk 7, 21, dan 66 kali beruntun" />
+              {sum.rings.slice(0, 8).map(({ h, best }) => (
+                <button key={h.id} className="ms" style={{ ['--habit' as string]: h.color }} onClick={(e) => openHabit(h.id, e.currentTarget)}><Glyph name={h.icon} size={21} strokeWidth={1.7} /><span className="n">{h.name}</span><Coins best={best} /></button>
+              ))}
             </div>
             <div className="card">
               <h2 className="card-title">Catatan minggu ini</h2>

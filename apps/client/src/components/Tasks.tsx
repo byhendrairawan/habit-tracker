@@ -6,6 +6,7 @@ import { useToday } from '../lib/hooks';
 import { haptic } from '../lib/platform';
 import { actions, useStore } from '../lib/store';
 import { toast } from '../lib/toast';
+import { Glyph } from './Glyph';
 import { Icon } from './Icon';
 import { Menu } from './Menu';
 import { Modal } from './Modal';
@@ -37,9 +38,9 @@ export function TaskGroup({ date, onEdit }: { date: string; onEdit: (t: Task | '
   }, [map, date, t]);
   const done = list.filter((x) => x.doneOn).length;
   return (
-    <section className="group" aria-label="Daftar tugas">
+    <section className="group pn" data-time="tasks" aria-label="Daftar tugas">
       <h3 className="group-title">
-        Tugas
+        <span className="tl"><Glyph name="check" size={20} strokeWidth={1.7} /></span> Tugas
         <button className="link-btn" onClick={() => onEdit('new')} aria-label="Tambah tugas"><Icon name="plus" size={14} /> Tambah</button>
         {list.length > 0 && <span className="group-count" aria-label={`${done} dari ${list.length} tugas selesai`}>{done}/{list.length}</span>}
       </h3>

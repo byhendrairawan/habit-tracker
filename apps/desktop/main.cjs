@@ -97,7 +97,7 @@ function createWindow(forceShow = false) {
     minHeight: 560,
     show: forceShow || !startHidden,
     title: 'Habitku',
-    backgroundColor: '#f5f6f4',
+    backgroundColor: '#faf5ea',
     icon: ICON,
     autoHideMenuBar: true,
     webPreferences: {
