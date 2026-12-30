@@ -57,7 +57,7 @@ try {
   const pages = [await device(await post('/api/auth/register', { email, password: 'rahasia-123' })), await device(await post('/api/auth/login', { email, password: 'rahasia-123' }))];
   await Promise.all(pages.map(async (page) => {
     for (let i = 0; i < TAPS; i++) {
-      await (await page.waitForSelector('button.habit-main')).evaluate((b) => b.click());
+      await (await page.waitForSelector('button.check-hit')).evaluate((b) => b.click());
       await wait(Math.random() * 400);
       if (i % 20 === 19) await page.reload({ waitUntil: 'domcontentloaded' });
     }

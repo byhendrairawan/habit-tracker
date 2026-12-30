@@ -70,7 +70,8 @@ try {
   log('6.000 check-in terunggah bertahap dan sampai di komputer');
 
   await p.goto(BASE + '#hari-ini', { waitUntil: 'networkidle0' });
-  await clickText(p, 'button', 'Minggu');
+  await (await p.waitForSelector('button[aria-label="Pilihan layar Hari Ini"]')).click();
+  await clickText(p, 'button[@role="menuitem"]', 'Lihat seminggu');
   await (await p.waitForSelector('button[aria-label^="Lari, "][aria-label$="belum diisi"]')).click();
   await p.waitForSelector('button[aria-label^="Lari, "].wk.done');
   assert.equal((await settled(p)).ck.h0.at(-1)[1], 1);
@@ -95,11 +96,10 @@ try {
   const d = desktop.page;
   await d.goto(BASE + '#kebiasaan', { waitUntil: 'networkidle0' });
   await (await d.waitForSelector('button[aria-label="Detail Lari"]')).click();
-  await d.waitForSelector('.activity-cal');
-  await clickText(d, '*[@role="dialog"]//button', 'Bulan');
+  await d.waitForFunction(() => document.querySelector('.side .d-name')?.textContent === 'Lari'); // di layar lebar rinciannya di kolom kanan
   const missedDay = await d.evaluate(() => { const x = new Date(); x.setDate(x.getDate() - 2); return { n: String(x.getDate()), prev: x.getMonth() !== new Date().getMonth() }; });
-  if (missedDay.prev) await d.click('button[aria-label="Bulan sebelumnya"]');
-  await (await d.waitForSelector(`::-p-xpath(//button[contains(@class,"mg-day") and normalize-space(.)="${missedDay.n}"])`)).click();
+  if (missedDay.prev) await d.click('.side button[aria-label="Bulan sebelumnya"]');
+  await (await d.waitForSelector(`::-p-xpath(//aside//button[contains(@class,"ce") and normalize-space(.)="${missedDay.n}"])`)).click();
   await waitText(d, 'Lari selesai');
   await d.keyboard.press('Escape');
   log('Hari yang terlupa diisi dari kalender kebiasaan');

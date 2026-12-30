@@ -233,11 +233,11 @@ export const HabitRow = memo(function HabitRow({ flexible, missed, ...day }: Day
     <>
     <li className={`habit-row${done && !avoid ? ' is-done' : ''}${avoid ? ' is-avoid' : ''}${slips ? ' slipped' : ''}${flash ? ' flash' : ''}${skipped ? ' is-skipped' : ''}${extra ? ' has-extra' : ''}${stepped && !skipped ? ' stepped' : ''}${openSteps && stepped ? ' is-open' : ''}${picked === habit.id ? ' picked' : ''}`} data-id={habit.id} style={{ ['--habit' as string]: habit.color }}>
       <div className="habit-line">
-      <button className="habit-main" onClick={(e) => openHabit(current.id, e.currentTarget.closest('.habit-row'))} aria-label={`Rincian ${habit.name}`}>
+      <button className="habit-main" onClick={(e) => openHabit(current.id, e.currentTarget.closest('.habit-row'))} aria-label={`Rincian ${habit.name}`} aria-describedby={`sub-${habit.id}`}>
         <HabitRing icon={habit.icon} color={habit.color} value={ratio} />
         <span className="habit-text">
           <span className="habit-name">{habit.name}</span>
-          <span className={`habit-sub${multi ? ' counted' : ''}`}>
+          <span className={`habit-sub${multi ? ' counted' : ''}`} id={`sub-${habit.id}`}>
             {skipped ? (
               <span className="lbl">{isPaused(habit, date) ? `Dijeda sampai ${shortDate(habit.pausedUntil!)}` : `Dilewati ${when}`}</span>
             ) : (
@@ -278,6 +278,7 @@ export const HabitRow = memo(function HabitRow({ flexible, missed, ...day }: Day
         aria-disabled={locked || undefined}
         aria-pressed={done}
         aria-label={mainLabel}
+        aria-describedby={`sub-${habit.id}`}
         title={locked ? 'Tidak bisa mengisi tanggal mendatang' : multi && !done ? `${mainLabel} · tekan lama untuk langsung selesai` : mainLabel}
       >
         <span className={`check-btn${done && !avoid ? ' on' : ''}${avoid ? (slips ? ' slip' : date >= today() ? ' clean open' : ' clean') : ''}${skipped ? ' skip' : ''}${multi && !done && !skipped ? ' add' : ''}`} aria-hidden="true">

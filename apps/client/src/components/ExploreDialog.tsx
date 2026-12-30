@@ -1,5 +1,5 @@
 import { type Category, liveCategories, today } from '@habit/core';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ideaSummary } from '../lib/format';
 import { ALL_IDEAS, IDEAS, type Idea, ideaKey, matchesIdea } from '../lib/ideas';
 import { lazyPart } from '../lib/parts';
@@ -26,6 +26,9 @@ export function ExploreDialog({ onClose, onTask }: { /** Pindah ke tugas sekali 
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
   const [preset, setPreset] = useState<HabitPreset | null>(null);
+  // Yang dibuat sendiri langsung selesai; yang dipilih dari daftar membiarkan daftarnya terbuka untuk menambah lagi.
+  const own = useRef<'open' | 'saved' | null>(null);
+  const make = () => { own.current = 'open'; setPreset({ name: q.trim() }); };
   const [packs, setPacks] = useState(false);
   const [added, setAdded] = useState(0);
 
@@ -46,7 +49,7 @@ export function ExploreDialog({ onClose, onTask }: { /** Pindah ke tugas sekali 
 
   return (
     <Modal title="Tambah kebiasaan" wide onClose={() => onClose(added)}
-      footer={<>{added > 0 ? <span className="muted small" role="status">{`${added} ditambahkan`}</span> : <span role="status" />}<button className="btn" onClick={() => setPreset({ name: q.trim() })}>Buat sendiri</button>{onTask && added === 0 && <button className="btn ghost" onClick={onTask}>Tugas sekali</button>}<button className="btn primary foot-done" onClick={() => onClose(added)}>Selesai</button></>}>
+      footer={<>{added > 0 ? <span className="muted small" role="status">{`${added} ditambahkan`}</span> : <span role="status" />}<button className="btn" onClick={make}>Buat sendiri</button>{onTask && added === 0 && <button className="btn ghost" onClick={onTask}>Tugas sekali</button>}<button className="btn primary foot-done" onClick={() => onClose(added)}>Selesai</button></>}>
       <div className="explore-tools">
         <div className="search-field wide">
           <Icon name="search" size={18} />
@@ -63,7 +66,7 @@ export function ExploreDialog({ onClose, onTask }: { /** Pindah ke tugas sekali 
       {groups.length === 0 && (
         <div className="explore-none">
           <p className="muted">Tidak ada kegiatan yang cocok.</p>
-          {q.trim() && <button className="btn" onClick={() => setPreset({ name: q.trim() })}><Icon name="plus" size={16} /> Buat “{q.trim()}”</button>}
+          {q.trim() && <button className="btn" onClick={make}><Icon name="plus" size={16} /> Buat “{q.trim()}”</button>}
         </div>
       )}
       {groups.map((g) => (
@@ -87,7 +90,7 @@ export function ExploreDialog({ onClose, onTask }: { /** Pindah ke tugas sekali 
           </ul>
         </section>
       ))}
-      {preset && <HabitForm preset={preset} onAdded={() => setAdded((n) => n + 1)} onClose={() => setPreset(null)} />}
+      {preset && <HabitForm preset={preset} onAdded={() => { setAdded((n) => n + 1); if (own.current) own.current = 'saved'; }} onClose={() => { setPreset(null); if (own.current === 'saved') onClose(added + 1); own.current = null; }} />}
       {packs && <PackDialog onClose={() => setPacks(false)} onAdded={(n) => setAdded((x) => x + n)} />}
     </Modal>
   );

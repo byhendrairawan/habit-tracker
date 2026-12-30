@@ -95,13 +95,14 @@ describe('jumlah sekali ketuk dan sasaran', () => {
 });
 
 describe('tampilan bulan', () => {
-  it('menandai hari dan membuka hari yang diketuk', () => {
+  it('menandai hari dan membuka hari yang diketuk', async () => {
     const h = actions.addHabit({ ...base, name: 'Baca' });
     const first = `${shiftMonth(T, -1).slice(0, 7)}-10`;
     actions.setValue(h.id, first, 1);
     actions.updateHabit(h.id, { startDate: addDays(first, -5) });
     render(<App />);
-    fireEvent.click(screen.getByText('Bulan'));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Bulan' })[0]!);
+    await screen.findByRole('region', { name: 'Tabel bulan' });
     act(() => { key('ArrowLeft'); });
     const cell = screen.getByLabelText(new RegExp(`${shortDate(first)}, 1 dari 1 kebiasaan selesai`));
     fireEvent.click(cell);

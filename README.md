@@ -167,7 +167,7 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Langkah tugas** (`Task.steps`, maks. 20): daftar kecil di dalam satu tugas.
 - **Sasaran total** (`Habit.aim`, `packages/core/src/aim.ts`): misalnya 1.000 halaman sampai Juni. Dihitung sejak sasaran dipasang, tampil di Progres dan detail kebiasaan bersama laju yang dibutuhkan.
 - **Jumlah sekali ketuk** (`Habit.step`): bawaannya mengikuti target, 2.000 ml bertambah 250 sekali ketuk.
-- **Tampilan bulan** di Hari Ini: yang selesai, suasana hati, dan tugas per hari. Panah ← dan → menggeser hari, minggu, atau bulan sesuai tampilan.
+- **Layar Bulan**: tabel sebulan tiap kebiasaan, peringkat, hasil per minggu, tinjauan, dan kalender berisi suasana hati dan tugas. Panah ← dan → menggeser hari, minggu, atau bulan sesuai layarnya. Pintasan: `1`–`4` untuk Hari Ini, Bulan, Kebiasaan, Progres, dan `/` untuk mencari.
 - Dialog, rekap, dan rutinitas dimuat terpisah (`apps/client/src/lib/parts.tsx`) dan diambil di belakang layar setelah layar pertama tampil.
 - Deploy server lebih dulu, baru rilis aplikasi: server lama membuang `repeat`, `steps`, `step`, dan `aim`.
 

@@ -10,17 +10,18 @@ const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH
 const log = (m) => console.log(`✓ ${m}`);
 const problems = [];
 
-const SCREENS = [['hari-ini', '^(?!Kebiasaan|Progres|Pengaturan)'], ['kebiasaan', '^Kebiasaan'], ...['', '/grafik', '/kebiasaan', '/jurnal', '/lencana'].map((t) => [`progres${t}`, '^Progres']), ...['', '/akun', '/notifikasi', '/cadangan', '/lainnya'].map((t) => [`pengaturan${t}`, '^Pengaturan'])];
+const SCREENS = [['hari-ini', '^(?!Kebiasaan|Progres|Pengaturan)'], ['bulan', '^[A-Z][a-z]+ \\d{4}$'], ['kebiasaan', '^Kebiasaan'], ...['', '/grafik', '/kebiasaan', '/jurnal', '/lencana'].map((t) => [`progres${t}`, '^Progres']), ...['', '/akun', '/notifikasi', '/cadangan', '/lainnya'].map((t) => [`pengaturan${t}`, '^Pengaturan'])];
 const SIZES = [
   ['HP 320', { width: 320, height: 700 }, {}],
   ['HP 390', { width: 390, height: 844 }, {}],
   ['HP 320 huruf besar', { width: 320, height: 700 }, { textSize: 'l', theme: 'dark', groupBy: 'category' }],
   ['HP 320 tampilan minggu', { width: 320, height: 700 }, { todayView: 'week', textSize: 'l', holiday: '2026-01-01/2099-01-01' }],
-  ['HP 320 tampilan bulan', { width: 320, height: 700 }, { todayView: 'month', textSize: 'l' }],
   ['komputer 1280', { width: 1280, height: 850 }, {}],
   ['Ceria, HP 320 huruf besar', { width: 320, height: 700 }, { look: 'ceria', textSize: 'l', theme: 'dark', groupBy: 'category' }],
   ['Ceria, HP 390', { width: 390, height: 844 }, { look: 'ceria' }],
-  ['Ceria, HP 320 tampilan bulan', { width: 320, height: 700 }, { look: 'ceria', todayView: 'month' }],
+  ['Ceria, HP 320', { width: 320, height: 700 }, { look: 'ceria' }],
+  ['HP mendatar', { width: 844, height: 390 }, {}],
+  ['tablet 800', { width: 800, height: 900 }, {}],
   ['Ceria, komputer 1280', { width: 1280, height: 850 }, { look: 'ceria' }],
 ];
 
@@ -68,12 +69,12 @@ async function visit(page, label) {
 }
 
 try {
-  for (const [label, viewport, settings] of SIZES) {
+  for (const [label, viewport, settings] of SIZES.filter(([l]) => l.includes(process.env.ONLY ?? ''))) {
     const { page, ctx, errors } = await open(viewport, worstCase({ settings }));
     await visit(page, label);
     await page.goto(`${BASE}#hari-ini`, { waitUntil: 'load' });
     if (settings.todayView) {
-      await page.waitForSelector(settings.todayView === 'week' ? '.week-view .wk' : '.mv-day');
+      await page.waitForSelector('.week-view .wk');
       assert.deepEqual(errors, [], `${label}: galat halaman`);
       await ctx.close();
       log(`data terburuk diperiksa di ${label}`);
@@ -113,7 +114,12 @@ try {
     await page.goto(`${BASE}#kebiasaan`, { waitUntil: 'load' });
     await dialog('button[aria-label="Pilihan layar Kebiasaan"]', 'paket', 'Paket');
     await dialog('button[aria-label="Pilihan layar Kebiasaan"]', 'jelajah', 'Jelajahi kebiasaan');
-    await dialog('button[aria-label^="Detail Membaca minimal"]', 'detail');
+    if (viewport.width < 1100) await dialog('button[aria-label^="Detail Membaca minimal"]', 'detail');
+    else {
+      await page.$eval('button[aria-label^="Detail Membaca minimal"]', (el) => el.click());
+      await page.waitForFunction(() => document.querySelector('.side .d-name')?.textContent.startsWith('Membaca minimal'));
+      for (const f of await outside(page)) problems.push(`${label} · detail: ${f}`);
+    }
     await dialog('button[aria-label="Pilihan layar Kebiasaan"]', 'kartu-skor', 'Kartu skor');
     await page.goto(`${BASE}#progres/jurnal`, { waitUntil: 'load' });
     await dialog('.review-new button', 'tinjauan');

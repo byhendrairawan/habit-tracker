@@ -27,8 +27,6 @@ describe('Kebiasaan', () => {
     const stats = await screen.findByLabelText('Streak 5 hari, 50% dalam 30 hari');
     expect(stats.textContent).toContain('5 hari');
     expect(stats.textContent).toContain('50%');
-    // Rentangnya ditulis sekali sebagai judul kolom.
-    expect(document.querySelector('.manage-head')?.textContent).toBe('7 hari terakhirStreak30 hari');
   });
 });
 
@@ -108,9 +106,9 @@ describe('Layar kecil', () => {
     const h = actions.addHabit({ ...base, name: 'Air' });
     actions.setValue(h.id, T, 1);
     open('');
-    const ring = document.querySelector('.hero .ring')!;
+    const ring = document.querySelector('.hero .rg')!;
     expect(ring.textContent).toBe('');
-    expect(ring.querySelector('.ring-center svg')).toBeTruthy();
-    expect(ring.getAttribute('aria-label')).toBe('100% selesai');
+    expect(ring.querySelectorAll('svg')).toHaveLength(2);
+    expect(screen.getByText('Hari sempurna')).toBeTruthy();
   });
 });

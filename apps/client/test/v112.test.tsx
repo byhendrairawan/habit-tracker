@@ -130,8 +130,9 @@ describe('pencarian', () => {
     render(<App />);
     fireEvent.change(open(), { target: { value: 'buku ba' } });
     fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+    // Rinciannya terbuka di atas layar yang sedang dilihat, tanpa pindah menu.
     expect(await screen.findByRole('dialog', { name: 'Baca buku' })).toBeTruthy();
-    expect(location.hash).toBe('#kebiasaan');
+    expect(location.hash).not.toBe('#kebiasaan');
   });
   it('menemukan catatan lama, membuka menu, dan membuat tugas dari teksnya', async () => {
     actions.addHabit({ ...base, name: 'Baca' });

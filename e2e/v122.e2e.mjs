@@ -28,10 +28,10 @@ try {
   assert.ok((await box('.toast')).bottom <= (await box('.tabbar')).top, 'pesan menutupi menu bawah');
   assert.ok((await box('.toast')).top > 600);
   await page.click('.tab-fab');
-  await page.waitForSelector('[role=menu]');
-  assert.ok((await box('.toasts')).top < 100, 'pesan menutupi menu tambah');
+  await page.waitForSelector('[role=dialog]');
+  assert.ok((await box('.toasts')).top < 100, 'pesan menutupi dialog tambah');
   await page.keyboard.press('Escape');
-  log('HP: pesan tepat di atas menu bawah, dan pindah ke atas saat ada menu terbuka');
+  log('HP: pesan tepat di atas menu bawah, dan pindah ke atas saat ada dialog terbuka');
 
   assert.match(await page.$eval('.hero-title', (e) => e.textContent), /^1 dari 2 kebiasaan$/);
   await page.goto(`${BASE}#progres/grafik`);

@@ -26,7 +26,8 @@ describe('Hari Ini: kebiasaan fleksibel', () => {
     const air = actions.addHabit({ ...base, name: 'Air' });
     actions.addHabit({ ...base, name: 'Lari', frequency: weekly });
     open();
-    expect((await screen.findByRole('button', { name: 'Tandai Lari selesai' })).textContent).toContain('3× per minggu, fleksibel');
+    // Keterangannya ada di kartu, dan dibacakan pembaca layar bersama tombolnya.
+    expect(await screen.findByRole('button', { name: 'Tandai Lari selesai', description: '3× per minggu, fleksibel' })).toBeTruthy();
     expect(hero().textContent).toContain('0 dari 1 kebiasaan');
     act(() => actions.setValue(air.id, T, 1));
     expect(hero().textContent).toContain('Hari sempurna');
@@ -64,17 +65,18 @@ describe('Layar kecil', () => {
     await screen.findByRole('button', { name: 'Tandai Air selesai' });
     expect(screen.queryByText('Catatan minggu ini')).toBeNull();
   });
-  it('HP mendatar: ringkasan dan pilihan tampilan pindah ke kolom kanan', async () => {
+  it('HP mendatar: ringkasan pindah ke kolom kanan, pilihan tampilan ada di menu', async () => {
     media(SHORT_SCREEN);
     actions.addHabit({ ...base, name: 'Air' });
     open();
     await screen.findByRole('button', { name: 'Tandai Air selesai' });
     const side = document.querySelector<HTMLElement>('.today-side')!;
     expect(side.querySelector('.hero')).toBeTruthy();
-    expect(within(side).getByRole('group', { name: 'Tampilan' })).toBeTruthy();
-    expect(document.querySelectorAll('.view-row')).toHaveLength(1);
+    expect(document.querySelectorAll('.hero')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Pilihan layar Hari Ini' }));
+    expect(screen.getByRole('menuitem', { name: 'Lihat seminggu' })).toBeTruthy();
     // Nama tombol tetap terbaca walau hanya ikonnya yang tampil.
-    expect(screen.getByRole('button', { name: /^Kebiasaan baru/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Hari Ini' })).toBeTruthy();
   });
 });
 

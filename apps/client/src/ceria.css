@@ -37,6 +37,8 @@ html[data-look='ceria'] { overflow-x: clip; }
 [data-look='ceria'] .screen-head, [data-look='ceria'] .screen-head .icon-btn { color: var(--ink-c); }
 [data-look='ceria'] .screen-head .icon-btn:hover:not(:disabled) { background: rgb(255 255 255 / .35); color: var(--ink-c); }
 [data-look='ceria'] .screen-head .btn { background: #fffbf4; border-color: var(--ink-c); color: var(--ink-c); }
+[data-look='ceria'] .screen-head .title em { color: #11533f; }
+[data-look='ceria'] .hero :is(.hero-sub, .hero-tools .icon-btn, .rg.ink > :not(svg:first-child)) { color: var(--ink-c); } [data-look='ceria'] .hero .rg { --c: #17674f !important; } [data-look='ceria'] .hero .rg .t { stroke: #fffbf4; }
 [data-look='ceria'] .screen-head .head-add { background: #fffbf4; }
 [data-look='ceria'] .screen-head .subtitle { color: #33302c; }
 
@@ -126,4 +128,4 @@ html[data-look='ceria'] { overflow-x: clip; }
 [data-look='ceria'][data-theme='dark'] { --mint: #6fb8a2; --coral: #e3918c; --peach: #e8a97e; --blue: #94b0da; }
 [data-look='ceria'] .screen-head .menu-wrap > button { color: var(--ink-c) !important; }
 [data-look='ceria'] .segmented button.on * { color: inherit; }
-@media (max-width: 350px) { [data-look='ceria'] .hero .sticker { display: none; } [data-look='ceria'] .hero:has(.sticker) .hero-head { padding-right: 54px; } [data-look='ceria'] .hero-title { font-size: 17px; } }
+@media (max-width: 350px) { [data-look='ceria'] .hero .sticker { display: none; } [data-look='ceria'] .hero.tools:has(.sticker) .hero-head { padding-right: 54px; } [data-look='ceria'] .hero-title { font-size: 17px; } }

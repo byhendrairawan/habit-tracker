@@ -145,8 +145,7 @@ try {
   await d.keyboard.type('ba');
   await shot(d, 'komputer-cari');
   await d.keyboard.press('Enter');
-  await d.waitForSelector('[role="dialog"][aria-label="Membaca"]');
-  await d.keyboard.press('Escape');
+  await d.waitForFunction(() => document.querySelector('.side .d-name')?.textContent === 'Membaca');
   await open(d, 'progres/jurnal');
   await waitText(d, 'Dilakukan');
   await shot(d, 'komputer-jurnal', true);
