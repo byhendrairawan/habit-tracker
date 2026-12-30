@@ -109,6 +109,13 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Kategori Olahraga (belum dirilis)
+
+- **Kategori bawaan Olahraga** berisi 53 kegiatan dalam tujuh jenis (`SPORTS` di `apps/client/src/lib/ideas.ts`), masing-masing dengan ikon sendiri. Kebugaran kini berisi gerak harian dan pemulihan.
+- `SPORT_WORDS` menyimpan sebutan Indonesia dan Inggris tiap olahraga, dipakai untuk menebak ikon dari nama, impor, dan pencarian di Jelajahi.
+- Kategori bawaan yang belum pernah diubah mengalah pada kategori buatan pengguna bernama sama.
+- Tidak ada data atau kolom baru. Versi lama menampilkan ikon centang untuk ikon baru.
+
 ### Gaya tampilan Ceria (v1.22)
 
 - Pengaturan › Tampilan › Gaya tampilan: **Tenang** (bawaan, tidak berubah) atau **Ceria** (krem hangat, satu blok warna per layar, garis tinta tipis, stiker). Tersimpan di `settings.look` dan ikut tersinkron.
@@ -155,7 +162,7 @@ Dokumentasi lengkap: lihat folder `docs/`.
 
 ### Pustaka kebiasaan dan layar lebih ringkas (v1.14)
 
-- **Jelajahi kebiasaan** (`apps/client/src/lib/ideas.ts`): 106 kebiasaan siap pakai dalam sembilan kategori bawaan, dengan jadwal, jumlah, dan versi kecilnya. Tombol + langsung menambahkan; mengetuk barisnya membuka formulir yang sudah terisi. Kebiasaan awal di sambutan diambil dari daftar yang sama.
+- **Jelajahi kebiasaan** (`apps/client/src/lib/ideas.ts`): kebiasaan siap pakai per kategori bawaan (106 saat dirilis), dengan jadwal, jumlah, dan versi kecilnya. Tombol + langsung menambahkan; mengetuk barisnya membuka formulir yang sudah terisi. Kebiasaan awal di sambutan diambil dari daftar yang sama.
 - **Saran nama:** formulir menawarkan sampai tiga kebiasaan yang cocok saat nama diketik.
 - Dua belas paket (sebelumnya enam) dan 58 ikon (sebelumnya 37). Perangkat dengan versi lama menampilkan ikon centang untuk ikon yang belum dikenalnya.
 - Susunan menurut waktu atau kategori di Hari Ini pindah ke menu ⋯. Angka ringkasan di Progres berbagi satu permukaan.

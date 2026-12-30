@@ -7,7 +7,7 @@ import { toast } from '../lib/toast';
 import { COLOR_NAME, ideaSummary, cleanCue, cleanIdentity, cleanPair, cleanPlace, DAY_SHORT, TIME_LABEL, WEEK_ORDER, fmtNum, planSentence, shortDate } from '../lib/format';
 import { keepSkips, stepFor } from '../lib/checkin';
 import { type HabitInput, actions, getState, useStore } from '../lib/store';
-import { ALL_IDEAS, type Idea, suggestIdeas } from '../lib/ideas';
+import { ALL_IDEAS, type Idea, SPORT_WORDS, suggestIdeas } from '../lib/ideas';
 import { COLORS, TEMPLATES } from '../lib/templates';
 import { Glyph, HABIT_GLYPHS, HABIT_GLYPH_KEYS, HabitTile, habitGlyphKey } from './Glyph';
 import { StepEditor, type StepRow } from './HabitSteps';
@@ -30,6 +30,7 @@ const MAX_REMINDERS = 5;
 /** Kata kunci nama -> ikon, untuk menyarankan ikon otomatis saat mengetik nama. */
 // i18n-off
 const ICON_HINTS: [string, string[]][] = [
+  ...SPORT_WORDS,
   ['call', ['telepon', 'hubungi', 'telpon']],
   ['mosque', ['masjid', 'tahajud']],
   ['bed', ['kasur', 'seprai', 'tempat tidur']],
@@ -43,12 +44,11 @@ const ICON_HINTS: [string, string[]][] = [
   ['camera', ['foto', 'memotret', 'potret']],
   ['headphones', ['podcast']],
   ['cart', ['belanja']],
-  ['ball', ['futsal', 'bola', 'badminton', 'basket', 'tenis', 'voli']],
   ['stairs', ['tangga']],
   ['eye', ['mata']],
   ['pulse', ['tekanan darah', 'tensi', 'timbang']],
   ['wind', ['napas', 'nafas']],
-  ['stretch', ['yoga', 'peregangan', 'pilates', 'stretching']],
+  ['stretch', ['peregangan', 'stretching']],
   ['puzzle', ['catur', 'sudoku', 'teka']],
   ['smoke', ['rokok', 'merokok', 'vape']],
   ['sweet', ['gula', 'manis', 'permen', 'soda', 'ngemil']],
@@ -59,11 +59,8 @@ const ICON_HINTS: [string, string[]][] = [
   ['game', ['gim', 'game', 'ngegame']],
   ['water', ['minum', 'air', 'water']],
   ['meditate', ['meditasi', 'mindful']],
-  ['run', ['lari', 'jogging', 'run']],
-  ['swim', ['renang', 'berenang', 'swim']],
-  ['bike', ['sepeda', 'gowes', 'bike']],
   ['walk', ['jalan', 'langkah', 'walk']],
-  ['strength', ['olahraga', 'gym', 'angkat', 'push', 'workout', 'fitness', 'latihan', 'plank']],
+  ['strength', ['olahraga', 'angkat', 'push', 'latihan']],
   ['read', ['baca', 'membaca', 'buku', 'read']],
   ['nutrition', ['makan', 'sayur', 'buah', 'diet', 'sarapan']],
   ['sleep', ['tidur', 'sleep', 'istirahat']],

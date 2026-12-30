@@ -8,6 +8,7 @@ import type { Category, Habit, HealthSource } from './types';
 export const DEFAULT_CATEGORIES: Category[] = [
   ['kesehatan', 'Kesehatan', 'vitamin', '#c2415d'],
   ['kebugaran', 'Kebugaran', 'run', '#cf6a2c'],
+  ['olahraga', 'Olahraga', 'strength', '#1e6b47'],
   ['pikiran', 'Pikiran', 'meditate', '#14857a'],
   ['belajar', 'Belajar', 'learn', '#6d55c7'],
   ['produktivitas', 'Produktivitas', 'target', '#2f6fb0'],
@@ -15,11 +16,15 @@ export const DEFAULT_CATEGORIES: Category[] = [
   ['rumah', 'Rumah', 'clean', '#56657a'],
   ['sosial', 'Sosial', 'smile', '#d0662b'],
   ['rohani', 'Rohani', 'pray', '#1e6b47'],
-].map(([id, name, icon, color], i) => ({ id: `cat-${id}`, name: name!, icon: icon!, color: color!, sortOrder: i, updatedAt: 1, deleted: false }));
+].map(([id, name, icon, color], i) => ({
+  id: `cat-${id}`, name: name!, icon: icon!, color: color!,
+  // Olahraga menyusul setelah versi pertama: disisipkan di 1,5 supaya urutan yang sudah tersimpan tidak bergeser.
+  sortOrder: i < 2 ? i : i === 2 ? 1.5 : i - 1, updatedAt: 1, deleted: false,
+}));
 
 // i18n-off
 /** Nama bawaan dalam bahasa Inggris dianggap sama dengan yang Indonesia, supaya kategori tetap cocok setelah ganti bahasa. */
-const SAME: Record<string, string> = { health: 'kesehatan', fitness: 'kebugaran', mind: 'pikiran', study: 'belajar', productivity: 'produktivitas', finance: 'keuangan', home: 'rumah', social: 'sosial', spiritual: 'rohani' };
+const SAME: Record<string, string> = { health: 'kesehatan', fitness: 'kebugaran', exercise: 'olahraga', mind: 'pikiran', study: 'belajar', productivity: 'produktivitas', finance: 'keuangan', home: 'rumah', social: 'sosial', spiritual: 'rohani' };
 // i18n-on
 export const catKey = (name: string) => {
   const k = name.trim().toLocaleLowerCase('id');
@@ -28,9 +33,14 @@ export const catKey = (name: string) => {
 /** Nama kategori untuk ditampilkan: yang bawaan mengikuti bahasa tampilan. */
 export const catName = (name: string) => DEFAULT_CATEGORIES.find((c) => catKey(c.name) === catKey(name))?.name ?? name;
 
-/** Kategori aktif, urut. */
+/**
+ * Kategori aktif, urut. Kategori bawaan yang belum pernah diubah mengalah pada kategori buatan pengguna
+ * bernama sama, supaya bawaan yang datang belakangan (Olahraga) tidak tampil kembar.
+ */
 export function liveCategories(cats: Record<string, Category> | Category[]): Category[] {
-  return Object.values(cats).filter((c) => !c.deleted).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+  const live = Object.values(cats).filter((c) => !c.deleted);
+  const own = new Set(live.filter((c) => c.updatedAt > 1).map((c) => catKey(c.name)));
+  return live.filter((c) => c.updatedAt > 1 || !own.has(catKey(c.name))).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
 }
 
 /** Kategori untuk nama kebiasaan; kategori teks lama tanpa record tetap tampil netral. */
