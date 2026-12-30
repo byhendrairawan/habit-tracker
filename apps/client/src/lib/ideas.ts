@@ -10,6 +10,14 @@ const TINT: Record<string, string> = {
   read: '#6d55c7', language: '#2f6fb0', code: '#14857a', learn: '#b7802f', art: '#c2415d', music: '#6d55c7', camera: '#56657a', puzzle: '#14857a',
   target: '#b7802f', work: '#56657a', mail: '#2f6fb0', save: '#b7802f', cart: '#cf6a2c', clean: '#14857a', laundry: '#2f6fb0', trash: '#56657a', home: '#cf6a2c',
   call: '#1e6b47', family: '#cf6a2c', gift: '#c2415d', pet: '#b7802f', game: '#6d55c7', pray: '#1e6b47', mosque: '#1e6b47',
+  briskwalk: '#cf6a2c', hike: '#cf6a2c', trail: '#cf6a2c', sprint: '#cf6a2c', treadmill: '#cf6a2c',
+  pushup: '#c2415d', situp: '#c2415d', plank: '#c2415d', squat: '#c2415d', lunge: '#c2415d', burpee: '#c2415d', jumpingjack: '#c2415d', climber: '#c2415d', bridge: '#c2415d', pullup: '#c2415d', jumprope: '#c2415d', hiit: '#c2415d',
+  bench: '#2f6fb0', deadlift: '#2f6fb0', press: '#2f6fb0', curl: '#2f6fb0', pulldown: '#2f6fb0', legpress: '#2f6fb0', kettlebell: '#2f6fb0', rower: '#2f6fb0', spinbike: '#2f6fb0',
+  yoga: '#6d55c7', pilates: '#6d55c7', gymnastics: '#6d55c7', dance: '#6d55c7',
+  basketball: '#1e6b47', volleyball: '#1e6b47', badminton: '#1e6b47', tennis: '#1e6b47', pingpong: '#1e6b47', padel: '#1e6b47', golf: '#1e6b47', bowling: '#1e6b47',
+  boxing: '#56657a', martial: '#56657a', archery: '#56657a', horse: '#56657a', skateboard: '#56657a', skate: '#56657a',
+  climbing: '#14857a', surf: '#14857a', snorkel: '#14857a', kayak: '#14857a',
+  foamroll: '#6d55c7', standup: '#2f6fb0',
 };
 
 type Time = HabitInput['timeOfDay'];
@@ -24,6 +32,141 @@ const month = (times: number): Frequency => ({ kind: 'perMonth', times });
 const every = (n: number): Frequency => ({ kind: 'everyN', every: n });
 const on = (...days: number[]): Frequency => ({ kind: 'weekdays', days });
 const WORKDAYS = on(1, 2, 3, 4, 5);
+
+// i18n-off
+/**
+ * Kata yang dipakai orang untuk tiap olahraga, Indonesia dan Inggris. Dipakai untuk menebak ikon dari nama
+ * dan mencari di pustaka. Yang lebih khusus ditulis lebih dulu: "tenis meja" sebelum "tenis".
+ */
+export const SPORT_WORDS: [string, string[]][] = [
+  ['briskwalk', ['jalan cepat', 'brisk walk', 'power walk', 'walking']],
+  ['hike', ['hiking', 'hike', 'mendaki', 'naik gunung', 'pendakian', 'trekking']],
+  ['trail', ['lintas alam', 'trail run', 'lari gunung']],
+  ['sprint', ['lari interval', 'lari cepat', 'sprint', 'interval run']],
+  ['treadmill', ['treadmill']],
+  ['pushup', ['push-up', 'push up', 'pushup']],
+  ['situp', ['sit-up', 'sit up', 'situp', 'crunch']],
+  ['plank', ['plank']],
+  ['squat', ['squat', 'jongkok']],
+  ['lunge', ['lunge']],
+  ['burpee', ['burpee']],
+  ['jumpingjack', ['jumping jack']],
+  ['climber', ['mountain climb']],
+  ['bridge', ['glute bridge', 'hip thrust']],
+  ['pullup', ['pull-up', 'pull up', 'pullup', 'chin-up', 'chin up']],
+  ['jumprope', ['lompat tali', 'jump rope', 'skipping']],
+  ['hiit', ['hiit', 'tabata', 'interval training']],
+  ['bench', ['bench press']],
+  ['deadlift', ['deadlift']],
+  ['press', ['shoulder press', 'overhead press']],
+  ['curl', ['bicep', 'bisep', 'curl']],
+  ['pulldown', ['lat pull', 'pulldown']],
+  ['legpress', ['leg press', 'leg day']],
+  ['kettlebell', ['kettlebell']],
+  ['rower', ['mesin dayung', 'rowing']],
+  ['spinbike', ['sepeda statis', 'stationary bike', 'exercise bike']],
+  ['foamroll', ['foam roll', 'pijat otot']],
+  ['standup', ['berdiri']],
+  ['yoga', ['yoga']],
+  ['pilates', ['pilates']],
+  ['gymnastics', ['senam', 'aerobik', 'aerobic', 'gymnastic']],
+  ['dance', ['zumba', 'menari', 'joget', 'dance', 'dancing']],
+  ['basketball', ['basket', 'bola basket']],
+  ['volleyball', ['voli', 'bola voli', 'volley']],
+  ['badminton', ['badminton', 'bulu tangkis', 'bulutangkis']],
+  ['pingpong', ['tenis meja', 'pingpong', 'ping pong', 'table tennis']],
+  ['padel', ['padel']],
+  ['tennis', ['tenis', 'tennis']],
+  ['golf', ['golf']],
+  ['bowling', ['boling', 'bowling']],
+  ['ball', ['futsal', 'sepak bola', 'bola', 'football', 'soccer']],
+  ['boxing', ['tinju', 'boxing', 'muay thai', 'kickbox']],
+  ['martial', ['bela diri', 'silat', 'karate', 'taekwondo', 'judo', 'martial art']],
+  ['archery', ['panahan', 'memanah', 'archery']],
+  ['horse', ['berkuda', 'horse']],
+  ['skateboard', ['skateboard']],
+  ['skate', ['sepatu roda', 'rollerblade', 'inline skat']],
+  ['climbing', ['panjat', 'climbing', 'boulder']],
+  ['surf', ['selancar', 'berselancar', 'surfing']],
+  ['snorkel', ['snorkel', 'selam', 'menyelam', 'diving']],
+  ['kayak', ['kano', 'kayaking', 'mendayung', 'dayung']],
+  ['swim', ['renang', 'berenang', 'swim']],
+  ['bike', ['sepeda', 'bersepeda', 'gowes', 'bike', 'cycling']],
+  ['run', ['lari', 'jogging', 'joging', 'run', 'running']],
+  ['strength', ['gym', 'workout', 'fitness', 'angkat beban']],
+];
+// i18n-on
+
+/** Olahraga dikelompokkan per jenis; tiap kegiatan punya ikon sendiri. */
+export const SPORTS: [string, HabitInput[]][] = [
+  ['Lari dan jalan', [
+    idea('Lari', 'run', 'morning', { n: 3, unit: 'km', freq: week(3), mini: 'pakai sepatu, lari 2 menit' }),
+    idea('Jalan cepat', 'briskwalk', 'morning', { n: 30, unit: 'menit', freq: week(4), mini: 'jalan 5 menit' }),
+    idea('Hiking', 'hike', 'morning', { freq: month(2), mini: 'jalan menanjak 10 menit' }),
+    idea('Lari lintas alam', 'trail', 'morning', { n: 5, unit: 'km', freq: week(1) }),
+    idea('Lari interval', 'sprint', 'morning', { n: 6, freq: week(1), mini: '2 kali lari cepat' }),
+    idea('Treadmill', 'treadmill', 'afternoon', { n: 20, unit: 'menit', freq: week(3), mini: 'jalan 5 menit' }),
+  ]],
+  ['Workout di rumah', [
+    idea('Push-up', 'pushup', 'morning', { n: 20, mini: '3 push-up' }),
+    idea('Sit-up', 'situp', 'morning', { n: 20, mini: '5 sit-up' }),
+    idea('Plank', 'plank', 'morning', { n: 2, unit: 'menit', mini: 'plank 20 detik' }),
+    idea('Squat', 'squat', 'morning', { n: 30, mini: '5 squat' }),
+    idea('Lunge', 'lunge', 'morning', { n: 20, mini: '4 lunge' }),
+    idea('Burpee', 'burpee', 'morning', { n: 10, freq: week(3), mini: '2 burpee' }),
+    idea('Jumping jack', 'jumpingjack', 'morning', { n: 50, mini: '10 jumping jack' }),
+    idea('Mountain climber', 'climber', 'morning', { n: 30, freq: week(3), mini: '6 gerakan' }),
+    idea('Glute bridge', 'bridge', 'morning', { n: 20, mini: '5 gerakan' }),
+    idea('Pull-up', 'pullup', 'afternoon', { n: 5, freq: week(3), mini: 'bergantung 10 detik' }),
+    idea('Lompat tali', 'jumprope', 'morning', { n: 10, unit: 'menit', freq: week(3), mini: 'lompat 1 menit' }),
+    idea('HIIT', 'hiit', 'morning', { n: 15, unit: 'menit', freq: week(2), mini: 'satu putaran' }),
+  ]],
+  ['Gym', [
+    idea('Latihan di gym', 'strength', 'afternoon', { n: 45, unit: 'menit', freq: week(3), mini: 'datang dan pemanasan' }),
+    idea('Bench press', 'bench', 'afternoon', { n: 3, unit: 'set', freq: week(2), mini: '1 set ringan' }),
+    idea('Deadlift', 'deadlift', 'afternoon', { n: 3, unit: 'set', freq: week(1), mini: '1 set ringan' }),
+    idea('Shoulder press', 'press', 'afternoon', { n: 3, unit: 'set', freq: week(2), mini: '1 set ringan' }),
+    idea('Bicep curl', 'curl', 'afternoon', { n: 3, unit: 'set', freq: week(2), mini: '1 set ringan' }),
+    idea('Lat pulldown', 'pulldown', 'afternoon', { n: 3, unit: 'set', freq: week(2), mini: '1 set ringan' }),
+    idea('Leg press', 'legpress', 'afternoon', { n: 3, unit: 'set', freq: week(1), mini: '1 set ringan' }),
+    idea('Kettlebell swing', 'kettlebell', 'afternoon', { n: 3, unit: 'set', freq: week(2), mini: '1 set ringan' }),
+    idea('Mesin dayung', 'rower', 'afternoon', { n: 15, unit: 'menit', freq: week(2), mini: 'dayung 3 menit' }),
+    idea('Sepeda statis', 'spinbike', 'afternoon', { n: 20, unit: 'menit', freq: week(3), mini: 'kayuh 5 menit' }),
+  ]],
+  ['Kelenturan dan irama', [
+    idea('Yoga', 'yoga', 'morning', { n: 15, unit: 'menit', freq: week(3), mini: 'satu gerakan' }),
+    idea('Pilates', 'pilates', 'morning', { n: 20, unit: 'menit', freq: week(2), mini: 'satu gerakan' }),
+    idea('Senam', 'gymnastics', 'morning', { n: 30, unit: 'menit', freq: week(2), mini: 'satu lagu' }),
+    idea('Zumba atau menari', 'dance', 'afternoon', { n: 30, unit: 'menit', freq: week(1), mini: 'satu lagu' }),
+  ]],
+  ['Bola dan raket', [
+    idea('Futsal atau sepak bola', 'ball', 'evening', { freq: week(1) }),
+    idea('Basket', 'basketball', 'afternoon', { freq: week(1) }),
+    idea('Voli', 'volleyball', 'afternoon', { freq: week(1) }),
+    idea('Badminton', 'badminton', 'evening', { freq: week(1) }),
+    idea('Tenis', 'tennis', 'morning', { freq: week(1) }),
+    idea('Tenis meja', 'pingpong', 'evening', { freq: week(1) }),
+    idea('Padel', 'padel', 'evening', { freq: week(1) }),
+    idea('Golf', 'golf', 'morning', { freq: month(2) }),
+    idea('Boling', 'bowling', 'evening', { freq: month(1) }),
+  ]],
+  ['Bela diri dan ketangkasan', [
+    idea('Tinju', 'boxing', 'afternoon', { n: 30, unit: 'menit', freq: week(2), mini: 'pukulan bayangan 2 menit' }),
+    idea('Bela diri', 'martial', 'afternoon', { freq: week(2), mini: 'ulang 1 jurus' }),
+    idea('Panahan', 'archery', 'afternoon', { freq: week(1) }),
+    idea('Berkuda', 'horse', 'morning', { freq: month(2) }),
+    idea('Skateboard', 'skateboard', 'afternoon', { freq: week(1) }),
+    idea('Sepatu roda', 'skate', 'afternoon', { freq: week(1) }),
+  ]],
+  ['Air dan alam', [
+    idea('Bersepeda', 'bike', 'morning', { n: 30, unit: 'menit', freq: week(2) }),
+    idea('Berenang', 'swim', 'afternoon', { n: 30, unit: 'menit', freq: week(1) }),
+    idea('Panjat tebing', 'climbing', 'afternoon', { freq: week(1) }),
+    idea('Selancar', 'surf', 'morning', { freq: month(2) }),
+    idea('Snorkeling atau menyelam', 'snorkel', 'morning', { freq: month(1) }),
+    idea('Kano atau kayak', 'kayak', 'morning', { freq: month(2) }),
+  ]],
+];
 
 /**
  * Pustaka kegiatan per kategori bawaan. Beberapa yang pertama di tiap kategori juga ditawarkan saat sambutan.
@@ -50,19 +193,13 @@ export const IDEAS: Record<string, HabitInput[]> = {
   ],
   'cat-kebugaran': [
     idea('Jalan kaki', 'walk', 'afternoon', { n: 20, unit: 'menit', mini: 'jalan 2 menit' }),
-    idea('Olahraga', 'strength', 'morning', { n: 30, unit: 'menit', freq: on(1, 3, 5), mini: 'gerak 2 menit' }),
-    idea('Peregangan', 'stretch', 'morning', { n: 5, unit: 'menit', mini: 'regangkan bahu 1 menit' }),
-    idea('Lari', 'run', 'morning', { n: 3, unit: 'km', freq: week(3), mini: 'pakai sepatu, lari 2 menit' }),
     idea('8.000 langkah', 'walk', 'anytime', { n: 8000, unit: 'langkah' }),
-    idea('Push-up', 'strength', 'morning', { n: 20, mini: '3 push-up' }),
-    idea('Plank', 'strength', 'morning', { n: 2, unit: 'menit', mini: 'plank 20 detik' }),
-    idea('Squat', 'strength', 'morning', { n: 30, mini: '5 squat' }),
-    idea('Yoga', 'stretch', 'morning', { n: 15, unit: 'menit', freq: week(3), mini: 'satu gerakan' }),
-    idea('Bersepeda', 'bike', 'morning', { n: 30, unit: 'menit', freq: week(2) }),
-    idea('Berenang', 'swim', 'afternoon', { n: 30, unit: 'menit', freq: week(1) }),
-    idea('Futsal atau badminton', 'ball', 'evening', { freq: week(1) }),
+    idea('Peregangan', 'stretch', 'morning', { n: 5, unit: 'menit', mini: 'regangkan bahu 1 menit' }),
     idea('Naik tangga, bukan lift', 'stairs', 'anytime', { freq: WORKDAYS }),
+    idea('Berdiri tiap jam', 'standup', 'anytime', { n: 6, freq: WORKDAYS, mini: 'berdiri 1 menit' }),
+    idea('Pijat otot dengan foam roller', 'foamroll', 'evening', { n: 10, unit: 'menit', freq: week(2), mini: 'betis saja' }),
   ],
+  'cat-olahraga': SPORTS.flatMap(([, list]) => list),
   'cat-pikiran': [
     idea('Meditasi', 'meditate', 'morning', { n: 10, unit: 'menit', mini: 'duduk tenang 1 menit' }),
     idea('Jurnal syukur', 'gratitude', 'evening', { mini: 'tulis 1 hal' }),
@@ -156,8 +293,17 @@ export const IDEAS: Record<string, HabitInput[]> = {
   ],
 };
 
-export interface Idea { cat: string; habit: HabitInput }
-export const ALL_IDEAS: Idea[] = Object.entries(IDEAS).flatMap(([cat, list]) => list.map((habit) => ({ cat, habit })));
+export interface Idea {
+  cat: string;
+  habit: HabitInput;
+  /** Jenis di dalam kategori, sementara ini hanya untuk Olahraga. */
+  group?: string;
+  /** Kata lain yang juga menemukan kegiatan ini saat dicari. */
+  also: string;
+}
+const GROUP_OF = new Map(SPORTS.flatMap(([group, list]) => list.map((h) => [h, group] as const)));
+const ALSO = Object.fromEntries(SPORT_WORDS.map(([icon, words]) => [icon, words.join(' ')]));
+export const ALL_IDEAS: Idea[] = Object.entries(IDEAS).flatMap(([cat, list]) => list.map((habit) => ({ cat, habit, group: GROUP_OF.get(habit), also: ALSO[habit.icon] ?? '' })));
 
 /** Banyak kegiatan yang ditawarkan per kategori saat sambutan pertama. */
 export const STARTER_COUNT = 3;
@@ -174,5 +320,5 @@ export function matchesIdea(q: string, ...text: string[]): boolean {
 export function suggestIdeas(name: string, avoid: boolean, max = 3): Idea[] {
   const q = ideaKey(name);
   if (q.length < 2 || ALL_IDEAS.some((i) => ideaKey(i.habit.name) === q)) return [];
-  return ALL_IDEAS.filter((i) => (i.habit.kind === 'avoid') === avoid && matchesIdea(q, i.habit.name)).slice(0, max);
+  return ALL_IDEAS.filter((i) => (i.habit.kind === 'avoid') === avoid && matchesIdea(q, i.habit.name, i.also)).slice(0, max);
 }
