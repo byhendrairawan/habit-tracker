@@ -98,7 +98,7 @@ try {
   await shot(p, 'hp-saran-naik');
   await clickText(p, 'button', 'Naikkan ke 11');
   await p.waitForFunction(() => !document.querySelector('.level'));
-  assert.equal(await p.$eval('.stats-grid .stat-value', (el) => el.textContent), '60', 'streak lama tidak hilang setelah target naik');
+  assert.equal(await p.$eval('.facts dd', (el) => el.textContent), '60', 'streak lama tidak hilang setelah target naik');
   await p.keyboard.press('Escape');
   await open(p, 'progres'); // di HP, catatan minggu ini ada di Progres
   await waitText(p, 'Lari: ringankan dulu');
@@ -149,7 +149,7 @@ try {
   await d.keyboard.press('Escape');
   await (await d.waitForSelector('button[aria-label="Detail Membaca"]')).click();
   await waitText(d, 'Setelah makan malam, saya akan membaca pukul 07:00 di kursi dekat jendela, sambil minum teh hangat.');
-  assert.equal(await d.$eval('.stats-grid .stat-value', (el) => el.textContent), '60');
+  assert.equal(await d.$eval('.facts dd', (el) => el.textContent), '60');
   await d.keyboard.press('Escape');
   await syncNow(d);
   await syncNow(p);
@@ -167,14 +167,17 @@ try {
   const later = await device({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, seed(), new Date(now.getFullYear(), now.getMonth() + 1, 2, 9).getTime());
   const q = later.page;
   await open(q, 'hari-ini');
-  if (await q.$('button[aria-label="Sembunyikan pengingat kemarin"]')) await q.click('button[aria-label="Sembunyikan pengingat kemarin"]');
-  await waitText(q, 'tiga pertanyaan singkat');
+  const bell = async () => (await q.waitForSelector('button[aria-label^="Perlu perhatian"].head-phone')).click();
+  await bell();
+  await waitText(q, 'Tiga pertanyaan singkat');
   await shot(q, 'hp-tawaran-tinjauan');
   await q.click('button[aria-label="Sembunyikan tinjauan bulanan"]');
-  await q.waitForFunction(() => !document.body.innerText.includes('tiga pertanyaan singkat'));
+  await q.waitForFunction(() => !document.body.innerText.includes('Tiga pertanyaan singkat'));
   await q.reload({ waitUntil: 'networkidle0' });
   await q.waitForSelector('.habit-row');
-  assert.equal(await q.evaluate(() => document.body.innerText.includes('tiga pertanyaan singkat')), false);
+  await bell();
+  await q.waitForSelector('[role=dialog]');
+  assert.equal(await q.evaluate(() => document.body.innerText.includes('Tiga pertanyaan singkat')), false);
   log('Tawaran tinjauan muncul di awal bulan dan bisa disembunyikan');
 
   assert.deepEqual([...phone.errors, ...desktop.errors, ...later.errors], []);

@@ -79,7 +79,7 @@ try {
 
   // Saran saat nama diketik
   await p.click('.tab-fab');
-  await p.click('.fab-menu [role=menuitem]');
+  await clickText(p, 'button', 'Buat sendiri');
   await p.waitForSelector('#habit-form');
   await p.keyboard.type('puasa');
   await (await p.waitForSelector('.name-ideas button')).click();

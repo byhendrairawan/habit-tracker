@@ -1,13 +1,13 @@
 import { type CheckInIndex, type Habit, addDays, dayScore, fromKey, monthEnd, monthStart, weekday } from '@habit/core';
 import { useMemo } from 'react';
-import { DAY_LONG, DAY_SHORT, MONTHS, WEEK_ORDER, fmtNum, shiftMonth, shortDate } from '../lib/format';
+import { DAY_LONG, DAY_SHORT, MONTHS, WEEK_ORDER, fmtNum, shortDate } from '../lib/format';
 import { useStore } from '../lib/store';
 import { HeatScale, heatLevel } from './Charts';
 import { Icon } from './Icon';
 import { MOODS } from './NoteDialog';
 
 /** Satu bulan sebagai kalender: berapa yang selesai, suasana hati, dan tugas tiap hari. Ketuk untuk membuka harinya. */
-export function MonthView({ habits, idx, selected, todayKey, onMove, onSelect }: { habits: Habit[]; idx: CheckInIndex; selected: string; todayKey: string; onMove: (d: string) => void; onSelect: (d: string) => void }) {
+export function MonthView({ habits, idx, selected, todayKey, onSelect }: { habits: Habit[]; idx: CheckInIndex; selected: string; todayKey: string; onSelect: (d: string) => void }) {
   const from = monthStart(selected);
   const to = monthEnd(selected);
   const notes = useStore((s) => s.days);
@@ -33,8 +33,6 @@ export function MonthView({ habits, idx, selected, todayKey, onMove, onSelect }:
     return out;
   }, [habits, idx, from, to, todayKey]);
   const past = days.filter((d) => d.due > 0);
-  const due = past.reduce((a, d) => a + d.due, 0);
-  const rate = due ? Math.round((past.reduce((a, d) => a + d.done, 0) / due) * 100) : null;
   const moods = days.flatMap((d) => { const n = notes[d.date]; return n && !n.deleted && n.mood ? [n.mood] : []; });
   const mood = moods.length ? moods.reduce((a, b) => a + b, 0) / moods.length : null;
   const doneTasks = days.reduce((a, d) => a + (tasks.get(d.date)?.done ?? 0), 0);
@@ -42,11 +40,7 @@ export function MonthView({ habits, idx, selected, todayKey, onMove, onSelect }:
   const title = `${MONTHS[d0.getMonth()]} ${d0.getFullYear()}`;
   return (
     <section className="card month-view" aria-label={`Kalender ${title}`}>
-      <div className="mv-head">
-        <button className="icon-btn" onClick={() => onMove(shiftMonth(selected, -1))} aria-label="Bulan sebelumnya"><Icon name="left" size={18} /></button>
-        <span className="muted small">Ketuk tanggal untuk detail</span>
-        <button className="icon-btn" onClick={() => onMove(shiftMonth(selected, 1))} aria-label="Bulan berikutnya"><Icon name="right" size={18} /></button>
-      </div>
+      <div className="ph"><h2 className="grow">Kalender</h2><span className="muted small">Ketuk tanggal untuk membuka harinya</span></div>
       <div className="mv-grid">
         {WEEK_ORDER.map((d) => <span key={d} className="mv-dow" aria-hidden="true">{DAY_SHORT[d]}</span>)}
         {Array.from({ length: (weekday(from) + 6) % 7 }, (_, i) => <span key={`x${i}`} />)}
@@ -60,7 +54,7 @@ export function MonthView({ habits, idx, selected, todayKey, onMove, onSelect }:
             tk?.open ? `${tk.open} tugas` : '', tk?.done ? `${tk.done} tugas selesai` : '', note ? 'ada catatan' : '',
           ].filter(Boolean).join(', ');
           return (
-            <button key={d.date} className={`mv-day${d.date === todayKey ? ' today' : ''}${d.date === selected ? ' sel' : ''}${d.date > todayKey ? ' future' : ''}${d.date <= todayKey ? ` l${heatLevel(d)}` : ''}`} onClick={() => onSelect(d.date)} aria-label={text} title={text}>
+            <button key={d.date} className={`mv-day${d.date === todayKey ? ' today' : ''}${d.date > todayKey ? ' future' : ''}${d.date <= todayKey ? ` l${heatLevel(d)}` : ''}`} onClick={() => onSelect(d.date)} aria-label={text} title={text}>
               <span className="mv-top"><span className="num">{Number(d.date.slice(8))}</span>{m && <span className="mood-face" aria-hidden="true">{MOODS[m - 1]!.face}</span>}</span>
               <span className="mv-marks" aria-hidden="true">{tk?.open ? <i className="t-open" /> : tk?.done ? <i className="t-done" /> : null}{note && <Icon name="note" size={12} />}</span>
             </button>
@@ -69,7 +63,6 @@ export function MonthView({ habits, idx, selected, todayKey, onMove, onSelect }:
       </div>
       <HeatScale />
       <dl className="mv-sum">
-        <div><dt>Penyelesaian</dt><dd>{rate === null ? '–' : `${rate}%`}</dd></div>
         <div><dt>Hari sempurna</dt><dd>{past.filter((d) => d.done >= d.due).length} <small>dari {past.length}</small></dd></div>
         <div><dt>Tugas selesai</dt><dd>{doneTasks}</dd></div>
         <div><dt>Suasana hati</dt><dd>{mood === null ? '–' : <>{MOODS[Math.round(mood) - 1]!.label} <small>{fmtNum(Math.round(mood * 10) / 10)} dari 5</small></>}</dd></div>

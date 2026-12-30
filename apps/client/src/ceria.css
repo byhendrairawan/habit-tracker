@@ -9,12 +9,15 @@
   --heat-0: #efe6d8; --heat-1: #d8efe6; --heat-2: #b3dfd0; --heat-3: #7fcab3; --heat-4: #46a78a; --heat-5: #17674f;
   --shadow-lg: 0 2px 0 rgb(23 23 26 / .12), 0 16px 32px -10px rgb(23 23 26 / .3);
   --r-sm: 12px; --radius-sm: 12px; --radius: 18px; --r-xl: 24px; --display-ls: -0.025em; --tabbar-h: 66px;
-  --sans-ui: Poppins, 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --sans-ui: Poppins, 'Figtree Variable', system-ui, sans-serif; --display: var(--sans);
+  --nav: var(--peach); --nav-2: #fffbf4; --on-nav: #17171a; --nav-muted: #17171a; --today: var(--coral); --on-today: #17171a;
+  --p0: var(--peach-l); --p1: var(--mint-l); --p2: var(--blue-l); --p3: var(--surface-2); --p4: var(--coral-l); --p5: var(--blue-l); --lift: 0 2px 5px rgb(23 23 26 / .1);
 }
 [data-look='ceria'][data-theme='dark'] {
   --bg: #1c1a20; --surface: #28252d; --surface-2: #322e38; --surface-3: #433e4a; --text: #f8f3ea; --muted: #bfb8b0; --faint: #a39c95;
   --border: #756e7a; --hairline: #3e3945; --line: #0b0a0d; --primary: #8bd6bf; --primary-strong: #a9e4d2; --primary-deep: #2f7d67; --primary-soft: #24463c; --on-primary: #10221c;
   --accent: #fcbd92; --accent-soft: #4a3527; --danger: #ff9a92; --control: #a39c95; --ring-track: var(--surface-3);
+  --p0: #4a3527; --p1: #24463c; --p2: #2c3547; --p3: #322e38; --p4: #4a2f30; --p5: #2c3547;
   --heat-0: #37323d; --heat-1: #2c4a41; --heat-2: #2f5a4e; --heat-3: #35735f; --heat-4: #66b79f; --heat-5: #9fe3cf;
 }
 [data-look='ceria']:not([data-font='serif']) { --display-w: 700; }
@@ -29,15 +32,18 @@ html[data-look='ceria'] { overflow-x: clip; }
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 170' preserveAspectRatio='none'%3E%3Cpath d='M0 0H400V128C350 176 285 150 220 134C140 114 70 118 0 160Z'/%3E%3C/svg%3E") 0 0 / 100% 100%;
 }
 /* Jangan beri main z-index: dialog di dalamnya akan tertahan di bawah menu bawah. */
-[data-look='ceria'] main[data-route='today'] { --band: var(--mint); } [data-look='ceria'] main[data-route='habits'] { --band: var(--peach); }
+[data-look='ceria'] main[data-route='today'] { --band: var(--mint); } [data-look='ceria'] main[data-route='month'] { --band: var(--blue); } [data-look='ceria'] main[data-route='habits'] { --band: var(--peach); }
 [data-look='ceria'] main[data-route='progress'] { --band: var(--coral); } [data-look='ceria'] main[data-route='settings'] { --band: var(--blue); }
 [data-look='ceria'] .screen-head, [data-look='ceria'] .screen-head .icon-btn { color: var(--ink-c); }
 [data-look='ceria'] .screen-head .icon-btn:hover:not(:disabled) { background: rgb(255 255 255 / .35); color: var(--ink-c); }
 [data-look='ceria'] .screen-head .btn { background: #fffbf4; border-color: var(--ink-c); color: var(--ink-c); }
+[data-look='ceria'] .screen-head .title em { color: #11533f; }
+[data-look='ceria'] .hero :is(.hero-sub, .hero-tools .icon-btn, .rg.ink > :not(svg:first-child)) { color: var(--ink-c); } [data-look='ceria'] .hero .rg { --c: #17674f !important; } [data-look='ceria'] .hero .rg .t { stroke: #fffbf4; }
+[data-look='ceria'] .screen-head .head-add { background: #fffbf4; }
 [data-look='ceria'] .screen-head .subtitle { color: #33302c; }
 
 /* Kartu dan garis tinta */
-[data-look='ceria'] :is(.card, .habit-list, .manage-list, .hero, .strip, .week-view, .month-view, .side-today) { border: 1.25px solid var(--line); box-shadow: 0 2px 5px rgb(23 23 26 / .1); }
+[data-look='ceria'] :is(.card, .pn, .d-hero, .manage-row, .hero, .strip, .week-view) { border: 1.25px solid var(--line); box-shadow: 0 2px 5px rgb(23 23 26 / .1); }
 [data-look='ceria'] .card .card { box-shadow: none; }
 [data-look='ceria'] .card-title { font-size: var(--fs-4); font-weight: 600; }
 [data-look='ceria'] .group-title { font-size: var(--fs-4); }
@@ -50,9 +56,10 @@ html[data-look='ceria'] { overflow-x: clip; }
 
 /* Ringkasan */
 [data-look='ceria'] .hero { background: var(--blue); }
-[data-look='ceria'] .hero-scene { --sky: var(--blue); --ink: var(--ink-c); --ink-2: #2f3440; --ring: var(--ink-c); --ring-bg: #fffbf4; background: var(--blue); color: var(--ink-c); border-radius: 16px; }
+[data-look='ceria'] .hero-scene { --sky: var(--blue); --ink: var(--ink-c); --ink-2: #2f3440; --ring: var(--ink-c); --ring-bg: #fffbf4; background: var(--blue); color: var(--ink-c); border-radius: inherit; }
 [data-look='ceria'] .hero:has(.sticker) .hero-head { padding-right: 112px; }
-[data-look='ceria'] .hero-title { font-size: calc(20px * var(--ts)); }
+[data-look='ceria'] .hero-title { font-size: calc(18px * var(--ts)); } [data-look='ceria'] .glance .hero-title { font-size: var(--fs-4); }
+[data-look='ceria'] .hero.tools:has(.sticker) .hero-head { padding-right: 142px; } [data-look='ceria'] .hero.tools .sticker { right: 46px; width: 92px; height: 92px; } [data-look='ceria'] .hero.tools .sticker strong { font-size: 20px; } [data-look='ceria'] .hero.tools .sticker small { font-size: 11px; }
 
 /* Stiker */
 .sticker { position: absolute; right: 2px; top: 50%; width: 108px; height: 108px; display: grid; place-items: center; text-align: center; color: #17171a; transform: translateY(-52%) rotate(8deg); pointer-events: none; filter: drop-shadow(0 2px 3px rgb(23 23 26 / .22)); z-index: 2; }
@@ -107,21 +114,18 @@ html[data-look='ceria'] { overflow-x: clip; }
 [data-look='ceria'] .tab.on .tab-ic { color: #0f5a45; }
 [data-look='ceria'] .tab-fab { background: var(--mint); color: var(--ink-c); border: 1.25px solid var(--ink-c); border-radius: 50%; width: 48px; height: 48px; }
 @media (min-width: 760px) {
-  [data-look='ceria'] .sidebar { background: var(--peach); border-right: 1.25px solid var(--line); color: var(--ink-c); }
-  [data-look='ceria'] .side-nav button, [data-look='ceria'] .sidebar :is(.side-search, .sync-badge, .side-today small) { color: var(--ink-c); }
-  [data-look='ceria'] .side-nav button.on { background: #fffbf4; color: var(--ink-c); border: 1.25px solid var(--ink-c); }
-  [data-look='ceria'] .side-search { border-color: var(--ink-c); border-radius: 999px; background: #fffbf4; }
-  [data-look='ceria'] .side-today { background: #fffbf4; color: var(--ink-c); --ring-track: #e8dfcf; --primary: #17674f; }
+  [data-look='ceria'] .sidebar { background: var(--peach); border: 1.25px solid var(--line); color: var(--ink-c); }
+  [data-look='ceria'] .side-nav button, [data-look='ceria'] .sidebar :is(.side-item, .sync-badge) { color: var(--ink-c); }
+  [data-look='ceria'] .side-nav .nav-pill { background: #fffbf4; border: 1.25px solid var(--ink-c); }
   [data-look='ceria'] .sidebar kbd { background: #fffbf4; color: var(--ink-c); }
-  [data-look='ceria'] .screen::before { top: -36px; left: -40px; right: -40px; height: 190px; }
+  [data-look='ceria'] .screen::before { top: -18px; left: -24px; right: -24px; height: 172px; }
 }
 @media (max-width: 430px) { [data-look='ceria'] .title { font-size: calc(25px * var(--ts)); } }
 [data-look='ceria'] .screen.habits::before { height: calc(108px + max(20px, env(safe-area-inset-top))); }
 [data-look='ceria'] .p-tabs { position: static; }
 @media (max-width: 760px) { [data-look='ceria'] .p-tabs { gap: 6px; } [data-look='ceria'] .p-tabs button { padding: 0 10px; font-size: var(--fs-2); } }
 [data-look='ceria'] .bars-card .card-title { min-height: 80px; }
-[data-look='ceria'] .tab.on .tab-ic { background: var(--mint-l); }
 [data-look='ceria'][data-theme='dark'] { --mint: #6fb8a2; --coral: #e3918c; --peach: #e8a97e; --blue: #94b0da; }
 [data-look='ceria'] .screen-head .menu-wrap > button { color: var(--ink-c) !important; }
 [data-look='ceria'] .segmented button.on * { color: inherit; }
-@media (max-width: 350px) { [data-look='ceria'] .hero .sticker { width: 86px; height: 86px; right: -4px; } [data-look='ceria'] .hero .sticker strong { font-size: 18px; } [data-look='ceria'] .hero .sticker small { font-size: 10.5px; } [data-look='ceria'] .hero:has(.sticker) .hero-head { padding-right: 80px; gap: 10px; padding-left: 12px; } [data-look='ceria'] .hero-title { font-size: 17px; } }
+@media (max-width: 350px) { [data-look='ceria'] .hero .sticker { display: none; } [data-look='ceria'] .hero.tools:has(.sticker) .hero-head { padding-right: 54px; } [data-look='ceria'] .hero-title { font-size: 17px; } }

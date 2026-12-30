@@ -26,7 +26,7 @@ export default defineConfig(({ mode }) => ({
       writeBundle(opts, bundle) {
         const file = join(opts.dir ?? 'dist', 'sw.js');
         if (!existsSync(file)) return;
-        const assets = Object.keys(bundle).filter((f) => /\.(js|css)$/.test(f) || /jakarta.*latin-wght.*\.woff2$/.test(f)).map((f) => `./${f}`).sort();
+        const assets = Object.keys(bundle).filter((f) => /\.(js|css)$/.test(f) || /(figtree|cormorant).*latin-wght.*\.woff2$/.test(f)).map((f) => `./${f}`).sort();
         const build = createHash('sha256').update(assets.join()).digest('hex').slice(0, 10);
         writeFileSync(file, readFileSync(file, 'utf8').replace('self.__ASSETS__ || []', JSON.stringify(assets)).replace('__BUILD__', build));
       },

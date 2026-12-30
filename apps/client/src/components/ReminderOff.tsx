@@ -19,22 +19,16 @@ export function ReminderOff() {
 
 const HIDE_KEY = 'habit-tracker:reminders-off-seen';
 
-/** Satu baris di atas daftar Hari Ini, menggantikan lonceng dicoret di tiap baris. Bisa disembunyikan bila memang sengaja mati. */
-export function RemindersOffLine() {
+/** Ada pengingat berjam, tetapi pengingat mati di perangkat ini. Bisa disembunyikan bila memang sengaja mati. */
+export function useRemindersOff() {
   const on = useStore((s) => s.settings.reminders);
   const timed = useStore((s) => Object.values(s.habits).some((h) => !h.deleted && !h.archived && !!h.reminder) || Object.values(s.tasks).some((x) => !x.deleted && !x.doneOn && !!x.time));
   const [seen, setSeen] = useState(() => { try { return !!localStorage.getItem(HIDE_KEY); } catch { return false; } });
-  if (on || !timed || seen) return null;
   const hide = () => {
     try { localStorage.setItem(HIDE_KEY, '1'); } catch { /* abaikan */ }
     setSeen(true);
   };
-  return (
-    <p className="rem-off">
-      <span>Pengingat mati di perangkat ini. <button className="link small-link" onClick={() => void enableReminders()}>Nyalakan</button></span>
-      <button className="icon-btn small" onClick={hide} aria-label="Sembunyikan keterangan pengingat"><Icon name="close" size={16} /></button>
-    </p>
-  );
+  return { off: !on && timed && !seen, hide };
 }
 
 /** Jam pengingat di sebuah baris; tanpa lonceng bila pengingat mati di perangkat ini. */

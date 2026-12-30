@@ -43,7 +43,7 @@ try {
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await waitText('Sesi akun berakhir.');
   await shot('sesi-berakhir');
-  await page.click('.habit-row .habit-main'); // dicentang selagi keluar
+  await page.click('.habit-row .check-hit'); // dicentang selagi keluar
   log('sesi yang berakhir terlihat di Hari Ini');
 
   await click('Masuk lagi');
@@ -62,8 +62,8 @@ try {
   await page.goto(`${BASE}#hari-ini`, { waitUntil: 'networkidle0' });
   assert.equal(await page.$('.strip.ended'), null);
   await page.$eval('.tab-fab', (b) => b.click()); // transisi layar bisa masih menutupi tombol
-  await page.$eval('.fab-menu [role=menuitem]', (b) => b.click());
-  await page.waitForSelector('[role=dialog]');
+  await click('Buat sendiri');
+  await page.waitForSelector('#habit-form');
   await page.$$eval('[role=dialog] button', (b) => b.find((x) => /Tambah jam/.test(x.textContent))?.click());
   await saved(() => JSON.parse(localStorage.getItem('habit-tracker:v1') ?? '{}').settings?.reminders === true);
   log('jam pengingat pertama menyalakan pengingat');

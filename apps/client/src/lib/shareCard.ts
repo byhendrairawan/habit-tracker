@@ -38,7 +38,7 @@ export function buildRecap(habits: Habit[], idx: CheckInIndex, todayKey: string,
 
 /** Kanvas tidak memicu unduhan huruf, jadi bobot yang dipakai diminta lebih dulu. */
 const fontsReady = () =>
-  Promise.all([400, 500, 600].map((w) => document.fonts?.load?.(`${w} 32px 'Plus Jakarta Sans Variable'`))).catch(() => undefined);
+  Promise.all([400, 500, 600].map((w) => document.fonts?.load?.(`${w} 32px 'Figtree Variable'`))).catch(() => undefined);
 
 function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
@@ -67,7 +67,7 @@ export async function drawRecap(recap: Recap & { name: string }): Promise<HTMLCa
   c.width = W;
   c.height = H;
   const ctx = c.getContext('2d')!;
-  const SANS = "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif";
+  const SANS = "'Figtree Variable', Figtree, system-ui, sans-serif";
   const INK = '#f3f5f3';
   const INK_2 = 'rgba(243,245,243,0.72)';
   const LINE = 'rgba(255,255,255,0.12)';

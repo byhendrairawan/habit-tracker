@@ -51,7 +51,8 @@ describe('Langkah di dalam kebiasaan', () => {
   });
   it('dibuat dari formulir, termasuk langkah yang belum sempat ditambahkan', async () => {
     open('#kebiasaan');
-    fireEvent.click((await screen.findAllByRole('button', { name: /Kebiasaan baru|Buat kebiasaan/ }))[0]!);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Tambah' }))[0]!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Buat sendiri' }));
     const dlg = await screen.findByRole('dialog', { name: 'Kebiasaan baru' });
     fireEvent.change(within(dlg).getByLabelText('Nama'), { target: { value: 'Sebelum tidur' } });
     const draft = within(dlg).getByLabelText('Langkah baru');

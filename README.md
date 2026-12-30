@@ -109,7 +109,13 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
-### Kategori Olahraga (belum dirilis)
+### Layout dan navigasi baru (v1.23)
+
+- Empat layar: Hari Ini, Bulan, Kebiasaan, Progres. HP memakai bilah bawah, layar lebar memakai menu kiri dan panel rincian. Aturannya di `apps/client/src/tata.css`, dibaca setelah `styles.css` dan sebelum `ceria.css`.
+- Mengetuk kartu membuka rincian; lingkaran di kanan yang mencatat.
+- Tidak ada perubahan data atau server.
+
+### Kategori Olahraga (v1.23)
 
 - **Kategori bawaan Olahraga** berisi 53 kegiatan dalam tujuh jenis (`SPORTS` di `apps/client/src/lib/ideas.ts`), masing-masing dengan ikon sendiri. Kebugaran kini berisi gerak harian dan pemulihan.
 - `SPORT_WORDS` menyimpan sebutan Indonesia dan Inggris tiap olahraga, dipakai untuk menebak ikon dari nama, impor, dan pencarian di Jelajahi.
@@ -174,7 +180,7 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Langkah tugas** (`Task.steps`, maks. 20): daftar kecil di dalam satu tugas.
 - **Sasaran total** (`Habit.aim`, `packages/core/src/aim.ts`): misalnya 1.000 halaman sampai Juni. Dihitung sejak sasaran dipasang, tampil di Progres dan detail kebiasaan bersama laju yang dibutuhkan.
 - **Jumlah sekali ketuk** (`Habit.step`): bawaannya mengikuti target, 2.000 ml bertambah 250 sekali ketuk.
-- **Tampilan bulan** di Hari Ini: yang selesai, suasana hati, dan tugas per hari. Panah ← dan → menggeser hari, minggu, atau bulan sesuai tampilan.
+- **Layar Bulan**: tabel sebulan tiap kebiasaan, peringkat, hasil per minggu, tinjauan, dan kalender berisi suasana hati dan tugas. Panah ← dan → menggeser hari, minggu, atau bulan sesuai layarnya. Pintasan: `1`–`4` untuk Hari Ini, Bulan, Kebiasaan, Progres, dan `/` untuk mencari.
 - Dialog, rekap, dan rutinitas dimuat terpisah (`apps/client/src/lib/parts.tsx`) dan diambil di belakang layar setelah layar pertama tampil.
 - Deploy server lebih dulu, baru rilis aplikasi: server lama membuang `repeat`, `steps`, `step`, dan `aim`.
 

@@ -1,4 +1,5 @@
-import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
+import { drawRings, play } from '../lib/motion';
 import { Icon } from './Icon';
 
 /** Dialog yang sedang terbuka, paling atas di akhir: hanya dialog teratas yang menanggapi Esc/Tab. */
@@ -70,6 +71,57 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
         </header>
         <div className="modal-body">{children}</div>
         {footer && <footer className="modal-foot">{footer}</footer>}
+      </div>
+    </div>
+  );
+}
+
+const PHONE = '(max-width: 759px)';
+
+/**
+ * Halaman penuh di HP yang tumbuh dari kartu yang diketuk, laci di kanan pada layar lebar.
+ * Menutupnya memutar gerakan yang sama ke belakang.
+ */
+export function Page({ title, from, onClose, children, plain }: { title: string; /** Judulnya sudah ada di isi halaman. */ plain?: boolean; /** Kartu asal; tanpa ini halaman naik dari bawah. */ from?: DOMRect | null; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLDivElement>(null);
+  const closing = useRef(false);
+  const phone = () => !!window.matchMedia?.(PHONE).matches;
+  const start = () => (from ? `inset(${Math.max(0, from.top)}px ${Math.max(0, innerWidth - from.right)}px ${Math.max(0, innerHeight - from.bottom)}px ${Math.max(0, from.left)}px round 18px)` : 'inset(100% 0px 0px 0px round 28px)');
+  const full = 'inset(0px 0px 0px 0px round 0px)';
+  const shut = () => {
+    if (closing.current) return;
+    const a = phone() ? play(ref.current, [{ clipPath: full }, { clipPath: start() }], 260, { fill: 'forwards' }) : play(ref.current, [{ transform: 'none' }, { transform: 'translateX(105%)' }], 220, { fill: 'forwards' });
+    play(back.current, [{ backgroundColor: getComputedStyle(back.current!).backgroundColor }, { backgroundColor: 'transparent' }], 220, { fill: 'forwards' });
+    if (!a) return onClose();
+    closing.current = true;
+    a.onfinish = onClose;
+  };
+  useFocusTrap(ref, shut);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (phone()) {
+      play(el, [{ clipPath: start() }, { clipPath: full }], 400);
+      const ring = el.querySelector('.d-hero .rg');
+      if (ring && from) {
+        const r = ring.getBoundingClientRect();
+        play(ring, [{ transform: `translate(${from.left + 34 - r.left - r.width / 2}px, ${from.top + from.height / 2 - r.top - r.height / 2}px) scale(${46 / r.width})` }, { transform: 'none' }], 420);
+      }
+      el.querySelectorAll('.page-body > *, .page-body > .detail > :not(.d-hero)').forEach((x, i) => { if (!x.classList.contains('detail')) play(x, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], 320, { delay: 100 + Math.min(i, 7) * 35, fill: 'backwards' }); });
+    } else {
+      play(el, [{ transform: 'translateX(105%)' }, { transform: 'none' }], 340);
+      drawRings(el);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="modal-backdrop page-backdrop" ref={back} onMouseDown={(e) => e.target === e.currentTarget && shut()}>
+      <div className="modal page" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
+        <header className="page-head">
+          <button className="icon-btn modal-x" onClick={shut} aria-label="Tutup"><Icon name="left" size={24} className="x-back" /><Icon name="close" className="x-close" /></button>
+          <h2 className={plain ? 'sr' : undefined}>{title}</h2>
+        </header>
+        <div className="page-body">{children}</div>
       </div>
     </div>
   );

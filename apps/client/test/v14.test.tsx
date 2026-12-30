@@ -36,11 +36,11 @@ describe('langit & api', () => {
 });
 
 describe('Hari Ini', () => {
-  it('hero memakai suasana langit, kebun menampilkan tanaman', () => {
+  it('kebun memakai suasana langit dan menampilkan tanaman', () => {
     const { w } = seed();
     act(() => actions.setValue(w.id, T, 10));
     const { container } = render(<App />);
-    expect(container.querySelector('.hero')?.getAttribute('data-sky')).toBe(skyAt(new Date().getHours()));
+    expect(container.querySelector('.garden')?.getAttribute('data-sky')).toBe(skyAt(new Date().getHours()));
     expect(container.querySelector('.sky-art')).not.toBeNull();
     expect(screen.getAllByRole('button', { name: /Baca: Semak/ }).length).toBeGreaterThan(0);
   });
@@ -67,14 +67,12 @@ describe('Hari Ini', () => {
 });
 
 describe('Kebiasaan', () => {
-  it('kartu menampilkan chip jadwal dan 7 titik', async () => {
+  it('kartu menampilkan jadwal, jumlah, dan cincin 30 hari', async () => {
     seed();
     location.hash = '#kebiasaan';
     const { container } = render(<App />);
     await screen.findByText('20 menit');
-    const dots = container.querySelectorAll('.week-dots');
-    expect(dots).toHaveLength(2);
-    expect(dots[0]!.querySelectorAll('.wd')).toHaveLength(7);
+    expect(container.querySelectorAll('.manage-row .rg')).toHaveLength(2);
     expect(screen.getAllByText('Setiap hari').length).toBeGreaterThan(0);
     expect(screen.getByText('20 menit')).toBeTruthy();
   });
@@ -89,7 +87,7 @@ describe('Progres', () => {
     expect(screen.getByRole('img', { name: 'Medali perunggu: Langkah pertama' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Grafik' }));
     expect(location.hash).toBe('#progres/grafik');
-    fireEvent.click(screen.getByRole('button', { name: 'Bulan' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Bulan' }).find((b) => b.closest('.screen'))!);
     const yesterday = addDays(T, -1);
     const cell = screen.getAllByRole('button').find((b) => b.classList.contains('mg-day') && b.textContent === String(Number(yesterday.slice(8))) && !b.hasAttribute('disabled'));
     if (cell && yesterday.slice(0, 7) === T.slice(0, 7)) {

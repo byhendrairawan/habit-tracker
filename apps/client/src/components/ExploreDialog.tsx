@@ -1,5 +1,5 @@
 import { type Category, catKey, liveCategories, today } from '@habit/core';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ideaSummary } from '../lib/format';
 import { ALL_IDEAS, IDEAS, type Idea, ideaKey, matchesIdea } from '../lib/ideas';
 import { lazyPart } from '../lib/parts';
@@ -18,7 +18,7 @@ const PackDialog = lazyPart(() => import('./PackDialog').then((m) => m.PackDialo
  * Pustaka kegiatan: cari atau saring per kategori. Tombol + langsung menambahkan,
  * mengetuk barisnya membuka formulir yang sudah terisi untuk disesuaikan dulu.
  */
-export function ExploreDialog({ onClose }: { /** `added`: berapa yang jadi ditambahkan selama terbuka. */ onClose: (added: number) => void }) {
+export function ExploreDialog({ onClose, onTask }: { /** Pindah ke tugas sekali jadi. */ onTask?: () => void; /** `added`: berapa yang jadi ditambahkan selama terbuka. */ onClose: (added: number) => void }) {
   const catsMap = useStore((s) => s.categories);
   const habits = useStore((s) => s.habits);
   // Id kategori bawaan -> kategori yang sekarang tampil: mengikuti nama baru, atau kategori buatan pengguna yang bernama sama.
@@ -34,6 +34,9 @@ export function ExploreDialog({ onClose }: { /** `added`: berapa yang jadi ditam
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
   const [preset, setPreset] = useState<HabitPreset | null>(null);
+  // Yang dibuat sendiri langsung selesai; yang dipilih dari daftar membiarkan daftarnya terbuka untuk menambah lagi.
+  const own = useRef<'open' | 'saved' | null>(null);
+  const make = () => { own.current = 'open'; setPreset({ name: q.trim() }); };
   const [packs, setPacks] = useState(false);
   const [added, setAdded] = useState(0);
 
@@ -56,8 +59,8 @@ export function ExploreDialog({ onClose }: { /** `added`: berapa yang jadi ditam
   };
 
   return (
-    <Modal title="Jelajahi kebiasaan" wide onClose={() => onClose(added)}
-      footer={<><span className="muted small" role="status">{added > 0 ? `${added} ditambahkan` : ''}</span><span className="spacer" /><button className="btn primary" onClick={() => onClose(added)}>Selesai</button></>}>
+    <Modal title="Tambah kebiasaan" wide onClose={() => onClose(added)}
+      footer={<>{added > 0 ? <span className="muted small" role="status">{`${added} ditambahkan`}</span> : <span role="status" />}<button className="btn" onClick={make}>Buat sendiri</button>{onTask && added === 0 && <button className="btn ghost" onClick={onTask}>Tugas sekali</button>}<button className="btn primary foot-done" onClick={() => onClose(added)}>Selesai</button></>}>
       <div className="explore-tools">
         <div className="search-field wide">
           <Icon name="search" size={18} />
@@ -74,7 +77,7 @@ export function ExploreDialog({ onClose }: { /** `added`: berapa yang jadi ditam
       {groups.length === 0 && (
         <div className="explore-none">
           <p className="muted">Tidak ada kegiatan yang cocok.</p>
-          {q.trim() && <button className="btn" onClick={() => setPreset({ name: q.trim() })}><Icon name="plus" size={16} /> Buat “{q.trim()}”</button>}
+          {q.trim() && <button className="btn" onClick={make}><Icon name="plus" size={16} /> Buat “{q.trim()}”</button>}
         </div>
       )}
       {groups.map((g) => (
@@ -98,7 +101,7 @@ export function ExploreDialog({ onClose }: { /** `added`: berapa yang jadi ditam
           </ul>
         </section>
       ))}
-      {preset && <HabitForm preset={preset} onAdded={() => setAdded((n) => n + 1)} onClose={() => setPreset(null)} />}
+      {preset && <HabitForm preset={preset} onAdded={() => { setAdded((n) => n + 1); if (own.current) own.current = 'saved'; }} onClose={() => { setPreset(null); if (own.current === 'saved') onClose(added + 1); own.current = null; }} />}
       {packs && <PackDialog onClose={() => setPacks(false)} onAdded={(n) => setAdded((x) => x + n)} />}
     </Modal>
   );

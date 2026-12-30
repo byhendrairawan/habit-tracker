@@ -24,11 +24,16 @@ describe('Hari Ini', () => {
     actions.addHabit({ ...base, name: 'Air', reminder: '07:00' });
     actions.addHabit({ ...base, name: 'Baca', reminder: '21:00' });
     render(<App />);
+    const bell = () => fireEvent.click(screen.getAllByRole('button', { name: /^Perlu perhatian/ })[0]!);
+    expect(screen.queryByText(/Pengingat mati di perangkat ini/)).toBeNull();
+    bell();
     expect(screen.getAllByText(/Pengingat mati di perangkat ini/)).toHaveLength(1);
     expect(document.querySelectorAll('.habit-row .rem svg')).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Sembunyikan keterangan pengingat' }));
     cleanup();
     render(<App />);
+    bell();
+    expect(screen.getByRole('dialog', { name: 'Perlu perhatian' })).toBeTruthy();
     expect(screen.queryByText(/Pengingat mati di perangkat ini/)).toBeNull();
   });
   it('tanpa jam pengingat, keterangan itu tidak muncul', () => {
@@ -41,7 +46,7 @@ describe('Hari Ini', () => {
     const { container } = render(<ReminderTime time="07:00" />);
     expect(container.querySelector('svg')).not.toBeNull();
   });
-  it('kartu kemajuan di atas daftar pada HP, di kolom kanan pada layar lebar', () => {
+  it('kartu kemajuan di atas daftar pada HP, sebaris dengan angka lain di atas daftar pada layar lebar', () => {
     actions.addHabit({ ...base, name: 'Air' });
     render(<App />);
     expect(before(document.querySelector('.hero')!, document.querySelector('.habit-row')!)).toBe(true);
@@ -49,7 +54,9 @@ describe('Hari Ini', () => {
     wide(true);
     render(<App />);
     expect(document.querySelectorAll('.hero')).toHaveLength(1);
-    expect(document.querySelector('.today-side .hero')).not.toBeNull();
+    expect(document.querySelector('.glance .hero')).not.toBeNull();
+    expect(before(document.querySelector('.hero')!, document.querySelector('.habit-row')!)).toBe(true);
+    expect(document.querySelector('.side .detail')).not.toBeNull();
   });
   it('lingkaran tugas ada setelah teksnya, sama dengan kebiasaan', () => {
     actions.addHabit({ ...base, name: 'Air' });
@@ -57,11 +64,11 @@ describe('Hari Ini', () => {
     render(<App />);
     for (const row of document.querySelectorAll('.habit-row')) expect(before(row.querySelector('.habit-text')!, row.querySelector('.check-btn')!)).toBe(true);
   });
-  it('tampilan Bulan: judulnya nama bulan, tanpa kartu hari ini, dan labelnya Penyelesaian', async () => {
+  it('layar Bulan: judulnya nama bulan, tanpa kartu hari ini, dengan tabel, peringkat, dan kalender', async () => {
     actions.addHabit({ ...base, name: 'Air' });
-    actions.setSettings({ todayView: 'month' });
+    location.hash = '#bulan';
     render(<App />);
-    expect(await screen.findByText('Penyelesaian')).toBeTruthy();
+    for (const name of ['Tabel bulan', 'Peringkat', /^Kalender /]) expect(await screen.findByRole('region', { name })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^[A-Z][a-z]+ \d{4}$/);
     expect(document.querySelector('.hero')).toBeNull();
     expect(screen.queryByText('Kebiasaan selesai')).toBeNull();

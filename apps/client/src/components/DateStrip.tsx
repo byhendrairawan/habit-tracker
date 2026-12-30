@@ -3,23 +3,21 @@ import { useRef } from 'react';
 import { DAY_SHORT } from '../lib/format';
 import { Icon } from './Icon';
 
-/** Tombol kalender: lompat ke tanggal mana pun, termasuk hari depan untuk melihat tugasnya. */
-export function DatePick({ selected, onSelect }: { selected: DateKey; onSelect: (d: DateKey) => void }) {
+/** Pemilih tanggal bawaan sistem, dibuka dari menu: lompat ke tanggal mana pun, termasuk hari depan untuk melihat tugasnya. */
+export function useDatePick(selected: DateKey, onSelect: (d: DateKey) => void) {
   const picker = useRef<HTMLInputElement>(null);
   const open = () => {
     const el = picker.current;
     if (!el) return;
     try { el.showPicker(); } catch { el.focus(); el.click(); }
   };
-  return (
-    <span className="date-pick">
-      <button className="icon-btn" onClick={open} aria-label="Pilih tanggal dari kalender" title="Pilih tanggal"><Icon name="calendar" size={22} /></button>
-      <input
-        ref={picker} type="date" className="visually-hidden" tabIndex={-1} aria-hidden="true" value={selected}
-        onChange={(e) => e.target.value && onSelect(e.target.value)}
-      />
-    </span>
+  const input = (
+    <input
+      ref={picker} type="date" className="visually-hidden" tabIndex={-1} aria-hidden="true" value={selected}
+      onChange={(e) => e.target.value && onSelect(e.target.value)}
+    />
   );
+  return { open, input };
 }
 
 export function DateStrip({ selected, todayKey, ratioFor, onSelect }: {

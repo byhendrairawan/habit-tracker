@@ -10,6 +10,7 @@ import { Modal } from './Modal';
 
 const PLACES: { label: string; words: string; route: Route; sub?: string }[] = [
   { label: 'Hari Ini', words: 'beranda', route: 'today' },
+  { label: 'Bulan', words: 'bulanan kalender tabel peringkat tinjauan', route: 'month' },
   { label: 'Kebiasaan', words: 'daftar arsip kategori kartu skor', route: 'habits' },
   { label: 'Progres', words: 'ringkasan statistik persentase', route: 'progress' },
   { label: 'Grafik', words: 'progres tren kalender aktivitas', route: 'progress', sub: 'grafik' },

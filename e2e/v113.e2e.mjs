@@ -102,7 +102,7 @@ try {
   await clickText(p, 'button', 'Simpan');
   await p.waitForFunction(() => !document.querySelector('[role="dialog"]'));
   await open(p, 'hari-ini');
-  await (await p.waitForSelector('.habit-row:not(.task-row) .habit-main')).click();
+  await (await p.waitForSelector('.habit-row:not(.task-row) .check-hit')).click();
   await waitText(p, '2.000/8.000 langkah');
   await open(p, 'progres');
   await p.waitForSelector('.aim-list');
@@ -111,8 +111,7 @@ try {
   log('Satu ketukan menambah 2.000 langkah dan masuk ke sasaran');
 
   // Tampilan bulan
-  await open(p, 'hari-ini');
-  await clickText(p, 'button', 'Bulan');
+  await open(p, 'bulan');
   await p.waitForSelector('.mv-day.today');
   await shot(p, 'hp-bulan', true);
   await p.click('button[aria-label="Bulan sebelumnya"]');
@@ -129,19 +128,21 @@ try {
   await open(d, 'hari-ini');
   await d.waitForSelector('button[aria-label="1 dari 2 langkah Bersihkan kamar mandi"]');
   await waitText(d, '2.000/8.000 langkah');
-  await clickText(d, 'button', 'Minggu');
+  await (await d.waitForSelector('button[aria-label="Pilihan layar Hari Ini"]')).click();
+  await clickText(d, 'button[@role="menuitem"]', 'Lihat seminggu');
   await d.waitForSelector('.week-view');
   await d.keyboard.press('ArrowRight');
   await d.waitForSelector('button[aria-label="Tandai tugas Bersihkan kamar mandi selesai"]');
   await d.waitForSelector('button[aria-label="0 dari 2 langkah Bersihkan kamar mandi"]');
   await shot(d, 'komputer-minggu', true);
-  await clickText(d, 'button', 'Bulan');
-  await d.waitForSelector('.mv-day.sel');
+  await open(d, 'bulan');
+  await d.waitForSelector('.mv-day.today');
   await shot(d, 'komputer-bulan', true);
   await open(d, 'progres');
   await d.waitForSelector('.aim-list');
   await open(d, 'hari-ini');
-  await clickText(d, 'div[@aria-label="Tampilan"]/button', 'Hari');
+  await (await d.waitForSelector('button[aria-label="Pilihan layar Hari Ini"]')).click();
+  await clickText(d, 'button[@role="menuitem"]', 'Lihat harian');
   await d.keyboard.press('t');
   await d.waitForSelector('button[aria-label="Batalkan tugas Bersihkan kamar mandi"]');
   await d.click('button[aria-label="Batalkan tugas Bersihkan kamar mandi"]');

@@ -1,10 +1,10 @@
 import { addDays, today } from '@habit/core';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { HabitForm } from '../src/components/HabitForm';
 import { AuthForm } from '../src/components/SettingsAccount';
-import { actions, resetStore } from '../src/lib/store';
+import { actions, resetStore, setState } from '../src/lib/store';
 
 const T = today();
 const base = { icon: 'water', color: '#2f855a', frequency: { kind: 'daily' as const }, unit: 'kali', timeOfDay: 'anytime' as const, reminder: null, startDate: addDays(T, -30), target: 1 };
@@ -26,7 +26,7 @@ describe('Hari Ini', () => {
     const garden = document.querySelector('.garden')!;
     expect(garden.closest('.hero')).toBeNull();
     expect(before(document.querySelector('.habit-row')!, garden)).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: /^Kemarin:/ }));
+    act(() => setState({ selectedDate: addDays(T, -1) }, false));
     expect(document.querySelector('.garden')).toBeNull();
   });
   it('kartu atas memuat minggu ini dan hari beruntun dalam satu baris', () => {
@@ -39,9 +39,11 @@ describe('Hari Ini', () => {
   it('tombol tambah menawarkan kebiasaan atau tugas', async () => {
     actions.addHabit({ ...base, name: 'Air' });
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Tambah' , expanded: false }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Tugas' }));
-    expect(screen.getByRole('dialog', { name: 'Tugas baru' })).toBeTruthy();
+    fireEvent.click(document.querySelector('.tab-fab')!);
+    const add = await screen.findByRole('dialog', { name: 'Tambah kebiasaan' });
+    expect(within(add).getByRole('button', { name: 'Buat sendiri' })).toBeTruthy();
+    fireEvent.click(within(add).getByRole('button', { name: 'Tugas sekali' }));
+    expect(await screen.findByRole('dialog', { name: 'Tugas baru' })).toBeTruthy();
   });
 });
 

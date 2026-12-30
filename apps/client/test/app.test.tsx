@@ -45,10 +45,12 @@ describe('UI', () => {
 
   it('pintasan angka berpindah menu', async () => {
     render(<App />);
-    act(() => { fireEvent.keyDown(window, { key: '3' }); });
-    expect(await screen.findByRole('heading', { name: 'Progres' })).toBeTruthy();
     act(() => { fireEvent.keyDown(window, { key: '4' }); });
-    expect(await screen.findByRole('heading', { name: 'Pengaturan' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Progres' })).toBeTruthy();
+    act(() => { fireEvent.keyDown(window, { key: '3' }); });
+    expect(await screen.findByRole('heading', { name: 'Kebiasaan' })).toBeTruthy();
+    act(() => { fireEvent.keyDown(window, { key: '1' }); });
+    expect(document.querySelector('main')!.dataset.route).toBe('today');
   });
 
   it('hapus kebiasaan lalu urungkan', () => {

@@ -129,20 +129,25 @@ describe('layar', () => {
   it('tampilan minggu mengisi dan mengosongkan hari', () => {
     const h = actions.addHabit({ ...base, name: 'Air' });
     render(<App />);
-    fireEvent.click(within(screen.getByRole('group', { name: 'Tampilan' })).getByRole('button', { name: 'Minggu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pilihan layar Hari Ini' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Lihat seminggu' }));
     const cell = screen.getAllByRole('button', { name: /^Air, .*: belum diisi$/ })[0]!;
     fireEvent.click(cell);
     expect(actions.valueOf(h.id, T)).toBe(1);
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Air, .* ${Number(T.slice(8))} .*: selesai$`) }));
     expect(actions.valueOf(h.id, T)).toBe(0);
   });
-  it('yang kosong kemarin dibuka lewat satu tombol di samping pilihan tampilan', () => {
+  it('yang kosong kemarin dibuka dari Perlu perhatian', () => {
     const h = actions.addHabit({ ...base, name: 'Air' });
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Kemarin: 1 belum diisi' }));
+    const bell = () => fireEvent.click(screen.getAllByRole('button', { name: /^Perlu perhatian/ })[0]!);
+    bell();
+    expect(screen.getByText('Kemarin: 1 belum diisi')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Buka kemarin' }));
     expect(getState().selectedDate).toBe(addDays(T, -1));
     act(() => { actions.setValue(h.id, addDays(T, -1), 1); setState({ selectedDate: T }, false); });
-    expect(screen.queryByRole('button', { name: /^Kemarin:/ })).toBeNull();
+    bell();
+    expect(screen.queryByText(/^Kemarin:/)).toBeNull();
   });
   it('tombol Kembali menutup dialog, lalu pulang ke Hari Ini, lalu keluar', async () => {
     actions.addHabit({ ...base, name: 'Air' });
