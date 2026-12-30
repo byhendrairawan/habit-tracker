@@ -1,4 +1,5 @@
 import { type ImportResult, buildImport, parseGenericCsv, parseLoopExport, today } from '@habit/core';
+import { SPORT_WORDS } from './ideas';
 import { COLORS } from './templates';
 import { actions, getState, uid } from './store';
 
@@ -16,7 +17,8 @@ const ICON_WORDS: [RegExp, string][] = [
 // Kata ini harus berdiri sendiri: "art" bukan bagian dari "start", "air" bukan bagian dari "chair".
 const ALONE = /(?<=^|\|)(air|run|eat|hp|art|tea|teh)(?=\||$)/g;
 const WHOLE = ICON_WORDS.map(([re, icon]) => [new RegExp(re.source.replace(ALONE, '\\b$1(?:s|n?ing)?\\b'), 'i'), icon] as const);
-export const guessIcon = (name: string) => WHOLE.find(([re]) => re.test(name))?.[1] ?? 'target';
+const SPORT_ICONS = SPORT_WORDS.map(([icon, words]) => [new RegExp(`(?:^|[^a-z])(?:${words.join('|')})`, 'i'), icon] as const);
+export const guessIcon = (name: string) => SPORT_ICONS.find(([re]) => re.test(name))?.[1] ?? WHOLE.find(([re]) => re.test(name))?.[1] ?? 'target';
 
 /** Baca file impor: ZIP cadangan Loop Habit Tracker, CSV (Loop/umum/ekspor kita). */
 export async function readImportFile(file: File): Promise<ImportResult> {

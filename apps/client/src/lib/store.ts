@@ -559,8 +559,11 @@ export const actions = {
       const { category: _c, ...rest } = h;
       return [h.id, { ...rest, updatedAt: stamp(h) } as Habit];
     }));
+    // Kategori bawaan bernama sama yang selama ini tersembunyi ikut dihapus, supaya tidak tiba-tiba muncul menggantikannya.
+    const gone = Object.values(state.categories).filter((c) => c.id === id || (!c.deleted && c.updatedAt <= 1 && catKey(c.name) === catKey(name)));
     setState((s) => ({
-      ...(cur && { categories: { ...s.categories, [id]: { ...cur, deleted: true, updatedAt: stamp(cur) } }, dirtyCategories: addUnique(s.dirtyCategories, id) }),
+      categories: { ...s.categories, ...Object.fromEntries(gone.map((c) => [c.id, { ...c, deleted: true, updatedAt: stamp(c) }])) },
+      dirtyCategories: [...new Set([...s.dirtyCategories, ...gone.map((c) => c.id)])],
       habits: { ...s.habits, ...hs },
       dirtyHabits: [...new Set([...s.dirtyHabits, ...Object.keys(hs)])],
     }));

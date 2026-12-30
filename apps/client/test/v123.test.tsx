@@ -1,4 +1,4 @@
-import { type Habit, SALAT_STEPS, addDays, checkInId, dayItems, indexCheckIns, setDayStart, today } from '@habit/core';
+import { type Habit, SALAT_STEPS, addDays, checkInId, dayItems, indexCheckIns, setDayStart, today, reviewMonth } from '@habit/core';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
@@ -21,6 +21,8 @@ const ck = (h: Habit, d = T) => getState().checkins[checkInId(h.id, d)];
 beforeEach(() => {
   resetStore();
   localStorage.clear();
+  // Di sekitar pergantian bulan, tawaran tinjauan bulanan mendahului saran lain yang diuji di sini.
+  localStorage.setItem('habit-tracker:review-seen', reviewMonth(T) ?? '');
   location.hash = '';
   window.scrollTo = vi.fn() as never;
   window.matchMedia = vi.fn().mockImplementation((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }));

@@ -1,4 +1,4 @@
-import { type Category, liveCategories, today } from '@habit/core';
+import { type Category, catKey, liveCategories, today } from '@habit/core';
 import { useMemo, useRef, useState } from 'react';
 import { ideaSummary } from '../lib/format';
 import { ALL_IDEAS, IDEAS, type Idea, ideaKey, matchesIdea } from '../lib/ideas';
@@ -21,7 +21,15 @@ const PackDialog = lazyPart(() => import('./PackDialog').then((m) => m.PackDialo
 export function ExploreDialog({ onClose, onTask }: { /** Pindah ke tugas sekali jadi. */ onTask?: () => void; /** `added`: berapa yang jadi ditambahkan selama terbuka. */ onClose: (added: number) => void }) {
   const catsMap = useStore((s) => s.categories);
   const habits = useStore((s) => s.habits);
-  const cats = useMemo(() => liveCategories(catsMap).filter((c) => IDEAS[c.id]), [catsMap]);
+  // Id kategori bawaan -> kategori yang sekarang tampil: mengikuti nama baru, atau kategori buatan pengguna yang bernama sama.
+  const { cats, catFor } = useMemo(() => {
+    const live = liveCategories(catsMap);
+    const map = new Map(Object.keys(IDEAS).map((id) => {
+      const c = catsMap[id];
+      return [id, c && !c.deleted ? live.find((x) => catKey(x.name) === catKey(c.name)) : undefined] as const;
+    }));
+    return { cats: live.filter((c) => [...map.values()].includes(c)), catFor: (id: string) => map.get(id) };
+  }, [catsMap]);
   const tracked = useMemo(() => new Set(Object.values(habits).filter((h) => !h.deleted).map((h) => ideaKey(h.name))), [habits]);
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
@@ -32,11 +40,14 @@ export function ExploreDialog({ onClose, onTask }: { /** Pindah ke tugas sekali 
   const [packs, setPacks] = useState(false);
   const [added, setAdded] = useState(0);
 
-  // Mengikuti nama kategori yang mungkin sudah diganti; kategori yang dihapus tetap tampil di pencarian tanpa judul sendiri.
-  const nameOf = (id: string) => catsMap[id]?.deleted ? '' : catsMap[id]?.name ?? '';
-  const hits = ALL_IDEAS.filter((i) => (!cat || nameOf(i.cat) === cat) && matchesIdea(q, i.habit.name, nameOf(i.cat)));
-  const groups: { cat: Category | null; items: Idea[] }[] = [
-    ...cats.map((c) => ({ cat: c as Category | null, items: hits.filter((i) => i.cat === c.id) })),
+  // Kategori yang dihapus tetap tampil di pencarian tanpa judul sendiri.
+  const nameOf = (id: string) => catFor(id)?.name ?? '';
+  const hits = ALL_IDEAS.filter((i) => (!cat || nameOf(i.cat) === cat) && matchesIdea(q, i.habit.name, nameOf(i.cat), i.also));
+  const groups: { cat: Category | null; sub?: string; items: Idea[] }[] = [
+    ...cats.flatMap((c) => {
+      const mine = hits.filter((i) => catFor(i.cat) === c);
+      return [...new Set(mine.map((i) => i.group))].map((sub) => ({ cat: c as Category | null, sub, items: mine.filter((i) => i.group === sub) }));
+    }),
     { cat: null, items: hits.filter((i) => !nameOf(i.cat)) },
   ].filter((g) => g.items.length);
   const withCat = (i: Idea): HabitInput => ({ ...i.habit, startDate: today(), ...(nameOf(i.cat) && { category: nameOf(i.cat) }) });
@@ -70,8 +81,8 @@ export function ExploreDialog({ onClose, onTask }: { /** Pindah ke tugas sekali 
         </div>
       )}
       {groups.map((g) => (
-        <section key={g.cat?.id ?? 'none'} className="explore-group" aria-label={g.cat?.name ?? 'Lainnya'}>
-          {!cat && <h3 className="group-title">{g.cat?.name ?? 'Lainnya'}</h3>}
+        <section key={`${g.cat?.id ?? 'none'}:${g.sub ?? ''}`} className="explore-group" aria-label={g.sub ?? g.cat?.name ?? 'Lainnya'}>
+          {(!cat || g.sub) && <h3 className="group-title">{cat ? g.sub : [g.cat?.name ?? 'Lainnya', g.sub].filter(Boolean).join(' · ')}</h3>}
           <ul className="explore-list">
             {g.items.map((i) => {
               const known = tracked.has(ideaKey(i.habit.name));
