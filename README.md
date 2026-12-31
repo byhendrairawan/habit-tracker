@@ -61,6 +61,7 @@ Repo ini privat, jadi pemasang diterbitkan di repo publik [habit-tracker-unduhan
 1. `deploy/unduhan/apk.sh <versi> HabitTracker.apk` membangun dan menandatangani APK (kunci alias `habit` lewat env).
 2. `node deploy/unduhan/kemas.mjs <folder> HabitTracker.apk` menyiapkan paket; dorong isi folder itu sebagai cabang `paket` di repo unduhan.
 3. Jalankan workflow **Rilis** di sana dengan nomor versi. Workflow menguji pembaruan sungguhan di Windows dan Linux, membangun pemasang, lalu menerbitkannya bila `terbitkan` dinyalakan.
+   Bila APK belum bisa ditandatangani, nyalakan juga `tanpa_apk`: Windows dan Linux terbit, aplikasi Android menganggap rilis itu belum ada. APK yang menyusul diunggah ke rilis yang sama dengan nama `HabitTracker.apk`.
 
 Bila `deploy/unduhan/.github` berubah, salin juga ke `main` di repo unduhan. Bila kunci APK hilang atau diganti, APK lama harus dicopot satu kali; ini berlaku untuk APK sampai v1.7.0.
 
