@@ -6,6 +6,7 @@
 // - Tablet/layar sentuh 1024px: panel waktu dua kolom sehingga nama kebiasaan utuh.
 // - Tabel Bulan 31 hari muat tanpa digeser di 1024px dan nama kebiasaan utuh di layar lebar.
 // - Jendela 1920px: pita sampai ke tepi jendela dan kartu Pengaturan berdampingan.
+// - Pengaturan: menu bagian di kiri mulai 1180px, tab di atas pada layar sempit, dan kotak cari membawa ke pengaturannya.
 // - Tidak ada halaman yang bergeser ke samping di 360-1920px.
 // Jalankan: BASE_URL=http://localhost:8787 CHROME_PATH=/usr/bin/google-chrome node e2e/layout.e2e.mjs
 import assert from 'node:assert/strict';
@@ -71,15 +72,48 @@ try {
   log('Progres: pita berhenti di atas filter, kotak kebiasaan rata, nama utuh, stiker di dalam kartu');
 
   // Pengaturan dan Kebiasaan: pita berakhir di celah di bawah tab/alat.
-  for (const [hash, sel, next] of [['#pengaturan/tampilan', '.p-tabs', '.settings-grid'], ['#kebiasaan', '.toolbar', '.habits .filter-row']]) {
-    for (const w of [360, 1440]) {
+  // Pengaturan mulai 1180px: menu bagian pindah ke kiri, jadi pita berakhir di bawah judul, di atas menu dan isinya.
+  for (const [hash, sel, next] of [['#pengaturan/tampilan', '.p-tabs', '.set-pane'], ['#kebiasaan', '.toolbar', '.habits .filter-row']]) {
+    for (const w of [360, 1024, 1440]) {
       const { page, ctx } = await open(w, 900, hash, w < 760 ? touch : mouse);
       const band = await bandBottom(page);
-      assert.ok(band >= await bottomOf(page, sel) - 4 && band <= await top(page, next), `${w}px ${hash}: pita tidak berakhir di celah (${Math.round(band)})`);
+      const side = hash.startsWith('#pengaturan') && w >= 1180;
+      assert.ok(band >= await bottomOf(page, side ? '.screen-head' : sel) - 4 && band <= await top(page, next) && (!side || band <= await top(page, '.set-nav')), `${w}px ${hash}: pita tidak berakhir di celah (${Math.round(band)})`);
       await ctx.close();
     }
   }
   log('Pengaturan dan Kebiasaan: pita berakhir di celah di bawah tab dan alat');
+
+  // Pengaturan: menu bagian di kiri pada jendela lebar (tetap terlihat saat digulir), tab berikon di atas pada layar sempit.
+  for (const [w, h, b] of [[1920, 1032, mouse], [1280, 800, mouse], [1024, 768, touch], [360, 780, touch]]) {
+    const { page, ctx } = await open(w, h, '#pengaturan/notifikasi', b);
+    const box = await page.evaluate(() => {
+      const r = (s) => document.querySelector(s).getBoundingClientRect();
+      const nav = r('.set-nav'), pane = r('.set-pane');
+      const btns = [...document.querySelectorAll('.set-nav button')].map((x) => x.getBoundingClientRect());
+      const desc = getComputedStyle(document.querySelector('.set-nav .pt-desc')).display;
+      return { nav: [nav.left, nav.right, nav.top, nav.bottom], pane: [pane.left, pane.top], vertical: btns.every((x, i) => !i || x.top > btns[i - 1].top), desc, pos: getComputedStyle(document.querySelector('.set-nav')).position };
+    });
+    if (w >= 1180) {
+      assert.ok(box.nav[1] < box.pane[0] && box.vertical && box.desc !== 'none' && box.pos === 'sticky', `${w}px: menu Pengaturan tidak di kiri ${JSON.stringify(box)}`);
+    } else {
+      assert.ok(box.nav[3] <= box.pane[1] && !box.vertical && box.desc === 'none', `${w}px: tab Pengaturan tidak di atas isi ${JSON.stringify(box)}`);
+    }
+    await ctx.close();
+  }
+  log('Pengaturan: menu di kiri mulai 1180px, tab di atas pada layar sempit');
+
+  // Cari pengaturan: ketik, Enter, lalu bagian berganti dan fokus pindah ke kontrolnya.
+  {
+    const { page, ctx } = await open(1440, 900, '#pengaturan/lainnya');
+    await page.type('.set-search input', 'gelap');
+    await page.waitForSelector('.set-results li.on');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => location.hash === '#pengaturan' || location.hash === '#pengaturan/tampilan');
+    await page.waitForFunction(() => document.activeElement?.closest('[data-set="theme"]'));
+    await ctx.close();
+  }
+  log('Cari pengaturan: Enter membuka Tema dan memindahkan fokus');
 
   // Jendela 768px: semua filter kategori terlihat, tidak tertutup pilihan 30/90 hari.
   {

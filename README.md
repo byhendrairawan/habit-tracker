@@ -112,6 +112,15 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Pengaturan baru (v1.25)
+
+- **Menu bagian** di kiri pada jendela 1180px ke atas: ikon, nama, dan keterangan singkat tiap bagian, tetap terlihat saat digulir. Di HP dan jendela sempit menjadi tab berikon di bawah judul.
+- **Cari pengaturan**: ketik misalnya "gelap" atau "puasa", lalu Enter; bagiannya terbuka, pengaturannya disorot, dan fokus pindah ke sakelarnya.
+- **Kartu berjudul** dengan ikon: Tema & gaya, Umum, Pengingat, Suara & perayaan, dan lainnya. Baris pengaturan seragam (judul dan keterangan di kiri, kontrol di kanan).
+- **Zona berbahaya**: Keluar dan Hapus akun dipisah dari tombol Sinkronkan.
+- Status izin notifikasi tampil di kartu Pengingat; pilihan gaya dan huruf yang dipakai diberi tanda centang; cincin fokus yang jelas untuk keyboard.
+- Semua pengaturan dan artinya tetap sama. Tidak ada perubahan data atau server.
+
 ### Aplikasi komputer lebih rapi (v1.24.3)
 
 - **Layar lebar**: pita warna gaya Ceria sampai ke tepi jendela 1920px; Pengaturan dua kolom mulai 1280px (kartu Tampilan dibagi dua).

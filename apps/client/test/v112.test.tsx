@@ -124,12 +124,12 @@ describe('paket', () => {
 });
 
 describe('pencarian', () => {
-  const open = () => { fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true }); return screen.getByRole('combobox'); };
+  const open = () => { fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true }); return screen.getByRole('combobox', { name: 'Cari kebiasaan, tugas, catatan, atau menu' }); };
   it('Ctrl+K menemukan kebiasaan dan membuka rinciannya', async () => {
     actions.addHabit({ ...base, name: 'Baca buku' });
     render(<App />);
     fireEvent.change(open(), { target: { value: 'buku ba' } });
-    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Cari kebiasaan, tugas, catatan, atau menu' }), { key: 'Enter' });
     // Rinciannya terbuka di atas layar yang sedang dilihat, tanpa pindah menu.
     expect(await screen.findByRole('dialog', { name: 'Baca buku' })).toBeTruthy();
     expect(location.hash).not.toBe('#kebiasaan');
@@ -142,7 +142,7 @@ describe('pencarian', () => {
     fireEvent.click(screen.getByText('Ketemu Rina di stasiun'));
     expect(getState().selectedDate).toBe(addDays(T, -9));
     fireEvent.change(open(), { target: { value: 'cadangan' } });
-    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Cari kebiasaan, tugas, catatan, atau menu' }), { key: 'Enter' });
     await waitFor(() => expect(location.hash).toBe('#pengaturan/cadangan'));
     fireEvent.change(open(), { target: { value: 'beli beras' } });
     fireEvent.click(screen.getByText('Tugas “beli beras”'));
