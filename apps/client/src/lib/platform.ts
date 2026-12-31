@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import type { LocalNotificationSchema } from '@capacitor/local-notifications';
 import { HABIT_GLYPHS, habitGlyphKey } from '../components/Glyph';
 import { indexOf } from './data';
-import { fmtNum, pairLabel, whereLabel } from './format';
+import { fmtNum, pairLabel, shortDate, whereLabel } from './format';
 import { type PlaceSettings, clock, prayerAt, prayerName, timesFor } from './salat';
 import { type Settings, type State, getState } from './store';
 import { toast } from './toast';
@@ -26,6 +26,7 @@ export function platformName() {
  * Hash stabil id habit -> id notifikasi integer.
  * slot: 0..9 untuk pengingat berulang per hari (0 = harian, 1..7 = Minggu..Sabtu),
  * 10..23 untuk pengingat sekali jalan 14 hari ke depan (jadwal fleksibel). r = urutan jam pengingat (0..4).
+ * Waktu salat memakai PRAYER_ID + notifId(kebiasaan, waktu, hari), dengan hari 0..39.
  */
 export function notifId(habitId: string, r = 0, slot = 0) {
   let h = 0;
@@ -37,8 +38,13 @@ const TEST_ID = 99_100_000;
 const SNOOZE_ID = 99_200_000;
 /** Pengingat tugas: 99.300.000 + 0..99.999. */
 const TASK_ID = 99_300_000;
-/** Pengingat sahur (99.400.000 + hari) dan berbuka (+10). */
+/** Pengingat sahur (99.400.000 + hari) dan berbuka (99.400.100 + hari). */
 const FAST_ID = 99_400_000;
+const BUKA_OFFSET = 100;
+/** Pengingat waktu salat: 30.000.000 + notifId(kebiasaan, waktu, hari). */
+const PRAYER_ID = 30_000_000;
+/** Pengingat untuk membuka aplikasi sebelum jadwal sekali jalan habis. */
+const RENEW_ID = 99_500_000;
 const ACTION_TYPE = 'HABIT_REMINDER';
 /** Awalan id di tombol notifikasi desktop yang menandakan tugas, bukan kebiasaan. */
 const TASK_PREFIX = 'task:';
@@ -382,10 +388,22 @@ export function planReminders(habits: Habit[], idx: CheckInIndex, T: string, now
 }
 
 type FastSettings = PlaceSettings & Pick<Settings, 'salatLead' | 'ramadan' | 'sahurLead' | 'buka'>;
-interface TimedReminder { id: number; ref: string; /** Penanda jadwal: jamnya bergeser tiap hari. */ tag: string; date: string; when: number; title: string; body: string; open: (s: Pick<State, 'habits' | 'checkins'>) => boolean }
+interface TimedReminder { id: number; ref: string; /** Penanda jadwal: jamnya bergeser tiap hari. */ tag: string; date: string; /** Urutan hari mulai `T` (0 = hari ini). */ day: number; when: number; title: string; body: string; open: (s: Pick<State, 'habits' | 'checkins'>) => boolean }
+
+/**
+ * Android membatasi alarm per aplikasi sampai 500; sisakan ruang untuk tunda, uji, dan pengingat buka aplikasi.
+ * Pengingat sekali jalan (salat, sahur, berbuka, ringkasan) dipasang sampai PLAN_DAYS hari ke depan selama
+ * masih muat, paling sedikit MIN_DAYS. Pengingat kebiasaan berjadwal fleksibel dipasang FLEX_DAYS hari.
+ */
+const ALARM_LIMIT = 480;
+export const PLAN_DAYS = 35;
+const MIN_DAYS = 7;
+const FLEX_DAYS = 14;
+/** Jam pengingat untuk membuka aplikasi, sehari sebelum jadwal sekali jalan habis. */
+const RENEW_HOUR = 20;
 
 /** Pengingat waktu salat, sahur, dan berbuka untuk `days` hari mulai `T`, dari jadwal kota yang dipilih. */
-export function prayerReminders(habits: Habit[], idx: CheckInIndex, T: string, s: FastSettings, days = 7): TimedReminder[] {
+export function prayerReminders(habits: Habit[], idx: CheckInIndex, T: string, s: FastSettings, days = PLAN_DAYS): TimedReminder[] {
   const salat = s.salatLead >= 0 ? habits.filter((h) => h.salat && hasSteps(h)) : [];
   const fast = parseRamadan(s.ramadan);
   const puasa = fast && habits.find((h) => h.role === 'puasa' && h.startDate === fast.start);
@@ -402,7 +420,7 @@ export function prayerReminders(habits: Habit[], idx: CheckInIndex, T: string, s
         if (!prayerName(k) || hasTick(ticks, k)) continue;
         const ref = stepRef(h.id, k);
         out.push({
-          id: notifId(h.id, k, 30 + i), ref, tag: ref, date: d, when: prayerAt(t, k) - s.salatLead * 60_000,
+          id: PRAYER_ID + notifId(h.id, k, i), ref, tag: ref, date: d, day: i, when: prayerAt(t, k) - s.salatLead * 60_000,
           title: `${text}, ${clock(prayerAt(t, k))}`, body: s.salatLead > 0 ? `${s.salatLead} menit lagi di ${t.place.name}.` : `Sudah masuk waktunya di ${t.place.name}.`,
           open: (st) => needsReminder(st, ref, d),
         });
@@ -412,16 +430,19 @@ export function prayerReminders(habits: Habit[], idx: CheckInIndex, T: string, s
     if (!n || !puasa || !countsOn(puasa, idx, d)) continue;
     // Yang dilewati (haid, sakit, bepergian) tidak perlu dibangunkan sahur.
     const open = (st: Pick<State, 'habits' | 'checkins'>) => { const c = st.checkins[checkInId(puasa.id, d)]; return !c || c.deleted || c.value >= 0; };
-    if (s.sahurLead >= 0) out.push({ id: FAST_ID + i, ref: '', tag: 'sahur', date: d, when: t.subuh - s.sahurLead * 60_000, title: `Sahur, imsak ${clock(t.imsak)}`, body: `Hari ke-${n} Ramadan. Subuh ${clock(t.subuh)} di ${t.place.name}.`, open });
-    if (s.buka) out.push({ id: FAST_ID + 10 + i, ref: puasa.id, tag: 'buka', date: d, when: t.magrib, title: `Berbuka, ${clock(t.magrib)}`, body: `Sudah masuk waktu Magrib di ${t.place.name}.`, open });
+    if (s.sahurLead >= 0) out.push({ id: FAST_ID + i, ref: '', tag: 'sahur', date: d, day: i, when: t.subuh - s.sahurLead * 60_000, title: `Sahur, imsak ${clock(t.imsak)}`, body: `Hari ke-${n} Ramadan. Subuh ${clock(t.subuh)} di ${t.place.name}.`, open });
+    if (s.buka) out.push({ id: FAST_ID + BUKA_OFFSET + i, ref: puasa.id, tag: 'buka', date: d, day: i, when: t.magrib, title: `Berbuka, ${clock(t.magrib)}`, body: `Sudah masuk waktu Magrib di ${t.place.name}.`, open });
   }
   return out;
 }
 
-const planPrayers = (list: TimedReminder[], nowMs: number): LocalNotificationSchema[] =>
+const planPrayers = (list: TimedReminder[], nowMs: number): { day: number; notification: LocalNotificationSchema }[] =>
   list.filter((x) => x.when > nowMs).map((x) => ({
-    id: x.id, title: x.title, body: x.body, schedule: { at: new Date(x.when), allowWhileIdle: true },
-    ...(x.ref && { actionTypeId: ACTION_TYPE, extra: { habitId: x.ref, date: x.date } }),
+    day: x.day,
+    notification: {
+      id: x.id, title: x.title, body: x.body, schedule: { at: new Date(x.when), allowWhileIdle: true },
+      ...(x.ref && { actionTypeId: ACTION_TYPE, extra: { habitId: x.ref, date: x.date } }),
+    },
   }));
 
 /** Tugas belum selesai yang jamnya belum lewat, paling banyak 30 yang terdekat (batas alarm Android). */
@@ -434,6 +455,63 @@ const timedTasks = (tasks: Task[], nowMs: number) =>
 
 export const planTasks = (tasks: Task[], nowMs: number): LocalNotificationSchema[] =>
   timedTasks(tasks, nowMs).map(({ task, when }) => ({ id: TASK_ID + ((notifId(task.id) / 200) % 100_000), title: task.text, body: TASK_BODY, actionTypeId: ACTION_TYPE, extra: { habitId: TASK_PREFIX + task.id }, schedule: { at: when, allowWhileIdle: true } }));
+
+/** Ringkasan harian untuk hari ke-`i` mulai `T`, atau null bila tidak perlu dikirim. */
+function summaryOn(state: Pick<State, 'habits' | 'checkins' | 'tasks' | 'settings'>, T: string, i: number, nowMs: number): LocalNotificationSchema | null {
+  const [hour, minute] = hm(state.settings.summaryTime);
+  const d = addDays(T, i);
+  const when = at(d, hour, minute);
+  if (when.getTime() <= nowMs) return null;
+  const s = summaryText(state, d);
+  if ((s.due === 0 && !s.tasks) || (i === 0 && s.left === 0)) return null;
+  return {
+    id: SUMMARY_ID + i, title: 'Ringkasan hari ini',
+    body: i === 0 || s.due === 0 ? s.body : `${s.due} kebiasaan terjadwal hari ini. Sudah dicentang semua?`,
+    schedule: { at: when, allowWhileIdle: true },
+  };
+}
+
+/**
+ * Pengingat sekali jalan di Android: waktu salat, sahur, berbuka, dan ringkasan harian. Jamnya bergeser tiap hari,
+ * jadi sistem tidak bisa mengulangnya sendiri. Dipasang sebanyak mungkin hari (sampai PLAN_DAYS) yang muat di
+ * `room` alarm, paling sedikit MIN_DAYS. `more`: masih ada pengingat sesudah hari terakhir yang dipasang.
+ */
+export function planAhead(state: Pick<State, 'habits' | 'checkins' | 'tasks' | 'settings'>, T: string, nowMs: number, room = ALARM_LIMIT) {
+  const { reminders, dailySummary } = state.settings;
+  const active = Object.values(state.habits).filter((h) => !h.deleted && !h.archived);
+  const prayers: LocalNotificationSchema[][] = Array.from({ length: PLAN_DAYS + 1 }, () => []);
+  const summary: (LocalNotificationSchema | null)[] = Array.from({ length: PLAN_DAYS + 1 }, (_, i) => (dailySummary ? summaryOn(state, T, i, nowMs) : null));
+  if (reminders) for (const n of planPrayers(prayerReminders(active, indexOf(state.checkins), T, state.settings, PLAN_DAYS + 1), nowMs)) prayers[n.day]!.push(n.notification);
+  const count = (i: number) => prayers[i]!.length + (summary[i] ? 1 : 0);
+  let days = PLAN_DAYS;
+  let total = 0;
+  for (let i = 0; i < days; i++) total += count(i);
+  while (days > MIN_DAYS && total > room) total -= count(--days);
+  // Ringkasan dihitung dari jadwal kebiasaan, jadi selalu berlanjut selama dinyalakan.
+  const more = dailySummary || prayers.slice(days).some((x) => x.length > 0);
+  return {
+    prayers: prayers.slice(0, days).flat(),
+    summary: summary.slice(0, days).filter((x): x is LocalNotificationSchema => !!x),
+    days,
+    more,
+  };
+}
+
+/**
+ * Pengingat untuk membuka aplikasi pada malam sebelum hari terakhir yang dipasang (`until` = jumlah hari yang
+ * dipasang mulai `T`). Membuka aplikasi memasang jadwal baru dan menggeser pengingat ini, jadi ia hanya muncul
+ * bila aplikasi lama tidak dibuka. Tanpa ini pengingat salat berhenti tanpa tanda.
+ */
+export function renewReminder(T: string, until: number, nowMs: number): LocalNotificationSchema | null {
+  const last = addDays(T, until - 1);
+  const when = at(addDays(T, Math.max(0, until - 2)), RENEW_HOUR, 0);
+  if (when.getTime() <= nowMs) return null;
+  return {
+    id: RENEW_ID, title: 'Buka Habitku sebentar',
+    body: `Pengingat salat, sahur, dan lainnya terpasang sampai ${shortDate(last)}. Buka aplikasinya supaya jadwalnya diperpanjang.`,
+    schedule: { at: when, allowWhileIdle: true },
+  };
+}
 
 /**
  * Jadwalkan ulang semua notifikasi.
@@ -448,23 +526,15 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
 
   if (isNative()) {
     await dropStaleSnoozes(state).catch(() => undefined);
-    const notifications = [...planReminders(withReminder, indexOf(state.checkins), T, Date.now()), ...(reminders ? [...planPrayers(prayerReminders(active, indexOf(state.checkins), T, state.settings), Date.now()), ...planTasks(Object.values(state.tasks), Date.now())] : [])];
-    if (dailySummary) {
-      // Satu notifikasi per hari untuk 7 hari ke depan, dengan jumlah yang dihitung dari jadwal.
-      const [hour, minute] = hm(summaryTime);
-      for (let i = 0; i < 7; i++) {
-        const d = addDays(T, i);
-        const when = at(d, hour, minute);
-        if (when.getTime() <= Date.now()) continue;
-        const s = summaryText(state, d);
-        if ((s.due === 0 && !s.tasks) || (i === 0 && s.left === 0)) continue;
-        notifications.push({
-          id: SUMMARY_ID + i, title: 'Ringkasan hari ini',
-          body: i === 0 || s.due === 0 ? s.body : `${s.due} kebiasaan terjadwal hari ini. Sudah dicentang semua?`,
-          schedule: { at: when, allowWhileIdle: true },
-        });
-      }
-    }
+    const now = Date.now();
+    const habitPlan = planReminders(withReminder, indexOf(state.checkins), T, now);
+    const taskPlan = reminders ? planTasks(Object.values(state.tasks), now) : [];
+    // Satu alarm disisakan untuk pengingat membuka aplikasi.
+    const ahead = planAhead(state, T, now, ALARM_LIMIT - habitPlan.length - taskPlan.length - 1);
+    // Hari terakhir yang terpasang untuk pengingat yang perlu aplikasi dibuka agar berlanjut.
+    const until = Math.min(ahead.more ? ahead.days : Infinity, withReminder.some((h) => !repeatable(h)) ? FLEX_DAYS : Infinity);
+    const renew = Number.isFinite(until) ? renewReminder(T, until, now) : null;
+    const notifications = [...habitPlan, ...ahead.prayers, ...taskPlan, ...ahead.summary, ...(renew ? [renew] : [])];
     const exact = await exactAlarms();
     const plan = JSON.stringify([exact, notifications]);
     if (plan === lastPlan) return;
@@ -532,7 +602,8 @@ export async function scheduleNotifications(state: Pick<State, 'habits' | 'check
       },
     });
   }
-  for (const x of reminders ? prayerReminders(active, indexOf(state.checkins), T, state.settings, 1) : [])
+  // Dua hari: sahur sebelum jam pergantian hari jatuh pada hari berikutnya, sebelum jadwal hari itu terpasang.
+  for (const x of reminders ? prayerReminders(active, indexOf(state.checkins), T, state.settings, 2) : [])
     events.push({ key: x.ref ? splitRef(x.ref).id : x.tag, tag: x.tag, at: x.when, fire: () => { if (x.open(getState())) void notifyNow(x.title, x.body, x.ref || undefined); } });
   events.sort((a, b) => a.at - b.at);
   // Yang jatuh tempo sejak pemeriksaan terakhir, satu kali per kebiasaan.

@@ -95,7 +95,9 @@ Rilis harus memuat `latest.yml`, `latest-linux.yml`, dan `*.blockmap` (dibuat wo
 - **Ringkasan harian** pada jam pilihan, berisi jumlah kebiasaan yang belum dicentang.
 - **Perayaan capaian** untuk streak 3, 7, 14, 21, 30, 50, 100, 200, 365 dan hari sempurna.
 
-Di Android notifikasi dijadwalkan sistem (tetap muncul saat aplikasi ditutup). Di Windows, Linux, dan web notifikasi muncul selama aplikasi terbuka.
+Di Android notifikasi dijadwalkan sistem (tetap muncul saat aplikasi ditutup dan setelah HP dinyalakan ulang). Pengingat yang jamnya bergeser tiap hari (waktu salat, sahur, berbuka, ringkasan harian) dipasang 35 hari ke depan selama alarm Android masih muat (paling sedikit 7 hari), kebiasaan berjadwal fleksibel 14 hari. Bila aplikasi tidak dibuka selama itu, malam sebelum hari terakhir muncul pengingat "Buka Habitku sebentar"; membukanya memasang jadwal baru.
+
+Di Windows, Linux, dan web notifikasi muncul selama aplikasi terbuka. Aplikasi komputer tetap berjalan di system tray saat jendelanya ditutup; nyalakan "Jalankan saat komputer menyala" di Pengaturan agar pengingat tetap jalan setelah komputer dinyalakan ulang.
 
 Aplikasi Android butuh server **HTTPS** (WebView Capacitor memblokir HTTP biasa). Pasang server di balik reverse proxy TLS (Caddy/Nginx).
 
@@ -109,6 +111,14 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Libur** 1 sampai 60 hari: kebiasaan terjadwal yang belum diisi ditandai dilewati, jadi streak tidak terputus.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
+
+### Pengingat salat yang tidak berhenti (v1.24.1)
+
+- Android: pengingat waktu salat, sahur, berbuka, dan ringkasan harian dipasang 35 hari ke depan, bukan 7. Jumlahnya disesuaikan dengan batas 500 alarm per aplikasi.
+- Android: pengingat "Buka Habitku sebentar" semalam sebelum jadwal habis, supaya pengingat tidak berhenti tanpa tanda.
+- Android: id pengingat salat dan berbuka diganti agar tidak bertabrakan setelah hari ke-10.
+- Komputer: pengingat sahur tetap muncul bila pergantian hari diatur setelah jam sahur (misalnya jam 4 atau 5).
+- Tidak ada perubahan data atau server.
 
 ### Perbaikan tata letak (v1.24)
 
