@@ -82,3 +82,30 @@ export function useCountUp(value: number, ms = 700) {
   }, [value, ms, instant]);
   return shown;
 }
+
+/**
+ * Jumlah kolom supaya kotak-kotak terbagi rata per baris: sebanyak yang muat (lebar minimal `min`),
+ * lalu dikurangi sampai baris terakhir hampir penuh. 14 kotak yang muat 12 per baris menjadi 7 + 7, bukan 12 + 2.
+ */
+export function balancedCols(width: number, n: number, min: number, gap: number) {
+  if (width <= 0 || n <= 0) return 0;
+  const fit = Math.max(1, Math.floor((width + gap) / (min + gap)));
+  const rows = Math.ceil(n / fit);
+  return Math.ceil(n / rows);
+}
+
+/** Lebar elemen, diperbarui saat ukurannya berubah. */
+export function useElementWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setWidth(el.clientWidth);
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
