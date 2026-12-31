@@ -513,6 +513,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); outlin
 /* Lembar dialog dan menu di HP terbuka di bagian bawah: pesannya pindah ke atas supaya tidak menutupinya. */
 @media (max-width: 759px) { body:has([aria-modal='true'], [role='menu']) .toasts { bottom: auto; top: max(12px, env(safe-area-inset-top)); } }
 @media (min-width: 760px) { .toasts { left: auto; right: 24px; bottom: 24px; align-items: flex-end; } }
+/* Layar lebar: dialog di tengah bisa setinggi layar, jadi pesan di pojok kanan bawah menutupi tombol Selesai/Simpan.
+   Selama ada pesan, dialog memberi ruang di bawahnya. */
+@media (min-width: 760px) {
+  .modal { max-height: min(88vh, 100%); }
+  body:has(.toast) .modal-backdrop:not(.page-backdrop) { padding-bottom: 96px; }
+}
 .toast {
   pointer-events: auto; display: flex; align-items: center; gap: 12px; max-width: 420px; width: 100%; padding: 10px 10px 10px 16px; border-radius: var(--radius);
   background: var(--surface); border: 1px solid var(--hairline); box-shadow: var(--shadow-lg); animation: up .3s var(--ease);
@@ -1160,6 +1166,8 @@ main:focus-visible { outline: none; }
    ========================================================= */
 .tab-dot { display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: var(--accent); vertical-align: 2px; }
 .p-tabs button { white-space: nowrap; flex-shrink: 0; }
+/* HP: tab terakhir yang terpotong memudar di tepi kanan, tanda baris ini bisa digeser. */
+@media (max-width: 759px) { .p-tabs { padding-right: 28px; mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); } }
 .filter-bar { display: flex; align-items: center; gap: 12px; }
 .filter-bar .filter-row { flex: 1 1 auto; min-width: 0; }
 .filter-bar .segmented { flex-shrink: 0; margin-left: auto; }

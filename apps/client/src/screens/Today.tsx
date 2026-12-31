@@ -106,7 +106,8 @@ export function Today({ onAdd, onExplore, onEdit, onTask }: { onAdd: () => void;
   };
   // Baru terlewat sekali: ditandai di barisnya, supaya tidak jadi dua kali.
   const slipped = useMemo(() => new Set(isToday ? day.items.filter((i) => missedOnce(i.habit, idx, todayKey)).map((i) => i.habit.id) : []), [isToday, day, idx, todayKey]);
-  const next = todo(day.items.filter((i) => !i.flexible))[0];
+  // Urutan yang sama dengan di layar (Pagi, Siang, Malam, Kapan saja, atau per kategori), bukan urutan simpan.
+  const next = todo(groups(groupBy, day.items.filter((i) => !i.flexible), cats).flatMap((g) => g.items))[0];
   const list = groups(groupBy, day.items.filter((i) => !collapse || !foldable(i)), cats);
   // Rutinitas tetap lengkap walau yang selesai sedang dilipat.
   const full = new Map(groups(groupBy, day.items, cats).map((g) => [g.key, todo(g.items)]));

@@ -109,6 +109,15 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Perbaikan tata letak (v1.24)
+
+- **Jendela komputer sedang** (laptop dan jendela Windows 1280px): panel Pagi, Siang, Malam menjadi dua kolom bila kolom Hari Ini lebih sempit dari 820px, dan empat ringkasan di atas menjadi 2 x 2. Diatur dengan container query `today` di `tata.css`, bukan lebar layar.
+- Pesan di pojok kanan bawah tidak lagi menutupi tombol di kaki dialog; dialog memberi ruang selama ada pesan.
+- Layar Bulan: tabel 31 hari muat tanpa digeser mulai 1040px; Peringkat, Per minggu, dan Tinjauan bertiga hanya mulai 1280px.
+- HP: tab Progres memudar di tepi kanan sebagai tanda bisa digeser; label ringkasan tidak terpotong di tanda hubung.
+- "Berikutnya" di Hari Ini mengikuti urutan di layar (Pagi, Siang, Malam, Kapan saja).
+- Tidak ada perubahan data atau server.
+
 ### Layout dan navigasi baru (v1.23)
 
 - Empat layar: Hari Ini, Bulan, Kebiasaan, Progres. HP memakai bilah bawah, layar lebar memakai menu kiri dan panel rincian. Aturannya di `apps/client/src/tata.css`, dibaca setelah `styles.css` dan sebelum `ceria.css`.

@@ -254,6 +254,8 @@ main { max-width: 1480px; padding-top: max(10px, env(safe-area-inset-top)); }
 .overall h2 { font-size: var(--fs-5); font-weight: 600; }
 .overall .stats-grid { width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .overall .stat { padding: 12px 8px; border-radius: 16px; border: 0; background: var(--surface); text-align: center; align-items: center; gap: 2px; }
+/* Label dua baris dibagi rata, supaya "Total check-in" tidak terpotong menjadi "check-" dan "in". */
+.overall .stat > span { text-wrap: balance; }
 .rgs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px; }
 .rgs button { width: 100%; height: 100%; display: grid; justify-items: center; align-content: start; gap: 2px; text-align: center; background: var(--surface); border-radius: 18px; padding: 12px 6px 10px; box-shadow: var(--lift); }
 .rgs .rg { margin-bottom: 5px; } .rgs .n { max-width: 100%; font-size: var(--fs-3); }
@@ -327,11 +329,17 @@ main { max-width: 1480px; padding-top: max(10px, env(safe-area-inset-top)); }
   .habits .filter-row { display: flex; flex-wrap: wrap; } .habits .filter-row .chip { min-height: 48px; padding: 0 12px 0 8px; gap: 8px; } .habits .filter-row .chip > svg { width: 32px; height: 32px; padding: 7px; }
   .routines { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
   .rgs { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+  /* Banyak kebiasaan: kotaknya merata sampai ujung kanan, tidak menyisakan ruang kosong. */
+  .rgs:has(> :nth-child(6)) { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
   .overall { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr); text-align: left; padding: 18px 20px; gap: 20px; }
   .mt { --nm: 152px; --cw: 19px; --sc: 56px 56px 58px; --sw: 170px; --rh: 38px; --ch: 30px; scrollbar-width: thin; }
   .mv-day { min-height: 60px; }
 }
-@media (min-width: 1000px) { .two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .three { grid-template-columns: 1.15fr 1fr 1fr; gap: 16px; } }
+/* Jendela sedang: tabel bulan dirapatkan supaya 31 hari muat tanpa digeser. */
+@media (min-width: 1040px) and (max-width: 1279px) { .mt { --nm: 124px; --cw: 17px; --sc: 48px 48px 54px; --sw: 150px; } }
+@media (min-width: 1000px) { .two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .three { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .three > :last-child { grid-column: 1 / -1; } }
+/* Peringkat, Per minggu, dan Tinjauan berdampingan bertiga hanya bila tiap kartu cukup lebar untuk bilahnya. */
+@media (min-width: 1280px) { .three { grid-template-columns: 1.15fr 1fr 1fr; } .three > :last-child { grid-column: auto; } }
 @media (min-width: 760px) and (max-width: 1039px) {
   .app { grid-template-columns: 74px minmax(0, 1fr); }
   .sidebar { padding: 16px 8px 10px; }
@@ -342,10 +350,18 @@ main { max-width: 1480px; padding-top: max(10px, env(safe-area-inset-top)); }
   .side-item .badge { position: absolute; top: 3px; right: 2px; }
   .head-search { width: 130px; } .title { font-size: calc(36px * var(--ts)); }
 }
-@media (min-width: 760px) and (max-width: 899px), (min-width: 1100px) and (max-width: 1399px) and (hover: none) {
-  .panels { grid-template-columns: repeat(min(2, var(--pn, 2)), minmax(0, 1fr)); }
-  .panels > .pn:nth-child(4) { grid-column: auto !important; } .panels > .pn:nth-child(4) .habit-list { grid-template-columns: minmax(0, 1fr) !important; }
-  .panels > .pn:nth-child(odd):last-child { grid-column: 1 / -1; }
+/* Tiga panel waktu hanya bila kolom Hari Ini cukup lebar (sekitar 270px per panel). Diukur dari lebar kolomnya,
+   bukan layar, karena menu kiri dan kolom kanan ikut memakan tempat: jendela 900-1399px dulu mendapat tiga panel
+   sempit sehingga nama kebiasaan terpotong per huruf. */
+@media (min-width: 760px) {
+  .today-main { container: today / inline-size; }
+  @container today (max-width: 819px) {
+    .panels { grid-template-columns: repeat(min(2, var(--pn, 2)), minmax(0, 1fr)); }
+    .panels > .pn:nth-child(4) { grid-column: auto !important; } .panels > .pn:nth-child(4) .habit-list { grid-template-columns: minmax(0, 1fr) !important; }
+    .panels > .pn:nth-child(odd):last-child { grid-column: 1 / -1; }
+  }
+  /* Empat ringkasan di atas: 2 x 2 bila tiap kotak akan lebih sempit dari judulnya. */
+  @container today (max-width: 779px) { .today-main .glance { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 }
 @media (min-width: 760px) and (max-width: 899px) { .head-search, .head-add { width: 44px; padding: 0; justify-content: center; } :is(.head-search, .head-add) > :not(svg) { display: none; } .overall { grid-template-columns: auto minmax(0, 1fr); } .overall .stats-grid { grid-column: 1 / -1; } }
 
