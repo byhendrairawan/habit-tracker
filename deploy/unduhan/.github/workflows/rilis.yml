@@ -7,6 +7,7 @@ on:
       versi: { description: 'Nomor versi, mis. 1.8.0', required: true }
       catatan: { description: 'Catatan rilis', required: false }
       terbitkan: { description: 'Terbitkan rilis (matikan untuk uji saja)', type: boolean, default: false }
+      tanpa_apk: { description: 'Terbitkan Windows dan Linux saja bila APK belum ada (Android tetap di versi sebelumnya sampai APK diunggah ke rilis ini)', type: boolean, default: false }
 
 permissions:
   contents: read
@@ -80,6 +81,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: artifacts, merge-multiple: true }
       - name: Periksa APK
+        if: ${{ !inputs.tanpa_apk }}
         env: { V: '${{ inputs.versi }}' }
         run: |
           T="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
@@ -96,6 +98,8 @@ jobs:
           CATATAN: ${{ inputs.catatan }}
         run: |
           ls -la artifacts
+          # Tanpa APK, aplikasi Android menganggap rilis ini belum ada (lihat checkAndroid di apps/client/src/lib/update.ts).
+          if [ "${{ inputs.tanpa_apk }}" = true ]; then test ! -f artifacts/HabitTracker.apk; else test -f artifacts/HabitTracker.apk; fi
           test -f artifacts/latest.yml && test -f artifacts/latest-linux.yml
           gh release create "v$V" artifacts/* --draft --target main --title "v$V" --notes "${CATATAN:-Versi $V}"
           gh release edit "v$V" --draft=false --latest
