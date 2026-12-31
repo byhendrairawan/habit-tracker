@@ -112,6 +112,14 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Health Connect dan Samsung Health (v1.25.1)
+
+- **Hubungkan** di Pengaturan → Lainnya → Health Connect: dialog izin Health Connect langsung muncul untuk langkah, jarak, kalori, tidur, dan olahraga, lalu baris itu menampilkan sumber yang sudah tersambung.
+- **Samsung Health**: kalori olahraga yang dicatat Samsung sebagai kalori total kini terbaca di kebiasaan "Kalori aktif" (diambil nilai terbesar per hari, tidak dijumlah dua kali).
+- **Pasang / Perbarui** membuka Health Connect di Play Store bila belum terpasang atau perlu diperbarui. **Tarik** memberi tahu bila izin belum lengkap.
+- Build Android diperiksa otomatis: izin baca Health Connect lengkap, tanpa izin tulis, dan layar alasan izin untuk Android 13 dan 14+ ada.
+- Tidak ada perubahan data atau server.
+
 ### Pengaturan baru (v1.25)
 
 - **Menu bagian** di kiri pada jendela 1180px ke atas: ikon, nama, dan keterangan singkat tiap bagian, tetap terlihat saat digulir. Di HP dan jendela sempit menjadi tab berikon di bawah judul.
