@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('habitDesktop', {
   /** Perbarui daftar kebiasaan hari ini di menu tray. */
   setTray: (o) => ipcRenderer.send('tray', o),
   setAutostart: (on) => ipcRenderer.send('autostart', !!on),
+  /** Warna latar tema aktif, agar jendela berikutnya dibuka tanpa kedip warna lain. */
+  setTheme: (bg) => ipcRenderer.send('theme', String(bg).slice(0, 40)),
   getAutostart: () => ipcRenderer.invoke('autostart:get'),
   /** Pembaruan otomatis (lihat updater.cjs). */
   update: {

@@ -1,7 +1,7 @@
 {
   "name": "@habit/desktop",
   "productName": "Habitku",
-  "version": "1.24.2",
+  "version": "1.24.3",
   "private": true,
   "description": "Habitku untuk Windows dan Linux",
   "author": {

@@ -5,6 +5,7 @@
 // - Filter kategori di jendela 768px tidak tertutup pilihan rentang.
 // - Tablet/layar sentuh 1024px: panel waktu dua kolom sehingga nama kebiasaan utuh.
 // - Tabel Bulan 31 hari muat tanpa digeser di 1024px dan nama kebiasaan utuh di layar lebar.
+// - Jendela 1920px: pita sampai ke tepi jendela dan kartu Pengaturan berdampingan.
 // - Tidak ada halaman yang bergeser ke samping di 360-1920px.
 // Jalankan: BASE_URL=http://localhost:8787 CHROME_PATH=/usr/bin/google-chrome node e2e/layout.e2e.mjs
 import assert from 'node:assert/strict';
@@ -120,6 +121,25 @@ try {
     await ctx.close();
   }
   log('Bulan: tabel muat di 1024px, nama utuh dan judul berjarak di 1920px');
+
+  // Jendela Windows 1920px: pita Ceria sampai ke tepi kolom isi (tidak berhenti 100px sebelum tepi jendela),
+  // dan Pengaturan memakai dua kolom kartu, bukan satu kolom 760px.
+  for (const hash of ['#hari-ini', '#progres/ringkasan', '#pengaturan/tampilan']) {
+    const { page, ctx } = await open(1920, 1032, hash);
+    const edge = await page.$eval('main .screen', (sc) => {
+      const b = getComputedStyle(sc, '::before'), r = sc.getBoundingClientRect();
+      const side = document.querySelector('.sidebar').getBoundingClientRect();
+      return { left: r.left + parseFloat(b.left) - side.right, right: document.documentElement.clientWidth - (r.right - parseFloat(b.right)) };
+    });
+    assert.ok(edge.left <= 1 && edge.right <= 1, `1920px ${hash}: pita berhenti ${Math.round(edge.left)}px dari menu dan ${Math.round(edge.right)}px dari tepi kanan`);
+    if (hash === '#pengaturan/tampilan') {
+      const cards = await page.$$eval('.settings-grid > .card', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }));
+      assert.equal(cards.length, 2, 'Tampilan: dua kartu');
+      assert.ok(cards[1][0] > cards[0][0] + 300 && Math.abs(cards[1][1] - cards[0][1]) <= 2, `1920px: kartu Pengaturan tidak berdampingan ${JSON.stringify(cards)}`);
+    }
+    await ctx.close();
+  }
+  log('1920px: pita sampai ke tepi jendela, Pengaturan dua kolom');
 
   // Tidak ada layar yang bergeser ke samping.
   for (const w of [360, 414, 768, 1024, 1280, 1440, 1920]) {

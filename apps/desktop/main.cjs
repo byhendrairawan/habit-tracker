@@ -27,7 +27,11 @@ const T = {
   open: 'Buka Habitku', autostart: 'Jalankan saat komputer menyala', quit: 'Keluar', none: 'Tidak ada kebiasaan tersisa hari ini',
   keep: 'Habitku tetap berjalan', keepBody: 'Pengingat tetap aktif. Buka atau keluar lewat ikon di system tray.', install: 'Pasang pembaruan',
   app: 'Aplikasi', reload: 'Muat ulang', full: 'Layar penuh', view: 'Tampilan', zoomIn: 'Perbesar', zoomOut: 'Perkecil', zoomReset: 'Ukuran normal',
+  cut: 'Potong', copy: 'Salin', paste: 'Tempel', selectAll: 'Pilih semua', help: 'Bantuan', shortcuts: 'Pintasan keyboard',
 };
+// Latar jendela sebelum halaman tergambar; diganti warna tema terakhir (lihat 'theme') agar tema gelap tidak berkedip terang.
+const BG = '#faf5ea';
+const HEX = /^#[0-9a-f]{6}$/i;
 const notes = new Set(); // simpan referensi agar notifikasi tidak dibersihkan GC sebelum diklik
 
 /* ---------- Preferensi kecil di userData ---------- */
@@ -90,14 +94,28 @@ function saveBounds() {
   if (win && !win.isDestroyed()) writePrefs({ ...readPrefs(), window: { ...win.getNormalBounds(), maximized: win.isMaximized() } });
 }
 
+/* ---------- Ukuran tampilan (Ctrl + / Ctrl - / Ctrl 0, juga Ctrl + roda tetikus), diingat antar-sesi ---------- */
+const ZOOM_MIN = -3;
+const ZOOM_MAX = 4;
+function setZoom(level) {
+  if (!win || win.isDestroyed()) return;
+  const z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(level * 2) / 2));
+  win.webContents.setZoomLevel(z);
+  writePrefs({ ...readPrefs(), zoom: z });
+}
+const zoomBy = (d) => win && !win.isDestroyed() && setZoom(win.webContents.getZoomLevel() + d);
+
 function createWindow(forceShow = false) {
+  const prefs = readPrefs();
+  const wantShow = forceShow || !startHidden;
   win = new BrowserWindow({
     ...savedBounds(),
     minWidth: 380,
     minHeight: 560,
-    show: forceShow || !startHidden,
+    // Ditampilkan setelah halaman pertama tergambar (ready-to-show), bukan jendela kosong lebih dulu.
+    show: false,
     title: 'Habitku',
-    backgroundColor: '#faf5ea',
+    backgroundColor: HEX.test(prefs.bg) ? prefs.bg : BG,
     icon: ICON,
     autoHideMenuBar: true,
     webPreferences: {
@@ -111,10 +129,48 @@ function createWindow(forceShow = false) {
     },
   });
   // maximize() ikut menampilkan jendela, jadi tunggu sampai memang ditampilkan.
-  if (readPrefs().window?.maximized) {
+  if (prefs.window?.maximized) {
     if (win.isVisible()) win.maximize();
     else win.once('show', () => win.maximize());
   }
+  if (wantShow) {
+    const w = win;
+    const reveal = () => { if (!w.isDestroyed() && !w.isVisible()) w.show(); };
+    w.once('ready-to-show', reveal);
+    setTimeout(reveal, 3000); // cadangan bila halaman lambat atau gagal dimuat
+  }
+  win.webContents.on('did-finish-load', () => {
+    const zoom = Number(readPrefs().zoom);
+    if (Number.isFinite(zoom) && zoom !== 0) win?.webContents.setZoomLevel(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom)));
+  });
+  // Ctrl+= dan tombol numerik: peran zoomIn bawaan Electron hanya mengenal Ctrl+Plus (Shift+=) di papan ketik AS.
+  win.webContents.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown' || !(input.control || input.meta) || input.alt) return;
+    const d = ['=', '+', 'Add'].includes(input.key) || input.code === 'NumpadAdd' ? 0.5
+      : ['-', 'Subtract'].includes(input.key) || input.code === 'NumpadSubtract' ? -0.5
+      : input.key === '0' || input.code === 'Numpad0' ? 0 : null;
+    if (d === null) return;
+    e.preventDefault();
+    if (d === 0) setZoom(0);
+    else zoomBy(d);
+  });
+  // Ctrl + roda tetikus: satu langkah per putaran; touchpad mengirim banyak kejadian sekaligus, jadi dibatasi.
+  let wheelAt = 0;
+  win.webContents.on('zoom-changed', (_e, dir) => {
+    const now = Date.now();
+    if (now - wheelAt < 120) return;
+    wheelAt = now;
+    zoomBy(dir === 'in' ? 0.5 : -0.5);
+  });
+  // Klik kanan: menu salin/tempel di isian dan teks terpilih (Electron tidak punya menu konteks bawaan).
+  win.webContents.on('context-menu', (_e, p) => {
+    const f = p.editFlags || {};
+    const items = p.isEditable
+      ? [{ role: 'cut', label: T.cut, enabled: !!f.canCut }, { role: 'copy', label: T.copy, enabled: !!f.canCopy }, { role: 'paste', label: T.paste, enabled: !!f.canPaste },
+          { type: 'separator' }, { role: 'selectAll', label: T.selectAll, enabled: !!f.canSelectAll }]
+      : p.selectionText?.trim() ? [{ role: 'copy', label: T.copy }] : [];
+    if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
+  });
   win.loadFile(path.join(__dirname, 'web', 'index.html'));
 
   // Tutup jendela = sembunyikan ke tray (pengingat tetap jalan). Keluar lewat menu tray.
@@ -233,7 +289,13 @@ function setMenu() {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       { label: T.app, submenu: [{ role: 'reload', label: T.reload }, { role: 'togglefullscreen', label: T.full }, { type: 'separator' }, { label: T.quit, accelerator: 'CmdOrCtrl+Q', click: () => { quitting = true; app.quit(); } }] },
-      { label: T.view, submenu: [{ role: 'zoomIn', label: T.zoomIn }, { role: 'zoomOut', label: T.zoomOut }, { role: 'resetZoom', label: T.zoomReset }] },
+      // Pintasannya ditangani di before-input-event (lihat createWindow); di sini hanya ditampilkan.
+      { label: T.view, submenu: [
+        { label: T.zoomIn, accelerator: 'CmdOrCtrl+=', registerAccelerator: false, click: () => zoomBy(0.5) },
+        { label: T.zoomOut, accelerator: 'CmdOrCtrl+-', registerAccelerator: false, click: () => zoomBy(-0.5) },
+        { label: T.zoomReset, accelerator: 'CmdOrCtrl+0', registerAccelerator: false, click: () => setZoom(0) },
+      ] },
+      { label: T.help, submenu: [{ label: T.shortcuts, accelerator: '?', registerAccelerator: false, click: () => { show(); send('shortcuts'); } }] },
     ]),
   );
 }
@@ -255,6 +317,14 @@ ipcMain.on('tray', (_e, o) => {
   setLabels(o.labels);
   trayState = { title: String(o.title || 'Habitku').slice(0, 80), items: o.items };
   updateTray();
+});
+/** Warna latar tema aktif dari aplikasi (rgb() atau #rrggbb): dipakai jendela berikutnya sebelum halaman tergambar. */
+ipcMain.on('theme', (_e, color) => {
+  const m = /^rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(String(color));
+  const hex = m ? `#${m.slice(1, 4).map((n) => Math.min(255, Number(n)).toString(16).padStart(2, '0')).join('')}` : String(color);
+  if (!HEX.test(hex)) return;
+  if (win && !win.isDestroyed()) win.setBackgroundColor(hex);
+  if (readPrefs().bg !== hex) writePrefs({ ...readPrefs(), bg: hex });
 });
 ipcMain.on('autostart', (_e, on) => {
   setAutostart(!!on);

@@ -171,6 +171,8 @@ interface DesktopBridge {
   onAction?: (fn: (a: { action: string; habitId?: string }) => void) => void;
   setTray?: (o: { title: string; labels: Record<string, string>; items: { id: string; label: string; done: boolean }[] }) => void;
   setAutostart?: (on: boolean) => void;
+  /** Warna latar jendela sebelum halaman tergambar (warna CSS dari tema aktif). */
+  setTheme?: (bg: string) => void;
   getAutostart?: () => Promise<boolean>;
   update?: {
     get: () => Promise<DesktopUpdateState>;
@@ -299,7 +301,11 @@ export function initReminderActions(actions: ReminderActions) {
       }),
     ).catch(() => undefined);
   }
-  desktopBridge()?.onAction?.((a) => handleReminderAction(a.action, a.habitId));
+  desktopBridge()?.onAction?.((a) => {
+    // Menu aplikasi (Bantuan > Pintasan keyboard) memakai jalur yang sama dengan menu tray.
+    if (a.action === 'shortcuts') return void window.dispatchEvent(new Event('habit:shortcuts'));
+    handleReminderAction(a.action, a.habitId);
+  });
 }
 
 

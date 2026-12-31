@@ -430,6 +430,19 @@ main { padding: max(20px, env(safe-area-inset-top)) 16px calc(var(--tabbar-h) + 
 .settings-grid { max-width: 760px; }
 .settings-grid .card { display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
 .settings-grid .card > .btn { align-self: flex-start; }
+/* Kartu pertama tanpa judul tidak diawali garis pemisah (mis. Mode Ramadan). */
+.card > .setting-row:first-child { border-top: 0; padding-top: 0; }
+/* Layar lebar: kartu pengaturan dalam dua kolom yang tingginya seimbang, bukan satu kolom 760px dengan separuh
+   layar kosong. Bagian dengan satu kartu saja (Akun saat belum masuk, Cadangan) tetap satu kolom. */
+@media (min-width: 1280px) {
+  .settings-grid { display: block; columns: 2; column-gap: 16px; max-width: none; }
+  .settings-grid > * { break-inside: avoid; margin-bottom: 16px; }
+  .settings-grid:has(> .card:only-child) { columns: auto; max-width: 760px; }
+}
+/* Tetikus: bilah gulir tipis yang mengikuti tema. */
+@media (pointer: fine) {
+  html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 55%, transparent) transparent; }
+}
 .card-head h2 { font-size: var(--fs-4); font-weight: 600; }
 .card-head p { font-size: var(--fs-2); color: var(--muted); margin-top: 2px; }
 .setting-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; min-height: 48px; border-top: 1px solid var(--hairline); padding-top: 12px; }
@@ -455,8 +468,10 @@ main { padding: max(20px, env(safe-area-inset-top)) 16px calc(var(--tabbar-h) + 
 .sync-badge.error { color: var(--danger); }
 .update-badge { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); border: 0; font-size: var(--fs-1); font-weight: 500; text-align: left; width: 100%; }
 .shortcuts { margin: 0; display: grid; gap: 8px; }
-.shortcuts div { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--hairline); padding-bottom: 8px; }
-.shortcuts dd { margin: 0; color: var(--muted); }
+/* Tombol dan artinya berdampingan, bukan di dua ujung dialog. */
+.shortcuts div { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); align-items: center; gap: 16px; border-bottom: 1px solid var(--hairline); padding-bottom: 8px; }
+.shortcuts dt { justify-self: start; }
+.shortcuts dd { margin: 0; color: var(--text); }
 .about { display: flex; align-items: center; gap: 14px; }
 .about strong { font-weight: 600; font-size: var(--fs-4); }
 

@@ -133,11 +133,8 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
       <SubTabs label="Bagian pengaturan" tabs={TABS.map((x) => ({ ...x, dot: x.id === 'lainnya' && hasUpdate }))} value={tab} onPick={setTab} />
       <div className="settings-grid">
         {tab === 'tampilan' && (
+          <>
         <div className="card">
-          <label className="field">
-            <span>Nama panggilan</span>
-            <input value={settings.name} maxLength={40} onChange={(e) => actions.setSettings({ name: e.target.value })} placeholder="mis. Hendra" />
-          </label>
           <fieldset className="field">
             <legend>Gaya tampilan</legend>
             <div className="look-pick">
@@ -185,14 +182,21 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
             </div>
             {isNative() && <small className="muted">Juga mengikuti ukuran huruf di pengaturan Android.</small>}
           </fieldset>
+          <Row title="Hitam pekat (AMOLED)" sub="Latar hitam murni saat tema gelap, lebih hemat baterai di layar OLED">
+            <input type="checkbox" className="toggle" aria-label="Hitam pekat (AMOLED)" checked={settings.amoled} onChange={(e) => actions.setSettings({ amoled: e.target.checked })} />
+          </Row>
+        </div>
+        {/* Kartu kedua: di layar lebar berdampingan dengan kartu tampilan. */}
+        <div className="card">
+          <label className="field">
+            <span>Nama panggilan</span>
+            <input value={settings.name} maxLength={40} onChange={(e) => actions.setSettings({ name: e.target.value })} placeholder="mis. Hendra" />
+          </label>
           <Row title="Bahasa" sub={lang === 'en' ? 'Bahasa untuk perangkat ini' : 'Language for this device'}>
             <select aria-label="Bahasa" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
               <option value="id" lang="id">Indonesia</option>
               <option value="en" lang="en">English</option>
             </select>
-          </Row>
-          <Row title="Hitam pekat (AMOLED)" sub="Latar hitam murni saat tema gelap, lebih hemat baterai di layar OLED">
-            <input type="checkbox" className="toggle" aria-label="Hitam pekat (AMOLED)" checked={settings.amoled} onChange={(e) => actions.setSettings({ amoled: e.target.checked })} />
           </Row>
           <Row title="Hari berganti jam" sub={earlySubuh ? `Di kotamu Subuh sudah masuk sebelum jam ${settings.dayStart}. Pilih jam yang lebih awal supaya tidak masuk hari sebelumnya.` : settings.dayStart ? `Centang sebelum jam ${settings.dayStart} pagi masih masuk hari sebelumnya` : 'Untuk yang sering tidur lewat tengah malam'}>
             <select aria-label="Hari berganti jam" value={settings.dayStart} onChange={(e) => actions.setSettings({ dayStart: Number(e.target.value) })}>
@@ -204,6 +208,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           </Row>
           <button className="btn ghost desktop-only" onClick={onShortcuts}>Pintasan keyboard</button>
         </div>
+          </>
         )}
         {tab === 'akun' && (
         <div className="card">
