@@ -112,6 +112,16 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Aplikasi komputer lebih rapi (v1.24.3)
+
+- **Layar lebar**: pita warna gaya Ceria sampai ke tepi jendela 1920px; Pengaturan dua kolom mulai 1280px (kartu Tampilan dibagi dua).
+- **Jendela**: tampil setelah halaman siap dengan warna tema terakhir, jadi tema gelap tidak berkedip terang saat dibuka.
+- **Klik kanan**: Potong, Salin, Tempel, Pilih semua di isian dan teks terpilih.
+- **Ukuran tampilan**: Ctrl+=, Ctrl+-, Ctrl+0 dan Ctrl+roda tetikus, diingat antar-sesi. Menu Bantuan berisi Pintasan keyboard.
+- **Pintasan**: Ctrl+, membuka Pengaturan; T di layar Bulan kembali ke bulan ini.
+- Rapi kecil: garis kosong di kartu Mode Ramadan hilang, cincin fokus tombol centang tidak terpotong, label Mulai tetap tampil di laptop 1366px, dialog pintasan lebih mudah dibaca, bilah gulir tipis.
+- Tidak ada perubahan data atau server.
+
 ### Pengingat salat yang tidak berhenti (v1.24.2)
 
 - Android: pengingat waktu salat, sahur, berbuka, dan ringkasan harian dipasang 35 hari ke depan, bukan 7. Jumlahnya disesuaikan dengan batas 500 alarm per aplikasi.
