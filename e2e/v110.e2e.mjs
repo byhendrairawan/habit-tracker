@@ -55,6 +55,8 @@ async function auth(page, register) {
   if (register) await clickText(page, 'button', 'Daftar');
   await page.type('input[type=email]', email);
   await page.type('input[type=password]', 'rahasia-123');
+  // Di HP pesan singkat dari langkah sebelumnya bisa menutupi tombol; tunggu sampai hilang seperti pengguna.
+  await page.waitForFunction(() => !document.querySelector('.toasts .toast'), { timeout: 15_000 });
   await page.click('form button.btn.primary');
   await waitText(page, 'Masuk sebagai');
 }

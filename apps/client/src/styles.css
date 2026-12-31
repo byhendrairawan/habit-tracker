@@ -426,31 +426,13 @@ main { padding: max(20px, env(safe-area-inset-top)) 16px calc(var(--tabbar-h) + 
 /* ---------- Habits ---------- */
 
 /* ---------- Settings ---------- */
-.settings-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-.settings-grid { max-width: 760px; }
-.settings-grid .card { display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
-.settings-grid .card > .btn { align-self: flex-start; }
-/* Kartu pertama tanpa judul tidak diawali garis pemisah (mis. Mode Ramadan). */
-.card > .setting-row:first-child { border-top: 0; padding-top: 0; }
-/* Layar lebar: kartu pengaturan dalam dua kolom yang tingginya seimbang, bukan satu kolom 760px dengan separuh
-   layar kosong. Bagian dengan satu kartu saja (Akun saat belum masuk, Cadangan) tetap satu kolom. */
-@media (min-width: 1280px) {
-  .settings-grid { display: block; columns: 2; column-gap: 16px; max-width: none; }
-  .settings-grid > * { break-inside: avoid; margin-bottom: 16px; }
-  .settings-grid:has(> .card:only-child) { columns: auto; max-width: 760px; }
-}
+/* Kisi kartu, baris, dan menu bagian Pengaturan ada di pengaturan.css. */
 /* Tetikus: bilah gulir tipis yang mengikuti tema. */
 @media (pointer: fine) {
   html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 55%, transparent) transparent; }
 }
 .card-head h2 { font-size: var(--fs-4); font-weight: 600; }
 .card-head p { font-size: var(--fs-2); color: var(--muted); margin-top: 2px; }
-.setting-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; min-height: 48px; border-top: 1px solid var(--hairline); padding-top: 12px; }
-.setting-row > div { display: flex; flex-direction: column; flex: 1 1 140px; min-width: 0; }
-.setting-row strong { font-weight: 600; font-size: var(--fs-3); }
-.setting-row span { font-size: var(--fs-2); color: var(--muted); }
-.setting-row input[type='time'] { width: 150px !important; }
-.setting-row > input[type='time'] + .toggle { margin-left: -4px; }
 /* Sakelar (checkbox bergaya toggle) */
 .toggle { appearance: none; -webkit-appearance: none; width: 46px; height: 28px; border-radius: 999px; background: var(--control); position: relative; flex-shrink: 0; cursor: pointer; transition: background .2s; border: 1px solid transparent; margin: 0; }
 .toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); transition: transform .2s var(--ease); }

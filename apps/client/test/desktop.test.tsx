@@ -31,11 +31,13 @@ describe('Tata letak desktop', () => {
   it('cincin fokus tombol centang tidak terpotong tepi kartu', () => {
     expect(css('tata.css')).toMatch(/\.check-hit:focus-visible \{ outline-offset: -4px; \}/);
   });
-  it('Pengaturan dua kolom di layar lebar, kartu tunggal tetap 760px, tanpa garis di atas baris pertama', () => {
-    const s = css('styles.css');
-    expect(s).toMatch(/@media \(min-width: 1280px\) \{\n {2}\.settings-grid \{ display: block; columns: 2;/);
-    expect(s).toMatch(/\.settings-grid:has\(> \.card:only-child\) \{ columns: auto; max-width: 760px; \}/);
+  it('Pengaturan dua kolom bila isinya lebar, kartu tunggal tetap satu kolom, tanpa garis di atas baris pertama', () => {
+    // Sejak menu bagian pindah ke kiri, dua kolom mengikuti lebar isi (container query), bukan lebar jendela. Lihat pengaturan.test.tsx.
+    const s = css('pengaturan.css');
+    expect(s).toMatch(/@container setpane \(min-width: 900px\) \{\n {2}\.settings-grid \{ display: block; columns: 2;/);
+    expect(s).toMatch(/\.settings-grid:has\(> \.card:only-child\) \{ columns: auto; max-width: 820px; \}/);
     expect(s).toMatch(/\.card > \.setting-row:first-child \{ border-top: 0; padding-top: 0; \}/);
+    expect(css('styles.css')).not.toMatch(/\.settings-grid \{ display: block; columns: 2;/);
   });
   it('Tampilan terbagi dua kartu supaya bisa berdampingan', async () => {
     location.hash = '#pengaturan/tampilan';

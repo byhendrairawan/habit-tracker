@@ -40,7 +40,7 @@ export function BuddyCard() {
   const [cut, setCut] = useState<{ id: string; name: string; watching: boolean } | null>(null);
   return (
     <div className="card buddy-card">
-      <div className="card-head"><h2>Teman penyemangat</h2><p>Orang yang bisa melihat kebiasaan pilihanmu dan mengirim semangat</p></div>
+      <div className="card-head"><span className="ch-ico" aria-hidden="true"><Icon name="heart" size={18} /></span><div className="grow"><h2>Teman penyemangat</h2><p>Orang yang bisa melihat kebiasaan pilihanmu dan mengirim semangat</p></div></div>
       {old ? <p className="muted">Server sinkron perlu diperbarui untuk fitur ini.</p> : (
         <>
           {error && !list && <p className="form-error" role="alert">{error} <button className="link" onClick={() => void loadBuddies(true)}>Coba lagi</button></p>}

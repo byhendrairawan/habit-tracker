@@ -22,7 +22,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(LOCAL
 type Pending = { title: string; data: BackupData; source: string };
 
 /** Kartu "Data": cadangan otomatis, titik pemulihan server, ekspor, dan impor. */
-export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: string }) => React.ReactElement }) {
+export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: string; icon?: string }) => React.ReactElement }) {
   const freq = useStore((s) => s.settings.backup);
   const last = useStore((s) => s.lastBackupAt);
   const auth = useStore((s) => s.auth);
@@ -168,10 +168,10 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
 
   return (
     <div className="card span-2 data-card">
-      <CardHead title="Cadangan & data" sub="Tersimpan di perangkat, bisa dipakai tanpa internet" />
+      <CardHead icon="archive" title="Cadangan & data" sub="Tersimpan di perangkat, bisa dipakai tanpa internet" />
       <div className="data-cols">
         <section>
-          <h3 className="sub-title">Cadangan otomatis</h3>
+          <h3 className="sub-title" data-set="backup">Cadangan otomatis</h3>
           <fieldset className="field">
             <legend className="sr-only">Frekuensi cadangan otomatis</legend>
             <div className="segmented small">
@@ -227,7 +227,7 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
         </section>
 
         <section>
-          <h3 className="sub-title">Ekspor & impor</h3>
+          <h3 className="sub-title" data-set="export">Ekspor & impor</h3>
           <p className="muted small">JSON berisi semuanya (kebiasaan, check-in, tugas, catatan, kategori, setelan). CSV bisa dibuka di Excel atau Google Sheets.</p>
           <div className="btn-row">
             <button className="btn ghost" onClick={() => void exportJson()}><Icon name="download" size={16} /> Ekspor JSON</button>
@@ -235,7 +235,7 @@ export function DataCard({ CardHead }: { CardHead: (p: { title: string; sub?: st
             <button className="btn ghost" onClick={() => jsonRef.current?.click()}><Icon name="upload" size={16} /> Impor JSON</button>
           </div>
           <input ref={jsonRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importJson(f); e.target.value = ''; }} />
-          <h3 className="sub-title">Pindah dari aplikasi lain</h3>
+          <h3 className="sub-title" data-set="migrate">Pindah dari aplikasi lain</h3>
           <p className="muted small">Cadangan <strong>Loop Habit Tracker</strong> (.zip atau Habits.csv), atau CSV dari aplikasi lain/Google Sheets dengan kolom tanggal, kebiasaan, dan nilai.</p>
           <button className="btn ghost" onClick={() => importRef.current?.click()}><Icon name="upload" size={16} /> Impor dari Loop / CSV</button>
           <input ref={importRef} type="file" accept=".zip,.csv,text/csv,application/zip" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importOther(f); e.target.value = ''; }} />
