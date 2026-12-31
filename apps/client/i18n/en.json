@@ -1639,6 +1639,8 @@
  "Hari ke-{0} Ramadan. Subuh {1} di {2}.": "Day {0} of Ramadan. Fajr {1} in {2}.",
  "Berbuka, {0}": "Iftar, {0}",
  "Sudah masuk waktu Magrib di {0}.": "It's Maghrib in {0}.",
+ "Buka Habitku sebentar": "Open Habitku for a moment",
+ "Pengingat salat, sahur, dan lainnya terpasang sampai {0}. Buka aplikasinya supaya jadwalnya diperpanjang.": "Prayer, suhoor and other reminders are set until {0}. Open the app to extend them.",
  "{0} kebiasaan terjadwal hari ini. Sudah dicentang semua?": "{0} habits scheduled today. Have you checked them all?",
  "{0}: {1} {2} beruntun": "{0}: {1} {2} in a row",
  "Sasaran {0} tercapai": "{0} goal reached",
