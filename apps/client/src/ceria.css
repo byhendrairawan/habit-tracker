@@ -28,9 +28,16 @@ html[data-look='ceria'] { overflow-x: clip; }
 /* Pita berwarna di atas tiap layar, satu warna per layar */
 [data-look='ceria'] .screen { position: relative; }
 [data-look='ceria'] .screen::before {
-  content: ''; position: absolute; z-index: -1; top: calc(-1 * max(20px, env(safe-area-inset-top))); left: -16px; right: -16px; height: calc(148px + max(20px, env(safe-area-inset-top))); background: var(--band);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 170' preserveAspectRatio='none'%3E%3Cpath d='M0 0H400V128C350 176 285 150 220 134C140 114 70 118 0 160Z'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+  content: ''; position: absolute; z-index: -1; top: calc(-1 * max(20px, env(safe-area-inset-top))); left: -16px; right: -16px; height: calc(var(--band-end) + max(20px, env(safe-area-inset-top))); background: var(--band);
+  /* Gelombang landai: tepi bawahnya hanya naik-turun sekitar 6% tinggi pita, jadi selalu jatuh di celah antarbaris
+     (lihat --band-end) dan tidak memotong tab, filter, atau tombol di bawah judul. */
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 170' preserveAspectRatio='none'%3E%3Cpath d='M0 0H400V160C340 171 262 168 200 164C130 159 62 160 0 170Z'/%3E%3C/svg%3E") 0 0 / 100% 100%;
 }
+/* Titik terendah pita, diukur dari atas layar. Hari Ini dan Bulan: separuh baris pertama berdiri di atas pita.
+   Layar bertab dan Kebiasaan: pita berakhir di celah tepat di bawah baris tab atau alat, bukan di tengah tombol. */
+[data-look='ceria'] .screen { --band-end: 148px; }
+[data-look='ceria'] .screen:has(> .p-tabs) { --band-end: 126px; }
+[data-look='ceria'] .screen.habits { --band-end: 122px; }
 /* Jangan beri main z-index: dialog di dalamnya akan tertahan di bawah menu bawah. */
 [data-look='ceria'] main[data-route='today'] { --band: var(--mint); } [data-look='ceria'] main[data-route='month'] { --band: var(--blue); } [data-look='ceria'] main[data-route='habits'] { --band: var(--peach); }
 [data-look='ceria'] main[data-route='progress'] { --band: var(--coral); } [data-look='ceria'] main[data-route='settings'] { --band: var(--blue); }
@@ -68,8 +75,9 @@ html[data-look='ceria'] { overflow-x: clip; }
 .sticker[data-tone='peach'] .fill { fill: #fcbd92; } .sticker[data-tone='coral'] .fill { fill: #f8a5a0; }
 .sticker > span { position: relative; display: flex; flex-direction: column; max-width: 68px; line-height: 1.15; } .sticker strong { font-size: 23px; font-weight: 700; line-height: 1.05; } .sticker small { font-size: 12px; font-weight: 500; }
 [data-look='ceria'] .bars-card { position: relative; background: var(--mint); color: var(--ink-c); }
-[data-look='ceria'] .bars-card .card-title { padding-right: 100px; min-height: 58px; align-items: flex-start; }
-[data-look='ceria'] .bars-card .sticker { top: -14px; right: -4px; transform: rotate(8deg); }
+[data-look='ceria'] .bars-card .card-title { padding-right: 112px; min-height: 58px; align-items: flex-start; }
+/* Stiker di dalam kartu, tidak menimpa garis tepi atau keluar layar di HP. */
+[data-look='ceria'] .bars-card .sticker { top: 10px; right: 12px; width: 92px; height: 92px; transform: rotate(8deg); } [data-look='ceria'] .bars-card .sticker strong { font-size: 20px; } [data-look='ceria'] .bars-card .sticker small { font-size: 11px; }
 [data-look='ceria'] .bars-card :is(.bar-num, .bar-label, .muted) { color: var(--ink-c); }
 [data-look='ceria'] .bars-card .bar-track { background: rgb(255 255 255 / .28); }
 [data-look='ceria'] .bar-fill { background: #fffbf4; border: 1.25px solid var(--ink-c); border-radius: 6px 6px 0 0; }
@@ -118,10 +126,10 @@ html[data-look='ceria'] { overflow-x: clip; }
   [data-look='ceria'] .side-nav button, [data-look='ceria'] .sidebar :is(.side-item, .sync-badge) { color: var(--ink-c); }
   [data-look='ceria'] .side-nav .nav-pill { background: #fffbf4; border: 1.25px solid var(--ink-c); }
   [data-look='ceria'] .sidebar kbd { background: #fffbf4; color: var(--ink-c); }
-  [data-look='ceria'] .screen::before { top: -18px; left: -24px; right: -24px; height: 172px; }
+  [data-look='ceria'] .screen::before { top: -18px; left: -24px; right: -24px; height: calc(var(--band-end) + 18px); }
+  [data-look='ceria'] .screen { --band-end: 154px; } [data-look='ceria'] .screen:has(> .p-tabs) { --band-end: 136px; } [data-look='ceria'] .screen.habits { --band-end: 128px; }
 }
 @media (max-width: 430px) { [data-look='ceria'] .title { font-size: calc(25px * var(--ts)); } }
-[data-look='ceria'] .screen.habits::before { height: calc(108px + max(20px, env(safe-area-inset-top))); }
 [data-look='ceria'] .p-tabs { position: static; }
 @media (max-width: 760px) { [data-look='ceria'] .p-tabs { gap: 6px; } [data-look='ceria'] .p-tabs button { padding: 0 10px; font-size: var(--fs-2); } }
 [data-look='ceria'] .bars-card .card-title { min-height: 80px; }

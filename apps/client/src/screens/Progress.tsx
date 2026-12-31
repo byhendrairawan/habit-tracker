@@ -1,7 +1,7 @@
 import { useStore } from '../lib/store';
 import { Sticker } from '../components/Sticker';
 import { type DayScore, activeDayStreak, addDays, badges, weekStart, bestActiveDayStreak, completionRate, weekTrend, habitStreak, identities, isAvoid, lastWeekStart, rateToDate, recapYear, series, totalCheckIns } from '@habit/core';
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { ActivityCalendar, HeatScale, TrendLine, WeekBars, heatLevel } from '../components/Charts';
 import { AimCard } from '../components/AimCard';
 import { DayDetail } from '../components/DayDetail';
@@ -21,7 +21,7 @@ import { CardHead, Coins, HabitRing, Ring } from '../components/Ring';
 import { useShell } from '../lib/shell';
 import { fmtNum, pct, shortDate } from '../lib/format';
 import { Icon } from '../components/Icon';
-import { useData, useToday } from '../lib/hooks';
+import { balancedCols, useData, useElementWidth, useToday } from '../lib/hooks';
 import { CatFilter, CatTile, useUsedCategories } from '../components/Categories';
 import { InsightList } from '../components/Insights';
 import { ProgressRing } from '../components/ProgressRing';
@@ -49,6 +49,14 @@ const TAB_IDS = TABS.map((x) => x.id);
 const BY_CAT = ['ringkasan', 'grafik', 'kebiasaan', 'jurnal'];
 
 const BADGES_KEY = 'habit-tracker:badges-seen';
+
+/** Kotak cincin tiap kebiasaan. Mulai 6 kebiasaan, kolomnya dibagi rata supaya baris terakhir tidak tinggal satu-dua. */
+function RingGrid({ n, label, children }: { n: number; label: string; children: ReactNode }) {
+  const [ref, width] = useElementWidth<HTMLUListElement>();
+  // HP (kolom sempit): kotak minimal 96px, tiga sejajar; layar lebar: minimal 120px agar nama dua baris muat.
+  const cols = balancedCols(width, n, width < 560 ? 96 : 120, width < 560 ? 8 : 10);
+  return <ul ref={ref} className="rgs" aria-label={label} style={n >= 6 && cols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } : undefined}>{children}</ul>;
+}
 
 /**
  * Lencana yang baru diraih sejak terakhir dilihat di perangkat ini. Saat pertama kali
@@ -188,13 +196,13 @@ export function Progress({ onAdd, onToday }: { onAdd: () => void; onToday: () =>
             </div>
           </div>
           <p className="muted small stats-note">Hari aktif: minimal 75% kebiasaan hari itu selesai.</p>
-          <ul className="rgs" aria-label={`Tiap kebiasaan, ${range} hari`}>
+          <RingGrid n={sum.rings.length} label={`Tiap kebiasaan, ${range} hari`}>
             {sum.rings.map(({ h, r }) => (
               <li key={h.id} style={{ ['--habit' as string]: h.color }}>
                 <button onClick={(e) => openHabit(h.id, e.currentTarget)} aria-label={`${h.name}, ${pct(r)}`}><HabitRing icon={h.icon} color={h.color} value={r ?? 0} size={60} /><span className="n">{h.name}</span><span className="muted small num">{pct(r)}</span></button>
               </li>
             ))}
-          </ul>
+          </RingGrid>
           {hasYear && (
             <div className="strip">
               <Icon name="recap" size={18} />
