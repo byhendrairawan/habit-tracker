@@ -8,10 +8,13 @@ android {
 }
 
 dependencies {
+    implementation project(':capacitor-barcode-scanner')
     implementation project(':capacitor-filesystem')
     implementation project(':capacitor-haptics')
     implementation project(':capacitor-local-notifications')
     implementation project(':capacitor-share')
+    implementation project(':capgo-capacitor-health')
+    implementation project(':capgo-capacitor-native-biometric')
 
 }
 

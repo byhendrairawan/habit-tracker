@@ -1,11 +1,11 @@
-import { today } from '@habit/core';
+import { HEALTH_INFO, type HealthSource, today } from '@habit/core';
 import { LOCALE, fullDate, shortDate } from '../lib/format';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { LockSettingsDialog } from '../components/Lock';
 import { AccountTools, AuthForm } from '../components/SettingsAccount';
 import { BuddyCard } from '../components/Buddies';
 import { DataCard } from '../components/SettingsData';
-import { healthAvailable, healthStatus, openHealthSettings, pullHealth, requestHealth } from '../lib/health';
+import { CONNECT_SOURCES, type HealthAccess, type HealthState, checkHealth, connectHealth, healthAvailable, healthStatus, openHealthSettings, openHealthStore, pullHealth, usedSources } from '../lib/health';
 import { Logo } from '../components/Art';
 import { RamadanDialog } from '../components/Ramadan';
 import { SalatSettings } from '../components/Salat';
@@ -25,7 +25,7 @@ import { pendingCount, signOut, syncNow } from '../lib/sync';
 import { toast } from '../lib/toast';
 import { DEMO } from '../lib/demo';
 import { APP_VERSION, applyUpdate, checkForUpdate, openNotificationSettings, setAutoUpdate, useUpdate } from '../lib/update';
-import { type Lang, lang, setLang } from '../lib/i18n';
+import { type Lang, lang, setLang, tr } from '../lib/i18n';
 
 export { APP_VERSION };
 
@@ -446,21 +446,58 @@ function DeleteAccount({ onClose, onDone }: { onClose: () => void; onDone: () =>
   );
 }
 
-/** Status Health Connect + tombol izin / tarik sekarang. */
-function HealthRow() {
+/** Status Health Connect + tombol hubungkan / tarik sekarang / izin. */
+export function HealthRow() {
   const habits = useStore((s) => Object.values(s.habits).filter((h) => h.health && !h.deleted).length);
-  const [st, setSt] = useState<'ok' | 'missing' | 'unsupported' | null>(null);
-  useEffect(() => { void healthStatus().then(setSt); }, []);
+  const [st, setSt] = useState<HealthState | null>(null);
+  const [access, setAccess] = useState<HealthAccess | null>(null);
+  const refresh = async () => {
+    const s = await healthStatus();
+    setSt(s);
+    setAccess(s === 'ok' ? await checkHealth([...CONNECT_SOURCES, ...usedSources()]) : null);
+  };
+  useEffect(() => {
+    void refresh();
+    // Kembali dari layar izin Health Connect: baca ulang statusnya.
+    const onVis = () => document.visibilityState === 'visible' && void refresh();
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+  const names = (list: HealthSource[]) => list.map((k) => tr(HEALTH_INFO[k].label).toLowerCase()).join(', ');
+  const askPermission = { label: 'Buka izin', run: () => void openHealthSettings() };
+  const connect = async () => {
+    const r = await connectHealth();
+    setAccess(r);
+    if (!r) toast({ title: 'Health Connect tidak bisa dibuka', body: 'Pastikan Health Connect terpasang dan sudah diperbarui.', icon: 'alert', tone: 'gold' });
+    else if (!r.granted.length) toast({ title: 'Izin Health Connect belum diberikan', body: 'Izinkan Habitku membaca data di Health Connect.', icon: 'alert', tone: 'gold', action: askPermission });
+    else {
+      toast({ title: 'Tersambung ke Health Connect', body: r.denied.length ? `Belum diizinkan: ${names(r.denied)}.` : habits ? 'Progres kebiasaan diambil otomatis.' : 'Pilih sumber data di formulir kebiasaan agar tercentang otomatis.', icon: 'heart' });
+      if (habits) await pullHealth(true);
+    }
+  };
   const pull = async () => {
-    const used = [...new Set(Object.values(getState().habits).filter((h) => h.health && !h.deleted).map((h) => h.health!))];
-    if (used.length) await requestHealth(used);
+    const used = usedSources();
+    const r = await checkHealth(used);
+    if (r && r.denied.length) {
+      toast({ title: 'Izin Health Connect belum lengkap', body: `Belum diizinkan: ${names(r.denied)}.`, icon: 'alert', tone: 'gold', action: { label: 'Hubungkan', run: () => void connect() } });
+      if (!r.granted.length) return;
+    }
     const n = await pullHealth(true);
     toast({ title: n ? `${n} check-in diperbarui dari Health Connect` : 'Sudah terbaru', icon: 'heart' });
   };
+  const linked = access?.granted ?? [];
+  const sub = st === 'unsupported' ? 'Tidak didukung di HP ini'
+    : st === 'missing' ? 'Pasang Health Connect dari Play Store'
+    : st === 'update' ? 'Health Connect perlu diperbarui dulu'
+    : !linked.length ? 'Belum tersambung. Data Samsung Health dan aplikasi lain masuk lewat Health Connect.'
+    : habits ? `Tersambung: ${names(linked)} · ${habits} kebiasaan tercentang otomatis`
+    : `Tersambung: ${names(linked)} · pilih sumbernya di formulir kebiasaan`;
   return (
-    <Row id="health" title="Health Connect" sub={st === 'unsupported' ? 'Tidak didukung di HP ini' : st === 'missing' ? 'Pasang Health Connect dari Play Store' : habits ? `${habits} kebiasaan tercentang otomatis` : 'Hubungkan kebiasaan lewat formulir kebiasaan'}>
-      {st === 'ok' && habits > 0 && <button className="btn ghost small" onClick={() => void pull()}><Icon name="sync" size={16} /> Tarik</button>}
-      {st !== 'unsupported' && <button className="btn ghost small" onClick={() => void openHealthSettings()}>{st === 'missing' ? 'Pasang' : 'Izin'}</button>}
+    <Row id="health" title="Health Connect" sub={sub}>
+      {(st === 'missing' || st === 'update') && <button className="btn ghost small" onClick={openHealthStore}>{st === 'missing' ? 'Pasang' : 'Perbarui'}</button>}
+      {st === 'ok' && (!linked.length || (access?.denied.length ?? 0) > 0) && <button className="btn ghost small" onClick={() => void connect()}><Icon name="heart" size={16} /> Hubungkan</button>}
+      {st === 'ok' && habits > 0 && linked.length > 0 && <button className="btn ghost small" onClick={() => void pull()}><Icon name="sync" size={16} /> Tarik</button>}
+      {st === 'ok' && <button className="btn ghost small" onClick={() => void openHealthSettings()}>Izin</button>}
     </Row>
   );
 }

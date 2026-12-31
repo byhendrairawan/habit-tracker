@@ -276,6 +276,6 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Cadangan otomatis** harian/mingguan (14 terakhir): Windows/Linux di `Dokumen/Habit Tracker/Cadangan`, Android di `Documents/HabitTracker` (atau folder data aplikasi), web di penyimpanan browser. Pulihkan dari daftar; keadaan sebelum pulih dicadangkan dulu.
 - **Titik pemulihan server**: salinan harian (gzip) selama 30 hari, dibuat otomatis saat sinkron pertama tiap hari.
 - **Kunci aplikasi**: PIN (hash PBKDF2, lokal per perangkat) + sidik jari/wajah di Android.
-- **Health Connect** (Android): kebiasaan bisa dicentang otomatis dari langkah, jarak, kalori aktif, tidur, mindfulness, atau olahraga. Hanya izin baca yang diminta.
+- **Health Connect** (Android): kebiasaan bisa dicentang otomatis dari langkah, jarak, kalori aktif, tidur, mindfulness, atau olahraga. Hanya izin baca yang diminta. Sambungkan lewat **Pengaturan → Lainnya → Health Connect → Hubungkan**. Data Samsung Health masuk lewat Health Connect (langkah, jarak dan kalori olahraga, olahraga, tidur; kalori olahraga Samsung dihitung sebagai "Kalori aktif"). Samsung Health tidak mengirim mindfulness.
 - **Impor** dari cadangan Loop Habit Tracker (`.zip` / `Habits.csv`) atau CSV umum (kolom tanggal, kebiasaan, nilai).
 - **Sinkron setelan** (nama, tema, aksen, gaya huruf, ukuran teks, notifikasi) dan **gabung hitungan**: penambahan offline di dua perangkat dijumlahkan, bukan saling menimpa.

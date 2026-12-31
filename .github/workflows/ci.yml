@@ -58,3 +58,22 @@ jobs:
       - run: npx vitest run --no-file-parallelism
         working-directory: apps/server
         env: { TEST_DATABASE_URL: 'postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' }
+
+  # APK debug (kunci debug runner) dan periksa Health Connect di manifest gabungan.
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
+      - run: npm run build -w @habit/core && npm run build -w @habit/client
+      - run: npx cap sync android
+        working-directory: apps/client
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
+      - run: bash ./gradlew assembleDebug --console=plain
+        working-directory: apps/client/android
+      - run: node e2e/android-health.mjs

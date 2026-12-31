@@ -81,7 +81,8 @@
     <!-- Kamera hanya untuk memindai QR pemasangan perangkat (opsional). -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
-    <!-- Health Connect: hanya baca langkah, jarak, kalori aktif, tidur, mindfulness, olahraga.
+    <!-- Health Connect: hanya baca langkah, jarak, kalori aktif dan total, tidur, mindfulness, olahraga.
+         Kalori total dibutuhkan karena Samsung Health mencatat kalori olahraga sebagai kalori total.
          Izin lain yang dibawa plugin dihapus agar tidak diminta / tidak muncul di Play Console. -->
     <uses-permission android:name="android.permission.health.WRITE_STEPS" tools:node="remove" />
     <uses-permission android:name="android.permission.health.WRITE_DISTANCE" tools:node="remove" />
@@ -117,7 +118,6 @@
     <uses-permission android:name="android.permission.health.WRITE_BASAL_BODY_TEMPERATURE" tools:node="remove" />
     <uses-permission android:name="android.permission.health.READ_BASAL_METABOLIC_RATE" tools:node="remove" />
     <uses-permission android:name="android.permission.health.WRITE_BASAL_METABOLIC_RATE" tools:node="remove" />
-    <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED" tools:node="remove" />
     <uses-permission android:name="android.permission.health.WRITE_TOTAL_CALORIES_BURNED" tools:node="remove" />
     <uses-permission android:name="android.permission.health.WRITE_MINDFULNESS" tools:node="remove" />
     <uses-permission android:name="android.permission.health.READ_HYDRATION" tools:node="remove" />
