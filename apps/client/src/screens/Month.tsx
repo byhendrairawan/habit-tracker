@@ -21,6 +21,8 @@ const ReviewDialog = lazyPart(() => import('../components/Review').then((m) => m
 export function Month() {
   const { habits, idx } = useData();
   const t = useToday();
+  const today = useRef(t);
+  today.current = t;
   const { openHabit, openAdd, go } = useShell();
   const { pick, dialog } = useFill();
   const [from, setFrom] = useState(monthStart(t));
@@ -59,9 +61,12 @@ export function Month() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const dir = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
-      if (!dir || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('[aria-modal="true"]')) return;
-      if (e.target instanceof Element && e.target.closest('input, textarea, select')) return;
-      move(dir);
+      // T kembali ke bulan ini, sama seperti T di Hari Ini (lihat Pintasan keyboard).
+      const home = e.key === 't' || e.key === 'T';
+      if ((!dir && !home) || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('[aria-modal="true"]')) return;
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (home) setFrom(monthStart(today.current));
+      else if (dir) move(dir);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

@@ -74,7 +74,11 @@
 .head-phone { position: relative; }
 .head-phone .badge { position: absolute; top: 4px; right: 3px; }
 .head-actions.tight { flex-shrink: 0; }
-main { max-width: 1480px; padding-top: max(10px, env(safe-area-inset-top)); }
+main { max-width: none; padding-top: max(10px, env(safe-area-inset-top)); }
+/* Isi layar paling lebar 1432px dan berada di tengah, tetapi main sendiri selebar kolomnya: pita Ceria di atas
+   layar (.screen::before, ±24px) jadi sampai ke tepi jendela, juga di jendela 1920px yang lebih lebar dari isinya. */
+.screen { padding-inline: max(0px, calc((100% - 1432px) / 2)); }
+main > .strip { max-width: 1432px; margin-inline: auto; }
 
 .tabbar { background: var(--nav); border: 0; border-radius: 26px 26px 0 0; color: var(--nav-muted); }
 [data-theme='dark'] .tabbar { box-shadow: 0 -1px 0 var(--hairline); }
@@ -119,6 +123,7 @@ main { max-width: 1480px; padding-top: max(10px, env(safe-area-inset-top)); }
 .habit-row .habit-text, .habit-row:is(.stepped, .has-extra) .habit-text, .task-row.has-steps .habit-text { margin-right: 4px; }
 .check-hit { width: 48px; height: 56px; display: grid; place-items: center; flex: none; border: 0; background: none; padding: 0; border-radius: 14px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 .check-hit[aria-disabled='true'] { cursor: not-allowed; opacity: .45; }
+.check-hit:focus-visible { outline-offset: -4px; } /* cincin fokus di dalam kartu, tidak terpotong tepinya */
 .check-btn { width: 34px; height: 34px; border-width: 2px; border-color: color-mix(in srgb, var(--c, var(--primary)) 72%, var(--surface)); }
 .check-btn.add { color: var(--c); }
 .check-hit:hover .check-btn:not(.on, .clean, .slip, .skip) { border-color: var(--c); color: var(--c); }
@@ -411,7 +416,10 @@ main { max-width: 1480px; padding-top: max(10px, env(safe-area-inset-top)); }
   .sidebar svg { flex: none; }
   .side .d-hero > .rg { --s: 92px !important; }
 }
-@media (min-width: 1100px) and (max-width: 1499px) { .panels > .pn:nth-child(-n + 3):not([data-time='anytime']) .group-title .link-btn span { display: none; } }
+/* Tombol Mulai tinggal ikon hanya saat tiga panel waktu berdampingan dan sempit, bukan di jendela 1100-1499px
+   yang menampilkan dua panel lebar (mis. laptop 1366px). */
+@media (min-width: 1100px) and (hover: hover) { @container today (min-width: 820px) and (max-width: 999px) { .panels > .pn:nth-child(-n + 3):not([data-time='anytime']) .group-title .link-btn span { display: none; } } }
+@media (min-width: 760px) { @container today (min-width: 960px) and (max-width: 999px) { .panels > .pn:nth-child(-n + 3):not([data-time='anytime']) .group-title .link-btn span { display: none; } } }
 /* Tetikus: pilihan kartu muncul saat ditunjuk, supaya namanya mendapat ruang. */
 @media (min-width: 1100px) and (hover: hover) {
   .panels .habit-row:not(.is-open) .habit-actions { position: absolute; right: 48px; background: var(--surface); border-radius: 16px; opacity: 0; transition: opacity .15s; }

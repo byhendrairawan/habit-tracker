@@ -14,7 +14,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { SIDE_PANE, useMedia, useToday } from './lib/hooks';
 import { useRise } from './lib/motion';
 import { Shell, type ShellApi } from './lib/shell';
-import { initReminderActions } from './lib/platform';
+import { desktopBridge, initReminderActions } from './lib/platform';
 import { startWidgetBridge } from './lib/widget';
 import { actions, getState, setState, useStore } from './lib/store';
 import { startAutoSync } from './lib/sync';
@@ -141,6 +141,8 @@ export function App() {
     const main = document.querySelector('main');
     const bg = (main && getComputedStyle(main).getPropertyValue('--band').trim()) || getComputedStyle(el).getPropertyValue('--bg').trim();
     if (bg) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', bg));
+    // Windows & Linux: warna jendela sebelum isinya tergambar, supaya tema gelap tidak berkedip terang saat dibuka.
+    desktopBridge()?.setTheme?.(getComputedStyle(document.body).backgroundColor);
   }, [theme, prefersDark, look, accent, amoled, route]);
 
   useEffect(() => startAutoSync(), []);
@@ -172,6 +174,12 @@ export function App() {
     initReminderActions(actions);
     startWidgetBridge();
   }, []);
+  // Menu Bantuan di aplikasi Windows & Linux.
+  useEffect(() => {
+    const on = () => setHelp(true);
+    window.addEventListener('habit:shortcuts', on);
+    return () => window.removeEventListener('habit:shortcuts', on);
+  }, []);
   // Tombol Kembali Android (lihat MainActivity.java): tutup lapisan teratas, lalu pulang ke Hari Ini, lalu keluar.
   useEffect(() => {
     const w = window as unknown as { habitBack?: () => boolean };
@@ -192,6 +200,12 @@ export function App() {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         if (!locked && !document.querySelector('[aria-modal="true"]')) setSearching(true);
+        return;
+      }
+      // Ctrl+, membuka Pengaturan, seperti aplikasi desktop lain.
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === ',') {
+        e.preventDefault();
+        if (!locked && !document.querySelector('[aria-modal="true"]')) go('settings');
         return;
       }
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || form || help) return;
@@ -312,7 +326,7 @@ export function App() {
       {help && (
         <Modal title="Pintasan keyboard" onClose={() => setHelp(false)}>
           <dl className="shortcuts">
-            {[['N', 'Kebiasaan baru'], ['G', 'Tugas baru'], ['/', 'Cari'], ['Ctrl K', 'Cari, juga saat mengetik'], ['1 – 4', 'Pindah menu'], ['← / →', 'Hari, minggu, atau bulan sebelumnya / berikutnya'], ['T', 'Kembali ke hari ini'], ['Tab / Shift+Tab', 'Pindah fokus'], ['Enter / Spasi', 'Centang kebiasaan yang difokus'], ['Esc', 'Tutup jendela'], ['?', 'Bantuan ini']].map(([k, d]) => (
+            {[['N', 'Kebiasaan baru'], ['G', 'Tugas baru'], ['/', 'Cari'], ['Ctrl K', 'Cari, juga saat mengetik'], ['1 – 4', 'Pindah menu'], ['Ctrl ,', 'Pengaturan'], ['← / →', 'Hari, minggu, atau bulan sebelumnya / berikutnya'], ['T', 'Kembali ke hari ini atau bulan ini'], ['Tab / Shift+Tab', 'Pindah fokus'], ['Enter / Spasi', 'Centang kebiasaan yang difokus'], ['Esc', 'Tutup jendela'], ['?', 'Bantuan ini']].map(([k, d]) => (
               <div key={k}><dt><kbd>{k}</kbd></dt><dd>{d}</dd></div>
             ))}
           </dl>
