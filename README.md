@@ -112,6 +112,14 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Health Connect dan Samsung Health (v1.25.1)
+
+- **Hubungkan** di Pengaturan → Lainnya → Health Connect: dialog izin Health Connect langsung muncul untuk langkah, jarak, kalori, tidur, dan olahraga, lalu baris itu menampilkan sumber yang sudah tersambung.
+- **Samsung Health**: kalori olahraga yang dicatat Samsung sebagai kalori total kini terbaca di kebiasaan "Kalori aktif" (diambil nilai terbesar per hari, tidak dijumlah dua kali).
+- **Pasang / Perbarui** membuka Health Connect di Play Store bila belum terpasang atau perlu diperbarui. **Tarik** memberi tahu bila izin belum lengkap.
+- Build Android diperiksa otomatis: izin baca Health Connect lengkap, tanpa izin tulis, dan layar alasan izin untuk Android 13 dan 14+ ada.
+- Tidak ada perubahan data atau server.
+
 ### Pengaturan baru (v1.25)
 
 - **Menu bagian** di kiri pada jendela 1180px ke atas: ikon, nama, dan keterangan singkat tiap bagian, tetap terlihat saat digulir. Di HP dan jendela sempit menjadi tab berikon di bawah judul.
@@ -276,6 +284,6 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Cadangan otomatis** harian/mingguan (14 terakhir): Windows/Linux di `Dokumen/Habit Tracker/Cadangan`, Android di `Documents/HabitTracker` (atau folder data aplikasi), web di penyimpanan browser. Pulihkan dari daftar; keadaan sebelum pulih dicadangkan dulu.
 - **Titik pemulihan server**: salinan harian (gzip) selama 30 hari, dibuat otomatis saat sinkron pertama tiap hari.
 - **Kunci aplikasi**: PIN (hash PBKDF2, lokal per perangkat) + sidik jari/wajah di Android.
-- **Health Connect** (Android): kebiasaan bisa dicentang otomatis dari langkah, jarak, kalori aktif, tidur, mindfulness, atau olahraga. Hanya izin baca yang diminta.
+- **Health Connect** (Android): kebiasaan bisa dicentang otomatis dari langkah, jarak, kalori aktif, tidur, mindfulness, atau olahraga. Hanya izin baca yang diminta. Sambungkan lewat **Pengaturan → Lainnya → Health Connect → Hubungkan**. Data Samsung Health masuk lewat Health Connect (langkah, jarak dan kalori olahraga, olahraga, tidur; kalori olahraga Samsung dihitung sebagai "Kalori aktif"). Samsung Health tidak mengirim mindfulness.
 - **Impor** dari cadangan Loop Habit Tracker (`.zip` / `Habits.csv`) atau CSV umum (kolom tanggal, kebiasaan, nilai).
 - **Sinkron setelan** (nama, tema, aksen, gaya huruf, ukuran teks, notifikasi) dan **gabung hitungan**: penambahan offline di dua perangkat dijumlahkan, bukan saling menimpa.

@@ -498,6 +498,7 @@ export function HabitForm({ habit, preset, onAdded, onClose }: { habit?: Habit; 
                 {(Object.keys(HEALTH_INFO) as HealthSource[]).map((k) => <option key={k} value={k}>{HEALTH_INFO[k].label} ({HEALTH_INFO[k].unit})</option>)}
               </select>
               {health && <small className="muted">Progres diambil dari Health Connect saat aplikasi dibuka. Satuan: {HEALTH_INFO[health].unit}.</small>}
+              {health === 'mindfulness' && <small className="muted">Samsung Health tidak mengirim data mindfulness ke Health Connect.</small>}
             </label>
           )}
           <label className="field">

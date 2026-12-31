@@ -12,6 +12,7 @@ find apps/client/dist -name '*.map' -delete
 (cd apps/client && npx cap sync android)
 cd apps/client/android
 bash ./gradlew assembleDebug --console=plain ${GRADLE_ARGS:-}
+node ../../../e2e/android-health.mjs
 F=app/build/outputs/apk/debug/app-debug.apk
 T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 CERT=$("$T/apksigner" verify --print-certs "$F")
