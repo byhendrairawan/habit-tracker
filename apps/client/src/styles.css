@@ -909,7 +909,7 @@ main:focus-visible { outline: none; }
 
 /* Progres: kartu kategori */
 .cat-insight { color: var(--muted); font-size: var(--fs-2); margin: 0 0 var(--sp-3); }
-.cat-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+.cat-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
 .cat-card { width: 100%; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3); border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--surface); text-align: left; color: inherit; transition: border-color .15s, transform .15s var(--ease), box-shadow .15s; }
 .cat-card:hover { border-color: var(--border); }
 .cat-card.on { border-color: var(--cat-ink); background: var(--cat-soft); }

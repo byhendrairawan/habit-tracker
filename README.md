@@ -112,12 +112,21 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
-### Pengingat salat yang tidak berhenti (v1.24.1)
+### Pengingat salat yang tidak berhenti (v1.24.2)
 
 - Android: pengingat waktu salat, sahur, berbuka, dan ringkasan harian dipasang 35 hari ke depan, bukan 7. Jumlahnya disesuaikan dengan batas 500 alarm per aplikasi.
 - Android: pengingat "Buka Habitku sebentar" semalam sebelum jadwal habis, supaya pengingat tidak berhenti tanpa tanda.
 - Android: id pengingat salat dan berbuka diganti agar tidak bertabrakan setelah hari ke-10.
 - Komputer: pengingat sahur tetap muncul bila pergantian hari diatur setelah jam sahur (misalnya jam 4 atau 5).
+- Tidak ada perubahan data atau server.
+
+### Tata letak semua layar lebih rapi (v1.24.1)
+
+- **Progres**: kotak tiap kebiasaan dibagi rata per baris (14 kebiasaan = 7 + 7, bukan 12 + 2), nama sampai dua baris; ringkasan 30 hari sejajar dengan cincinnya; stiker rata-rata di dalam kartu 7 hari; filter kategori turun ke baris berikutnya bila tidak muat.
+- **Gaya Ceria**: gelombang warna di atas tiap layar lebih landai dan berhenti di celah di bawah tab atau baris alat (`--band-end` di `ceria.css`).
+- **Hari Ini**: panel Pagi/Siang/Malam dua kolom di layar sentuh dan jendela di bawah 1100px; kolom nama tabel 14 hari melebar mengikuti ruang.
+- **Bulan**: tabel 31 hari muat tanpa digeser di 760-1039px, kolom nama lebih lebar mulai 1280px, kartu bawah sama tinggi.
+- **Kebiasaan**: nama kategori utuh di HP 360px. Diuji di 360-1920px oleh `e2e/layout.e2e.mjs`.
 - Tidak ada perubahan data atau server.
 
 ### Perbaikan tata letak (v1.24)
