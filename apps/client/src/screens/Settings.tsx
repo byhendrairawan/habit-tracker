@@ -19,6 +19,7 @@ import { SETTINGS_INDEX, type SettingEntry, SettingsSearch, type SettingsTab } f
 import { ApiError, api } from '../lib/api';
 import { currentRamadan } from '../lib/ramadan';
 import { timesFor } from '../lib/salat';
+import { hijriText } from '../lib/hijri';
 import { desktopBridge, isNative, notificationPermission, notifyNow, platformName, requestNotificationPermission } from '../lib/platform';
 import { type Accent, type FontStyle, type Look, type Settings as SettingsT, type TextSize, type Theme, actions, getState, useStore } from '../lib/store';
 import { pendingCount, signOut, syncNow } from '../lib/sync';
@@ -80,6 +81,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
   const update = useUpdate();
   const times = salat && settings.dayStart ? timesFor(settings, today()) : null;
   const earlySubuh = !!times && new Date(times.subuh).getHours() < settings.dayStart;
+  const hijriNow = hijriText(today(), settings.hijriAdjust);
   const [tab, setTab] = useSubTab('pengaturan', TAB_IDS);
   const hasUpdate = update.status === 'available' || update.status === 'ready';
   // 'klasik' = nilai bawaan versi lama; sekarang tampil sama dengan Modern.
@@ -235,7 +237,7 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
         </div>
         {/* Kartu kedua: di layar lebar berdampingan dengan kartu tampilan. */}
         <div className="card">
-          <CardHead icon="settings" title="Umum" sub="Nama, bahasa, dan awal hari" />
+          <CardHead icon="settings" title="Umum" sub="Nama, bahasa, awal hari, dan tanggal Hijriah" />
           <label className="field" data-set="name">
             <span>Nama panggilan</span>
             <input value={settings.name} maxLength={40} onChange={(e) => actions.setSettings({ name: e.target.value })} placeholder="mis. Hendra" />
@@ -254,6 +256,21 @@ export function Settings({ onShortcuts }: { onShortcuts: () => void }) {
           <Row id="quotes" title="Kutipan Atomic Habits" sub="Satu kutipan atau gagasan per hari di layar Hari Ini">
             <input type="checkbox" className="toggle" aria-label="Kutipan Atomic Habits" checked={settings.quotes} onChange={(e) => actions.setSettings({ quotes: e.target.checked })} />
           </Row>
+          <Row id="hijri" title="Tanggal Hijriah" sub={hijriNow ? (settings.hijri ? `Hari ini ${hijriNow}` : 'Tampil di bawah judul Hari Ini') : 'Perangkat ini belum punya kalender Hijriah'}>
+            <input type="checkbox" className="toggle" aria-label="Tanggal Hijriah" disabled={!hijriNow} checked={settings.hijri && !!hijriNow} onChange={(e) => actions.setSettings({ hijri: e.target.checked })} />
+          </Row>
+          {settings.hijri && hijriNow && (
+            <>
+              <Row id="hijriadjust" title="Koreksi tanggal Hijriah" sub="Bila berbeda dengan penetapan di tempatmu">
+                <select aria-label="Koreksi tanggal Hijriah" value={settings.hijriAdjust} onChange={(e) => actions.setSettings({ hijriAdjust: Number(e.target.value) })}>
+                  {[-2, -1, 0, 1, 2].map((n) => <option key={n} value={n}>{n === 0 ? 'Sesuai hisab' : n < 0 ? `Mundur ${-n} hari` : `Maju ${n} hari`}</option>)}
+                </select>
+              </Row>
+              <Row id="sunnah" title="Tanda puasa sunnah" sub="Senin, Kamis, Ayyamul Bidh, Arafah, Tasu'a, dan Asyura">
+                <input type="checkbox" className="toggle" aria-label="Tanda puasa sunnah" checked={settings.sunnah} onChange={(e) => actions.setSettings({ sunnah: e.target.checked })} />
+              </Row>
+            </>
+          )}
           <div className="setting-row desktop-only" data-set="shortcuts">
             <div><strong>Pintasan keyboard</strong><span>Ctrl+, membuka Pengaturan, ? menampilkan semua pintasan</span></div>
             <div className="sr-ctl"><button className="btn ghost small" onClick={onShortcuts}>Lihat</button></div>

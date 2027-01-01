@@ -21,6 +21,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { key: 'lang', tab: 'tampilan', title: 'Bahasa', words: 'bahasa inggris english' },
   { key: 'daystart', tab: 'tampilan', title: 'Hari berganti jam', words: 'tengah malam begadang' },
   { key: 'quotes', tab: 'tampilan', title: 'Kutipan Atomic Habits', words: 'kutipan motivasi' },
+  { key: 'hijri', tab: 'tampilan', title: 'Tanggal Hijriah', words: 'hijriah islam kalender bulan arab puasa sunnah senin kamis ayyamul bidh arafah asyura' },
   { key: 'shortcuts', tab: 'tampilan', title: 'Pintasan keyboard', words: 'tombol papan ketik', when: 'pointer' },
   { key: 'account', tab: 'akun', title: 'Akun & sinkronisasi', words: 'masuk daftar sinkron email' },
   { key: 'tools', tab: 'akun', title: 'Tambah perangkat', words: 'kode qr perangkat sandi', when: 'auth' },

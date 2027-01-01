@@ -57,11 +57,12 @@ function Hero({ habit, date }: { habit: Habit; date: string }) {
       {!locked && (
         <div className="d-links">
           <button className="link-btn" onClick={() => d.setAskNote(true)}><Icon name="note" size={16} /> {d.note || d.mood || d.photo ? 'Ubah catatan' : 'Tulis catatan'}</button>
+          {d.countable && <button className="link-btn" onClick={d.openTally}><Icon name="count" size={16} /> Penghitung</button>}
           <button className="link-btn" onClick={() => editHabit(habit)} aria-label="Ubah"><Icon name="edit" size={16} /> Ubah</button>
         </div>
       )}
       {locked && <div className="d-links"><button className="link-btn" onClick={() => editHabit(habit)} aria-label="Ubah"><Icon name="edit" size={16} /> Ubah</button></div>}
-      {!locked && <Menu label={`Pilihan lain untuk ${habit.name}`} items={d.menu.filter((x) => x && x.label !== 'Ubah kebiasaan')} />}
+      {!locked && <Menu label={`Pilihan lain untuk ${habit.name}`} items={d.menu.filter((x) => x && x.label !== 'Ubah kebiasaan' && x.label !== 'Penghitung')} />}
       {d.dialogs}
     </div>
   );

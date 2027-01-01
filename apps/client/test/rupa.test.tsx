@@ -30,7 +30,7 @@ describe('lapisan rupa.css', () => {
   it('diimpor paling akhir supaya bisa menghaluskan semua gaya', () => {
     const css = [...src('main.tsx').matchAll(/import '\.\/([\w-]+\.css)'/g)].map((m) => m[1]);
     expect(css.at(-1)).toBe('rupa.css');
-    expect(css).toEqual(['styles.css', 'tata.css', 'ceria.css', 'pengaturan.css', 'rupa.css']);
+    expect(css).toEqual(['styles.css', 'tata.css', 'ceria.css', 'pengaturan.css', 'fitur.css', 'rupa.css']);
   });
 
   it('karang "hari ini" dengan teks putih lolos 4,5:1', () => {

@@ -112,6 +112,13 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Penghitung dan tanggal Hijriah (v1.27)
+
+- **Penghitung** untuk kebiasaan yang dihitung satu per satu (zikir 100 kali, push-up, gelas air): menu ⋯ di kartu atau tautan di rincian membuka layar penuh, satu ketukan satu hitungan, getar kecil tiap ketukan dan lebih kuat tiap 10, 33, atau 100 (pilihan disimpan di perangkat). Di komputer Spasi atau Enter menambah, Backspace mengurangi. Layar tetap menyala, hitungan tersimpan sendiri setelah jeda dan saat ditutup, dan pesan sesudahnya punya Urungkan. Tidak ditawarkan untuk kebiasaan sekali centang, bersatuan waktu (pakai timer), berlangkah, Health Connect, atau total mingguan (`canTally` di `lib/checkin.ts`).
+- **Tanggal Hijriah** di Pengaturan › Tampilan › Umum (mati bawaannya): tampil di bawah judul Hari Ini, dengan **koreksi** mundur atau maju sampai 2 hari bila penetapan di tempatmu berbeda dari hisab Umm al-Qura (`packages/core/src/hijri.ts`).
+- **Tanda puasa sunnah** bersama tanggal Hijriah: Senin, Kamis, Ayyamul Bidh (13-15), Arafah, Tasu'a, dan Asyura. Mulai jam 15.00 puasa besok ikut disebut. Tidak ditandai selama Ramadan, Idulfitri, Iduladha, dan hari Tasyrik.
+- Setelan Hijriah ikut tersinkron lewat `prefs` yang sudah ada, jadi server tidak perlu di-deploy. Tidak ada kolom atau data baru.
+
 ### Tampilan lebih halus (v1.26)
 
 - **Menu bawah melayang** di HP: bersudut bulat dan berbayang, tidak lagi menempel di tepi layar; isi dan pesan ikut bergeser supaya tidak tertutup.

@@ -1,6 +1,6 @@
 import { type Habit, SKIP_VALUE, addDays, checkInId, fastDebt, habitOn, hasSteps, indexCheckIns, isAvoid, nextStep, periodProgressUntil, PRAYERS, ticksOf, today, weekStart } from '@habit/core';
 import { memo, useEffect, useRef, useState } from 'react';
-import { commit, commitMini, fromMinutes, hasMini, isPaused, isTimed, stepFor, valueAfter } from '../lib/checkin';
+import { canTally, commit, commitMini, fromMinutes, hasMini, isPaused, isTimed, stepFor, valueAfter } from '../lib/checkin';
 import { clip, fmtNum, habitScheduleLabel, pairLabel, progressLabel, shortDate, whereLabel } from '../lib/format';
 import { MOODS, NoteDialog } from './NoteDialog';
 import { indexOf } from '../lib/data';
@@ -17,8 +17,10 @@ import { PauseDialog, pauseItem } from './PauseDialog';
 import { ValueDialog } from './ValueDialog';
 import { HabitRing } from './Ring';
 import { useShell } from '../lib/shell';
+import { toast } from '../lib/toast';
 
 const TimerDialog = lazyPart(() => import('./TimerDialog').then((m) => m.TimerDialog));
+const TallyDialog = lazyPart(() => import('./TallyDialog').then((m) => m.TallyDialog));
 
 /** Batas "lewati" per kebiasaan per minggu agar tidak jadi jalan pintas. */
 export const MAX_SKIPS_PER_WEEK = 2;
@@ -72,6 +74,8 @@ export function useHabitDay({ habit: current, value, done: dayDone, mini, skippe
   const [askNote, setAskNote] = useState(false);
   const [askPause, setAskPause] = useState(false);
   const [timer, setTimerOpen] = useState(false);
+  const [tally, setTallyOpen] = useState(false);
+  const tallyStart = useRef(0);
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressed = useRef(false);
   // Animasi hanya saat status berubah menjadi selesai, bukan saat daftar pertama kali tampil.
@@ -155,6 +159,12 @@ export function useHabitDay({ habit: current, value, done: dayDone, mini, skippe
   const canMini = hasMini(habit) && !done && !skipped && !locked;
   const canSkip = !avoid && !['perWeek', 'perMonth', 'weeklyTotal'].includes(habit.frequency.kind) && !locked;
   const timed = isTimed(habit) && !locked && !done && !skipped;
+  // Penghitung untuk jumlah yang dihitung satu per satu (zikir, push-up, gelas), bukan waktu, langkah, atau data Health Connect.
+  const countable = canTally(habit) && !locked && !skipped;
+  const openTally = () => {
+    tallyStart.current = Math.max(0, valueAfter(habit, date, 0));
+    setTallyOpen(true);
+  };
   // Tombol tambahan duduk di kiri lingkaran, sehingga semua lingkaran sejajar dalam satu kolom.
   const extra = !stepped && (timed || (multi && value > 0 && !done && !locked));
   const slips = avoid ? value : 0;
@@ -170,6 +180,7 @@ export function useHabitDay({ habit: current, value, done: dayDone, mini, skippe
     canMini && { label: `Versi kecil: ${clip(habit.mini!, 28)}`, hint: habit.mini, icon: <Icon name="check" size={16} />, run: () => commitMini(habit, date) },
     ((multi && !done) || mini) && !locked && { label: mini ? 'Selesaikan penuh' : 'Tandai selesai', icon: <Icon name="check" size={16} />, run: complete },
     isTimed(habit) && (!done || mini) && !locked && !skipped && { label: 'Mulai timer', icon: <Icon name="timer" size={16} />, run: () => setTimerOpen(true) },
+    countable && { label: 'Penghitung', hint: 'Ketuk layar untuk menghitung satu per satu', icon: <Icon name="count" size={16} />, run: openTally },
     multi && !stepped && value > 0 && !done && !locked && { label: `Kurangi ${fmtNum(step)} ${habit.unit}`, icon: <Icon name="minus" size={16} />, run: () => actions.setValue(habit.id, date, Math.max(0, value - step)) },
     avoid && slips > 0 && !locked && { label: 'Hapus catatan kejadian', icon: <Icon name="undo" size={16} />, run: () => commit(habit, date, 0, `${habit.name}: kembali bersih`, 'undo') },
     !locked && { label: note || mood || photo ? 'Ubah catatan…' : 'Catatan, foto, suasana hati…', icon: <Icon name="note" size={16} />, run: () => setAskNote(true) },
@@ -199,6 +210,18 @@ export function useHabitDay({ habit: current, value, done: dayDone, mini, skippe
           celebrate(habit.id, date);
         } else commit(habit, date, value + add, `${habit.name}: +${fmtNum(add)} ${habit.unit}`, 'timer');
       }} />}
+      {tally && <TallyDialog habit={habit} start={tallyStart.current}
+        onSave={(v) => actions.setValue(habit.id, date, v)}
+        onReach={() => celebrate(habit.id, date)}
+        onClose={(v) => {
+          setTallyOpen(false);
+          const start = tallyStart.current;
+          if (v === start) return;
+          toast({
+            title: `${habit.name}: ${progressLabel(habit, v)}`, icon: 'count', ttl: 6000,
+            action: { label: 'Urungkan', run: () => actions.setValue(habit.id, date, start) },
+          });
+        }} />}
       {askValue && <ValueDialog habit={habit} date={date} value={value} weekly={weekly} onClose={() => setAskValue(false)} onSave={(v) => {
         setAskValue(false);
         if ((weekly ? weekTotal - value + v : v) >= habit.target && !done) {
@@ -213,7 +236,7 @@ export function useHabitDay({ habit: current, value, done: dayDone, mini, skippe
   );
   const pressing = { onClick: onMain, onPointerDown, onPointerUp: clearTimer, onPointerLeave: clearTimer, onPointerCancel: clearTimer };
   const ratio = skipped ? 0 : avoid ? (slips || date >= today() ? 0 : 1) : done ? 1 : Math.min(1, shownValue / habit.target);
-  return { habit, avoid, weekly, multi, done, stepped, upNext, upTime, note, mood, photo, shownValue, step, slips, timed, extra, flash, debt, when, mainLabel, canMini, canSkip, skipsLeft, skip, setTimerOpen, setAskNote, press: pressing, menu, dialogs, ratio };
+  return { habit, avoid, weekly, multi, done, stepped, upNext, upTime, note, mood, photo, shownValue, step, slips, timed, countable, extra, flash, debt, when, mainLabel, canMini, canSkip, skipsLeft, skip, setTimerOpen, openTally, setAskNote, press: pressing, menu, dialogs, ratio };
 }
 
 /** Kartu satu kebiasaan: mengetuk kartunya membuka rincian, mengetuk lingkarannya mencatat. */
