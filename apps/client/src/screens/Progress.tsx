@@ -55,7 +55,9 @@ function RingGrid({ n, label, children }: { n: number; label: string; children: 
   const [ref, width] = useElementWidth<HTMLUListElement>();
   // HP (kolom sempit): kotak minimal 96px, tiga sejajar; layar lebar: minimal 120px agar nama dua baris muat.
   const cols = balancedCols(width, n, width < 560 ? 96 : 120, width < 560 ? 8 : 10);
-  return <ul ref={ref} className="rgs" aria-label={label} style={n >= 6 && cols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } : undefined}>{children}</ul>;
+  // Kolom rata; baris terakhir yang tidak penuh berada di tengah (rupa.css .rgs[data-bal]).
+  const bal = n >= 6 && cols > 0;
+  return <ul ref={ref} className="rgs" data-bal={bal || undefined} aria-label={label} style={bal ? { ['--cols' as string]: cols } : undefined}>{children}</ul>;
 }
 
 /**
