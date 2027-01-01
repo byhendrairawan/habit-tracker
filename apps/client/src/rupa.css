@@ -1,0 +1,108 @@
+/* =========================================================
+   Rupa v1.26: lapisan penghalus tampilan di atas styles.css, tata.css, ceria.css dan pengaturan.css.
+   Tidak mengganti desain: kedalaman kartu, menu bawah melayang di HP, kontras, target sentuh,
+   dan beberapa perbaikan kecil hasil audit 1 Jan 2027. Diimpor paling akhir.
+   ========================================================= */
+
+/* ---------- Warna dan kedalaman ---------- */
+/* Karang "hari ini" kini #c1453c di styles.css: dengan teks putih dulu 4,48:1, sekarang lolos 4,5:1. */
+/* Bayangan kartu: garis tepi halus + bayangan lembut, jadi kartu putih tetap terbaca di latar gading. */
+:root:not([data-look='ceria']) {
+  --lift: 0 0 0 1px rgb(74 64 34 / .045), 0 1px 2px rgb(74 64 34 / .05), 0 6px 18px -8px rgb(74 64 34 / .14);
+  --lift-hover: 0 0 0 1px rgb(74 64 34 / .07), 0 2px 4px rgb(74 64 34 / .06), 0 14px 30px -12px rgb(74 64 34 / .24);
+  --focus-halo: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+/* Mode gelap: dulu kartu tanpa bayangan sama sekali. Kilau tipis di tepi atas memberi lapisan yang jelas. */
+:root[data-theme='dark']:not([data-look='ceria']) {
+  --lift: inset 0 1px 0 rgb(255 255 255 / .045), 0 0 0 1px rgb(255 255 255 / .035), 0 6px 16px -8px rgb(0 0 0 / .5);
+  --lift-hover: inset 0 1px 0 rgb(255 255 255 / .06), 0 0 0 1px rgb(255 255 255 / .06), 0 14px 28px -12px rgb(0 0 0 / .7);
+}
+[data-look='ceria'] { --lift-hover: 0 4px 0 rgb(23 23 26 / .14), 0 10px 22px -10px rgb(23 23 26 / .28); --focus-halo: 0 0 0 3px rgb(23 103 79 / .22); }
+
+/* Angka selalu lebar tetap supaya tidak bergoyang saat berubah. */
+:is(.facts dd, .manage-stats, .group-count, .rgs .small, .stat b, .kpi b, .md, .ce) { font-variant-numeric: tabular-nums; }
+body { text-rendering: optimizeLegibility; font-optical-sizing: auto; }
+
+/* Hitungan di judul panel (mis. 0/1) dulu 4,24:1 di panel ungu. */
+.group-count { color: color-mix(in srgb, var(--text) 78%, transparent); }
+
+/* ---------- Interaksi ---------- */
+/* Kartu yang bisa diklik sedikit terangkat saat disorot tetikus. */
+@media (hover: hover) and (pointer: fine) {
+  :is(.habit-row, .manage-row, .rgs button, .habits .filter-row .chip, .cat-card, .strip) { transition: box-shadow .2s var(--ease), transform .2s var(--ease), background-color .2s; }
+  :is(.habit-row, .manage-row):hover:not(.dragging, :has([role='menu'])) { box-shadow: var(--lift-hover); }
+  .rgs button:hover, .habits .filter-row .chip:not(.on):hover { box-shadow: var(--lift-hover); transform: translateY(-1px); }
+  .manage-row.picked:hover { box-shadow: 0 0 0 2px var(--c), var(--lift-hover); }
+}
+/* Tombol utama: kilau tipis dan tekan yang terasa. */
+.btn { transition: background-color .15s, border-color .15s, color .15s, box-shadow .2s var(--ease), transform .12s var(--ease); }
+.btn.primary { background-image: linear-gradient(180deg, rgb(255 255 255 / .12), rgb(255 255 255 / 0)); box-shadow: 0 1px 2px rgb(0 0 0 / .12), inset 0 1px 0 rgb(255 255 255 / .14); }
+[data-theme='dark'] .btn.primary { background-image: linear-gradient(180deg, rgb(255 255 255 / .16), rgb(255 255 255 / 0)); }
+.btn:active:not(:disabled), .icon-btn:active:not(:disabled), .chip:active { transform: scale(.97); }
+/* Kolom isian: cincin fokus lembut selain garis tepinya. */
+:is(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea):focus-visible { box-shadow: var(--focus-halo); }
+
+/* ---------- Menu bawah melayang (HP) ---------- */
+@media (max-width: 759px) {
+  .tabbar {
+    left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); height: var(--tabbar-h); padding: 0 6px;
+    border-radius: 24px; box-shadow: 0 12px 30px -10px rgb(31 34 20 / .5), 0 2px 6px rgb(31 34 20 / .16);
+  }
+  [data-theme='dark'] .tabbar { box-shadow: 0 0 0 1px var(--hairline), 0 12px 30px -10px rgb(0 0 0 / .8); }
+  [data-look='ceria'] .tabbar { border: 1.25px solid var(--line); box-shadow: 0 3px 0 rgb(23 23 26 / .14), 0 12px 24px -12px rgb(23 23 26 / .35); }
+  .tabbar .nav-pill { left: 6px; width: calc((100% - 12px) / 5); }
+  main { padding-bottom: calc(var(--tabbar-h) + 50px + env(safe-area-inset-bottom)); }
+  .toasts { bottom: calc(var(--tabbar-h) + 22px + env(safe-area-inset-bottom)); }
+}
+
+/* ---------- Target sentuh ---------- */
+/* Tombol kecil sudah diperluas 5px ke atas-bawah; di layar sentuh juga ke samping, tanpa menggeser tata letak. */
+@media (pointer: coarse) {
+  .icon-btn.small::after { inset: -5px -4px; }
+  .segmented button { min-height: 40px; }
+  .segmented.small button { min-height: 36px; }
+  .link-btn { position: relative; } .link-btn::after { content: ''; position: absolute; inset: -8px -4px; }
+}
+
+/* ---------- Perbaikan hasil audit ---------- */
+/* Bulan di HP: judul "Kalender" dulu terpotong jadi "Kalend/er" karena keterangannya memakan tempat. */
+.month-view .ph { flex-wrap: wrap; row-gap: 0; }
+.month-view .ph h2 { flex: 1 0 auto; overflow-wrap: normal; }
+
+@media (max-width: 759px) {
+  /* Kebiasaan di HP: kategori mulai empat pilihan jadi satu baris yang digeser, bukan kisi tinggi di atas daftar. */
+  .habits .filter-row:has(> :nth-child(4)) { display: flex; overflow-x: auto; scrollbar-width: none; margin: -4px -16px; padding: 4px 16px 8px; scroll-padding-inline: 16px; scroll-snap-type: x proximity;
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .habits .filter-row:has(> :nth-child(4))::-webkit-scrollbar { display: none; }
+  .habits .filter-row:has(> :nth-child(4)) .chip { flex: none; min-height: 48px; scroll-snap-align: start; }
+  .habits .filter-row:has(> :nth-child(4)) > :first-child { min-height: 48px; }
+}
+/* HP sempit: kotak cari Kebiasaan dulu terpotong ("Cari kebi"); kini satu baris sendiri di bawah filter. */
+@media (max-width: 419px) {
+  .habits .toolbar .search-field { order: 3; flex: 1 1 100%; }
+  /* Pita Ceria ikut turun ke celah di bawah kotak cari (alat jadi dua baris). */
+  [data-look='ceria'] .screen.habits:has(.toolbar .search-field) { --band-end: 167px; }
+}
+/* Formulir kebiasaan di HP: "Per minggu" dan "Kapan saja" dulu pecah dua baris di pilihan bersebelahan. */
+@media (max-width: 419px) {
+  .modal .segmented.fill button { font-size: var(--fs-1); letter-spacing: -.005em; line-height: 1.2; }
+}
+/* Progres: kotak tiap kebiasaan dibagi rata; sisa baris terakhir di tengah, tidak menggantung sendiri di kiri. */
+.rgs[data-bal] { display: flex; flex-wrap: wrap; justify-content: center; --g: 8px; gap: var(--g); }
+.rgs[data-bal] > li { flex: 0 0 calc((100% - (var(--cols) - 1) * var(--g)) / var(--cols)); min-width: 0; }
+@media (min-width: 760px) { .rgs[data-bal] { --g: 10px; } }
+
+/* Kebun: nama tanaman di ujung kanan dulu terpotong tanpa tanda; kini memudar, tanda bisa digeser. */
+.garden-scene:has(.garden-bed > li:nth-child(4)) .garden-bed { mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+
+/* Hari Ini: kebiasaan yang sudah selesai diberi rona warnanya sendiri, jadi sisa pekerjaan mudah terlihat sekilas.
+   Tidak di Ceria: panelnya sudah berwarna penuh dan kartu berona jadi menyatu dengan panel. */
+:root:not([data-look='ceria']) .habit-row.is-done:not(.is-skipped) { background: color-mix(in srgb, var(--c) 7%, var(--surface)); }
+[data-theme='dark'] :root:not([data-look='ceria']) .habit-row.is-done:not(.is-skipped) { background: color-mix(in srgb, var(--c) 10%, var(--surface)); }
+/* Panel yang sudah lengkap (mis. Pagi 3/3): hitungannya jadi lencana bercentang. */
+.group-count[data-full] { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 7px; border-radius: var(--r-pill); background: var(--primary); color: var(--on-primary); font-weight: 600; font-size: var(--fs-2); }
+.group-count[data-full]::before { content: ''; width: 12px; height: 12px; background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.group-title.by-cat .group-count[data-full] .mini-bar { display: none; }
+[data-look='ceria'] .group-count[data-full] { background: var(--ink-c); color: #fffbf4; }
+[data-look='ceria'][data-theme='dark'] .group-count[data-full] { background: var(--primary); color: var(--on-primary); }

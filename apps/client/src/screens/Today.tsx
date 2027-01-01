@@ -226,7 +226,7 @@ export function Today({ onAdd, onExplore, onEdit, onTask }: { onAdd: () => void;
                   const done = g.items.filter((i) => i.done && i.habit.kind !== 'avoid').length;
                   const total = g.items.filter((i) => !i.skipped && !i.flexible && i.habit.kind !== 'avoid').length;
                   return total > 0 && (
-                    <span className="group-count" aria-label={`${done} dari ${total} selesai`}>
+                    <span className="group-count" data-full={done === total || undefined} aria-label={`${done} dari ${total} selesai`}>
                       {g.cat && <i className="mini-bar" aria-hidden="true"><b style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></i>}
                       {done}/{total}
                     </span>

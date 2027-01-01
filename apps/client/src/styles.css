@@ -19,7 +19,7 @@
   --primary-deep: #34492b;
   --primary-soft: #dfe8d4;
   --on-primary: #ffffff;
-  --accent: #c94f46;
+  --accent: #c1453c;
   --accent-soft: #f5dad3;
   --danger: #b4382b;
   --ring-track: #ebe6d8;
@@ -68,7 +68,7 @@
   --nav-2: #4a5530;
   --on-nav: #f3efdd;
   --nav-muted: #bcc2a2;
-  --today: #c94f46;
+  --today: #c1453c; /* 4,5:1 dengan teks putih (dulu #c94f46, 4,48:1) */
   --on-today: #ffffff;
   --gold: #f0bf4f;
   --on-gold: #4b3405;
