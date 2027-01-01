@@ -112,6 +112,16 @@ Dokumentasi lengkap: lihat folder `docs/`.
 - **Isi dari kalender** di detail kebiasaan, **isi angka langsung**, dan **duplikat** kebiasaan.
 - **Jurnal** di Progres: semua catatan dan suasana hati, bisa dicari.
 
+### Tampilan lebih halus (v1.26)
+
+- **Menu bawah melayang** di HP: bersudut bulat dan berbayang, tidak lagi menempel di tepi layar; isi dan pesan ikut bergeser supaya tidak tertutup.
+- **Kartu berlapis**: bayangan dengan garis tepi halus, juga di mode gelap; kartu yang disorot tetikus sedikit terangkat. Tombol utama berkilau tipis, kolom isian punya cincin fokus.
+- **Hari Ini**: kebiasaan yang sudah selesai berona warnanya sendiri, dan panel yang lengkap (mis. Pagi 3/3) jadi lencana bercentang.
+- **Kontras**: merah hari ini kini 4,5:1 dengan teks putih, hitungan panel lebih jelas di panel berwarna.
+- **Perbaikan di HP**: judul Kalender di Bulan tidak terpotong, kotak cari Kebiasaan selebar baris, kategori jadi satu baris yang digeser, pilihan Frekuensi dan Waktu di formulir satu baris, tombol kecil lebih mudah disentuh.
+- **Progres**: sisa kotak kebiasaan di baris terakhir berada di tengah. **Kebun**: tepi kanan memudar sebagai tanda bisa digeser.
+- Semua fitur dan perilaku tetap sama. Tidak ada perubahan data atau server.
+
 ### Health Connect dan Samsung Health (v1.25.1)
 
 - **Hubungkan** di Pengaturan → Lainnya → Health Connect: dialog izin Health Connect langsung muncul untuk langkah, jarak, kalori, tidur, dan olahraga, lalu baris itu menampilkan sumber yang sudah tersambung.
