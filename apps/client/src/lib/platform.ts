@@ -704,13 +704,13 @@ export function chime() {
   }
 }
 /** Bunyi "tik" lembut (dua nada pendek untuk selesai) lewat Web Audio; tanpa file suara. */
-export function tick(kind: 'light' | 'success' = 'light') {
+export function tick(kind: 'light' | 'medium' | 'success' = 'light') {
   try {
     if (!getState().settings.sound) return;
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return;
     audio ??= new Ctx();
-    const notes = kind === 'success' ? [880, 1320] : [660];
+    const notes = kind === 'success' ? [880, 1320] : kind === 'medium' ? [740, 740] : [660];
     notes.forEach((f, i) => {
       const t = audio!.currentTime + i * 0.07;
       const o = audio!.createOscillator();
@@ -730,18 +730,18 @@ export function tick(kind: 'light' | 'success' = 'light') {
 }
 
 /** Getar singkat saat mencentang (Android native via Capacitor; web via Vibration API bila ada). */
-export function haptic(kind: 'light' | 'success' = 'light') {
+export function haptic(kind: 'light' | 'medium' | 'success' = 'light') {
   tick(kind);
   try {
     if (isNative()) {
       void import('@capacitor/haptics')
         .then(({ Haptics, ImpactStyle, NotificationType }) =>
-          kind === 'success' ? Haptics.notification({ type: NotificationType.Success }) : Haptics.impact({ style: ImpactStyle.Light }),
+          kind === 'success' ? Haptics.notification({ type: NotificationType.Success }) : Haptics.impact({ style: kind === 'medium' ? ImpactStyle.Heavy : ImpactStyle.Light }),
         )
         .catch(() => undefined);
       return;
     }
-    if (isTouch() && typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(kind === 'success' ? [12, 40, 18] : 10);
+    if (isTouch() && typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(kind === 'success' ? [12, 40, 18] : kind === 'medium' ? 45 : 10);
   } catch {
     /* tidak didukung: abaikan */
   }

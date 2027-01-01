@@ -6,6 +6,7 @@ import './styles.css';
 import './tata.css';
 import './ceria.css';
 import './pengaturan.css';
+import './fitur.css';
 import './rupa.css';
 
 // Kamus dulu, baru aplikasinya: sebagian teks disusun sekali saat modulnya dimuat.

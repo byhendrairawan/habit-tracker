@@ -45,6 +45,10 @@ export const isHours = (unit: string) => /^(jam|h|hrs?|hours?)$/i.test(unit.trim
 /** Kebiasaan bersatuan waktu bisa memakai timer. */
 export const isTimed = (h: Habit) => h.kind !== 'avoid' && (isHours(h.unit) || /^(menit|mnt|mins?|minutes?)$/i.test(h.unit.trim()));
 
+/** Kebiasaan yang jumlahnya dihitung satu per satu bisa memakai penghitung: bukan waktu, langkah, data Health Connect, atau total mingguan. */
+export const canTally = (h: Habit) =>
+  h.kind !== 'avoid' && !isTimed(h) && !hasSteps(h) && !h.health && h.frequency.kind !== 'weeklyTotal' && h.target >= 3 && h.target <= 10_000;
+
 /** Menit dari timer dalam satuan kebiasaannya. Penulisan satuan bebas ("Jam", " jam "), sama dengan isTimed. */
 export const fromMinutes = (h: Habit, minutes: number) => (isHours(h.unit) ? Math.round((minutes / 60) * 100) / 100 : minutes);
 

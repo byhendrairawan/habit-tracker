@@ -6,6 +6,7 @@ import { Menu } from '../components/Menu';
 import { CheerStrip } from '../components/Buddies';
 import { DateStrip, useDatePick } from '../components/DateStrip';
 import { DateTitle, Head } from '../components/Head';
+import { HijriLine } from '../components/HijriLine';
 import { HabitDetail } from '../components/HabitDetail';
 import { MiniMonth } from '../components/MiniMonth';
 import { CardHead, Ring, TIME_ICON } from '../components/Ring';
@@ -189,6 +190,7 @@ export function Today({ onAdd, onExplore, onEdit, onTask }: { onAdd: () => void;
       <Shell.Provider value={pane ? { ...shell, picked: chosen?.id ?? null } : shell}>
       <div className={`cols${short ? ' short' : ''}`}>
         <div className="col today-main">
+          <HijriLine date={selected} isToday={isToday} />
           {!pane && <DateStrip selected={selected} todayKey={todayKey} ratioFor={ratioFor} onSelect={select} />}
           {selected !== todayKey && (
             <button className="back-today" onClick={() => select(todayKey)}>

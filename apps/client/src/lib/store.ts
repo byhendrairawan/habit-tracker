@@ -87,11 +87,20 @@ export interface Settings {
   buka: boolean;
   /** Utang puasa dari tahun-tahun sebelumnya. */
   fastBefore: number;
+  /** Tanggal Hijriah di bawah judul Hari Ini. */
+  hijri: boolean;
+  /** Koreksi tanggal Hijriah terhadap kalender hisab, -2..2 hari. */
+  hijriAdjust: number;
+  /** Tandai hari puasa sunnah (Senin, Kamis, Ayyamul Bidh, Arafah, Asyura) bersama tanggal Hijriah. */
+  sunnah: boolean;
+  /** Penghitung: getar lebih kuat tiap N hitungan (0 = hanya saat target tercapai). Khusus perangkat ini. */
+  tallyRound: number;
 }
 
 /** Setelan yang ikut tersinkron antar perangkat; sisanya khusus perangkat ini. */
 export const SYNCED_PREFS = ['name', 'theme', 'look', 'accent', 'groupBy', 'fontStyle', 'textSize', 'dailySummary', 'summaryTime', 'milestones', 'sound', 'holiday', 'quotes',
-  'dayStart', 'city', 'salatMethod', 'salatAdjust', 'salatLead', 'ramadan', 'sahurLead', 'buka', 'fastBefore'] as const;
+  'dayStart', 'city', 'salatMethod', 'salatAdjust', 'salatLead', 'ramadan', 'sahurLead', 'buka', 'fastBefore',
+  'hijri', 'hijriAdjust', 'sunnah'] as const;
 type SyncedKey = (typeof SYNCED_PREFS)[number];
 
 export interface State {
@@ -171,6 +180,7 @@ function initial(): State {
       name: '', theme: 'system', reminders: false, server: DEFAULT_SERVER, dailySummary: false, summaryTime: '20:00', milestones: true, updateCheck: true,
       sound: false, look: 'tenang', accent: 'evergreen', amoled: false, groupBy: 'time', todayView: 'day', fontStyle: 'modern', textSize: 'm', backup: 'daily', lock: null, onboarded: false, holiday: '', quotes: true,
       dayStart: 0, city: '', salatMethod: 'kemenag', salatAdjust: '0,0,0,0,0', salatLead: 0, ramadan: '', sahurLead: 60, buka: true, fastBefore: 0,
+      hijri: false, hijriAdjust: 0, sunnah: true, tallyRound: 0,
     },
     sync: { status: 'idle', lastSyncAt: null, error: null },
     selectedDate: today(),

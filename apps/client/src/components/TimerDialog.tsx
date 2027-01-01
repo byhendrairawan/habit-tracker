@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { isHours } from '../lib/checkin';
 import { haptic, notifyNow } from '../lib/platform';
 import { toast } from '../lib/toast';
+import { useWakeLock } from '../lib/wake';
 import { HabitTile } from './Glyph';
 import { Icon } from './Icon';
 import { useFocusTrap } from './Modal';
@@ -63,27 +64,6 @@ function useAmbient(on: boolean) {
     }
   }, [on]);
   useEffect(() => () => void ctx.current?.close().catch(() => undefined), []);
-}
-
-/** Jaga layar tetap menyala selama timer berjalan (bila browser/WebView mendukung). */
-function useWakeLock(on: boolean) {
-  useEffect(() => {
-    if (!on || typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
-    let lock: { release: () => Promise<void> } | null = null;
-    let alive = true;
-    const req = () => (navigator as unknown as { wakeLock: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock
-      .request('screen')
-      .then((l) => (alive ? (lock = l) : void l.release()))
-      .catch(() => undefined);
-    void req();
-    const onVis = () => document.visibilityState === 'visible' && void req();
-    document.addEventListener('visibilitychange', onVis);
-    return () => {
-      alive = false;
-      document.removeEventListener('visibilitychange', onVis);
-      void lock?.release().catch(() => undefined);
-    };
-  }, [on]);
 }
 
 /**

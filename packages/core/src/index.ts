@@ -21,4 +21,5 @@ export * from './steps';
 export * from './rhythm';
 export * from './metrics';
 export * from './ramadan';
+export * from './hijri';
 export * from './buddy';
